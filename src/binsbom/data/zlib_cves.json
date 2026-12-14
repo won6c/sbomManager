@@ -1,0 +1,50 @@
+{
+  "library": "zlib",
+  "cpe_prefix": "cpe:2.3:a:zlib:zlib",
+  "nvd_snapshot": "2026-12-14, NVD API 2.0 cveId lookups; ranges copied from the vulnerable cpeMatch",
+  "cves": [
+    {
+      "id": "CVE-2016-9840",
+      "range": {"start_including": "1.2.0.6", "end_excluding": "1.2.9"},
+      "requires_all": ["inflate_table"],
+      "fix": "https://github.com/madler/zlib/commit/6a043145ca6e9c55184013841a67b2fef87e44c0",
+      "note": "pointer arithmetic in inftrees.c"
+    },
+    {
+      "id": "CVE-2016-9841",
+      "range": {"start_including": "1.2.0", "end_excluding": "1.2.9"},
+      "requires_all": ["inflate_fast"],
+      "fix": "https://github.com/madler/zlib/commit/9aaec95e82117c1cb0f9624264c3618fc380cecb",
+      "note": "pointer arithmetic in inffast.c"
+    },
+    {
+      "id": "CVE-2016-9842",
+      "range": {"start_including": "1.2.3.4", "end_excluding": "1.2.9"},
+      "requires_all": ["inflateMark"],
+      "fix": "https://github.com/madler/zlib/commit/e54e1299404101a5a9d0cf5e45512b543967f958",
+      "note": "negative left shift in inflateMark()"
+    },
+    {
+      "id": "CVE-2018-25032",
+      "range": {"start_including": "1.2.2.2", "end_excluding": "1.2.12"},
+      "requires_all": ["deflate"],
+      "fix": "https://github.com/madler/zlib/commit/5c44459c3b28a9bd3283aaceab7c615f8020c531",
+      "note": "fix spans deflate.c and trees.c; reachable only through deflate()"
+    },
+    {
+      "id": "CVE-2022-37434",
+      "range": {"end_including": "1.2.12"},
+      "requires_all": ["inflate", "inflateGetHeader"],
+      "fix": "https://github.com/madler/zlib/commit/eff308af425b67093bab25f80f1ae950166bece1",
+      "note": "bug is in inflate(); NVD: only applications that call inflateGetHeader are affected"
+    },
+    {
+      "id": "CVE-2023-45853",
+      "range": {"end_excluding": "1.3.1"},
+      "requires_all": ["zipOpenNewFileInZip4_64"],
+      "outside_library": "minizip (contrib/minizip), not part of libz",
+      "fix": "https://github.com/madler/zlib/commit/73331a6a0481067628f065ffe87bb1d8f787d10c",
+      "note": "NVD attaches it to every zlib version through 1.3"
+    }
+  ]
+}

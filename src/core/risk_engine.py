@@ -36,27 +36,53 @@ class RiskScoringEngine:
             }
         }
 
+    _SEVERITY_RANK = {"LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
+
+    @staticmethod
+    def _severity_of(v: Vulnerability) -> str:
+        """Severity from the CVSS score when present, else from the label."""
+        if v.cvss_score is not None:
+            if v.cvss_score >= 9.0: return "CRITICAL"
+            if v.cvss_score >= 7.0: return "HIGH"
+            if v.cvss_score >= 4.0: return "MEDIUM"
+            return "LOW"
+        label = (v.severity or "UNKNOWN").upper()
+        return "LOW" if label == "NONE" else label
+
     def _calculate_impact(self, asset_privilege: PrivilegeLevel, vulnerabilities: List[Vulnerability]) -> int:
         if not vulnerabilities:
             return 0
-        
-        # Use the highest severity among associated vulnerabilities
-        max_score = -1.0
+
+        # Highest severity among the asset's vulnerabilities. Previously only
+        # entries with a cvss_score were considered, so findings that carried
+        # just a severity label (all NVD results, before the provider fix)
+        # collapsed to UNKNOWN.
         max_severity = "UNKNOWN"
-        
         for v in vulnerabilities:
-            if v.cvss_score is not None and v.cvss_score > max_score:
-                max_score = v.cvss_score
-                max_severity = v.severity if v.severity else "UNKNOWN"
-        
-        # Map CVSS score to severity if severity is missing/unknown
-        if max_severity == "UNKNOWN" and max_score != -1.0:
-            if max_score >= 9.0: max_severity = "CRITICAL"
-            elif max_score >= 7.0: max_severity = "HIGH"
-            elif max_score >= 4.0: max_severity = "MEDIUM"
-            else: max_severity = "LOW"
-            
+            sev = self._severity_of(v)
+            if self._SEVERITY_RANK.get(sev, 0) > self._SEVERITY_RANK.get(max_severity, 0):
+                max_severity = sev
+
         return self.IMPACT_MATRIX.get(asset_privilege, self.IMPACT_MATRIX[PrivilegeLevel.USER]).get(max_severity, 3)
+
+    @staticmethod
+    def _normalize_mitigations(raw: Dict[str, Any]) -> Dict[str, Optional[bool]]:
+        """
+        Map the binary probe's output ({"nx": bool, "pie": bool,
+        "relro": "none"|"partial"|"full"}) onto active/inactive flags.
+        Only full RELRO makes the GOT read-only, so partial counts as
+        inactive for the GOT-overwrite weight.
+        """
+        flags: Dict[str, Optional[bool]] = {}
+        for key, value in (raw or {}).items():
+            name = str(key).upper()
+            if name == "RELRO" and isinstance(value, str):
+                flags[name] = value.lower() == "full"
+            elif isinstance(value, bool):
+                flags[name] = value
+            else:
+                flags[name] = None
+        return flags
 
     def _calculate_feasibility(self, asset: Any) -> int:
         '''
@@ -74,7 +100,7 @@ class RiskScoringEngine:
         
         # 2. Mitigation Weights (Binary only)
         if isinstance(asset, BinaryAsset):
-            mitigations = asset.mitigations or {}
+            mitigations = self._normalize_mitigations(asset.mitigations)
             
             # Define weights for each mitigation: (Active_Penalty, Inactive_Bonus)
             # Format: { "MitigationName": (subtract_if_true, add_if_false) }

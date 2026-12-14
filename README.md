@@ -9,52 +9,67 @@ SBOM Manager is a security-oriented orchestration framework that turns passive S
 - Enriches assets with CVE intelligence from NVD and OSV.
 - Scores risk using exploitability context instead of CVE count alone.
 - Persists scan history and vulnerability cache data for repeat analysis.
-- For statically linked ELF, decides per CVE whether the patched code is linked at all (`binsbom`, below).
+- Firmware SBOM (`binsbom`, below): finds libraries inside static binaries without version strings and decides per CVE whether the patched code is linked at all.
 - Provides a FastAPI backend and a React/Vite frontend for interactive review.
 
-## Static ELF SBOM (`binsbom`)
+## Firmware SBOM (`binsbom`)
 
-Version-string scanners report a CVE whenever a library's version falls in the
-NVD range. For a statically linked binary that is wrong twice over: the linker
-often drops the version banner, and it often drops the very function a CVE
-patch fixed. `binsbom` answers a narrower question per CVE: **is the code the
-fix touched linked into this binary?**
+An SBOM tool for firmware root filesystems and statically linked binaries,
+structured like [Syft](https://github.com/anchore/syft) (source → catalogers →
+merge → CycloneDX; [architecture](src/binsbom/ARCHITECTURE.md)), built for the
+case Syft and version-string scanners do not cover: **a library compiled into a
+vendor binary with no package metadata and often no version string.**
 
-- **Identify without strings.** Each function of the library, built per version
+- **Catalogers.** Alpine package DB, ELF `.note.package` (as in Syft), version
+  strings on *every* ELF (Syft only runs a classifier on files with the right
+  name), code fingerprints of static libraries, and DT_NEEDED dependencies.
+  Each finding keeps the cataloger, technique and confidence that produced it.
+- **Identify without strings.** Each function of the library, built per release
   and toolchain, is fingerprinted from its relocatable object with relocation
-  bytes masked, then searched in the target's executable segments. Symbols are
-  never used, so stripping does not matter.
-- **Unknown toolchain.** Read-only tables (`lext` in `inftrees.c` changes every
-  zlib release) are compiler-independent and still give the library and version.
-  Spec-defined tables shared by other implementations are not enough on their
-  own: at least 5 tables from 2 source files are required.
-- **Prove absence, carefully.** A CVE becomes `not_affected / code_not_present`
-  (CycloneDX VEX) only when the DB would have recognised the function in every
-  candidate version and did not find it, or when a table every known toolchain
-  references from that function is missing. Otherwise the verdict stays
-  `affected_unverified`.
+  bytes masked and searched in the target's executable segments. Symbols are not
+  used, so stripping does not matter. Read-only tables cover unknown toolchains.
+- **Per-CVE code presence.** A CVE becomes `not_affected` (CycloneDX VEX,
+  `code_not_present` / `requires_configuration`) only when the function the fix
+  changed is provably absent: the DB would recognise it in every in-range
+  candidate release, nothing like it is in the code, and no unexplained code in
+  the library's range is big enough to be it. An unseen release or toolchain
+  leaves such unexplained code, so absence is not claimed there.
 
-Measured on 324 Docker-built static binaries plus 10 non-zlib negatives
+**Firmware root filesystem** (Docker-built; [ROOTFS_RESULTS.md](evaluations/binsbom/ROOTFS_RESULTS.md)):
+
+| | Syft 1.57.2 | binsbom |
+|---|---|---|
+| components found (path + name + version) | 4/9 | 9/9 |
+| static mbedTLS / zlib / OpenSSL inside renamed binaries | 0/4 | 4/4 |
+| reported where nothing is (libdeflate, xz negatives) | 0 | 0 |
+| CVE verdicts with VEX analysis | – (Grype's job) | 10 |
+
+This rootfs favours binsbom: four of its five library binaries use releases that
+are in the fingerprint DB. The corpus run below measures the unseen cases.
+
+**Static binary corpus**: 648 binaries (zlib and mbedTLS × 6 releases × 3 toolchains
+× 3 apps × 2 link modes × 3 variants) + 12 negatives
 ([method and full table](evaluations/binsbom/RESULTS.md)):
 
-| | zlib detected | CVE FP | CVE FN | zlib reported in negatives |
+| | library detected | CVE FP | CVE FN | negatives reported |
 |---|---|---|---|---|
-| cve-bin-tool 3.4 | 99/324 | 120 | 147 | 0/10 |
-| binsbom, toolchain in DB | 324/324 | 0 | 0 | 0/10 |
-| binsbom, toolchain held out | 324/324 | 141 | 0 | 0/10 |
+| cve-bin-tool 3.4 | 171/648 | 186 | 279 | 0/12 |
+| binsbom, release and toolchain in DB | 648/648 | 0 | 0 | 0/12 |
+| binsbom, toolchain held out | 540/648 | 485 | 0 | 0/12 |
+| binsbom, release held out (216 binaries) | 210/216 | 387 | 0 | – |
 
-cve-bin-tool finds no zlib in any `--gc-sections` build (the banner string is
-garbage-collected) and flags CVE-2023-45853, a minizip bug, in every binary
-with zlib ≤ 1.3. The held-out row is the number to quote for an unknown vendor
-toolchain; the in-DB row assumes the library build is known.
+FN stays 0 in every condition: when the DB does not know the build, binsbom
+falls back to "in triage" instead of declaring code absent. FP is the price of
+that, and it is the number to improve.
 
 ```sh
-python -m binsbom build-db corpus_out/lib zlib -o zlib.db.json   # PYTHONPATH=src
-python -m binsbom scan firmware.elf --db zlib.db.json -o sbom.cdx.json
+PYTHONPATH=src python -m binsbom build-db corpus_out/lib/zlib zlib -o zlib.db.json
+PYTHONPATH=src python -m binsbom scan dir:rootfs/ --db zlib.db.json            # table
+PYTHONPATH=src python -m binsbom scan tar:fw.tar --db zlib.db.json -o sbom.cdx.json
 ```
 
-Scope today: zlib, x86_64, ELF. Linked is not reachable: a linked function the
-program never calls still counts as present.
+Scope today: zlib and mbedTLS fingerprints, x86_64, ELF. Linked is not
+reachable: a linked function the program never calls still counts as present.
 
 ## Harness architecture
 
@@ -86,11 +101,11 @@ User -> Frontend -> API -> Core Harness / SystemCollector
 ├── scripts/                   # Repeatable build/test/verify commands
 ├── evaluations/
 │   ├── benchmarks/            # Unit, integration, and verification tests
-│   └── binsbom/               # Docker corpus, evaluate.py, RESULTS.md
+│   └── binsbom/               # Docker corpus + rootfs, evaluate.py, compare_syft.py, results
 ├── memory/data/               # Local cache, scan history, test fixtures
 └── src/                       # Runnable source code
     ├── main.py                # FastAPI entrypoint
-    ├── binsbom/               # Static ELF SBOM: fingerprints, CVE code presence, CycloneDX VEX
+    ├── binsbom/               # Firmware SBOM: Syft-style catalogers, fingerprints, CVE code presence, CycloneDX VEX
     ├── core/                  # Collector, models, storage, risk engine, graph, pipeline
     ├── plugins/               # Kernel, binary, package, daemon, SBOM, intelligence probes
     └── web/frontend/          # React + Vite frontend

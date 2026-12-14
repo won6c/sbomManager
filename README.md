@@ -32,29 +32,20 @@ User -> Frontend -> API -> Core Harness / SystemCollector
 
 ```text
 .
-├── AGENTS.md                  # Agent/project operating instructions
 ├── README.md                  # Project overview and commands
 ├── docs/                      # Architecture, requirements, threat model, decisions
 │   ├── architecture/
 │   ├── requirements/
 │   ├── threat-model/
 │   └── decisions/
-├── skills/                    # Project-local reusable workflows
-│   ├── final-presentation-builder/
-│   ├── sbom-manager-analysis/
-│   └── todo-tracking-reconciliation/
-├── plans/                     # Active/completed implementation plans
-├── tasks/                     # TODO/doing/done/progress tracking
 ├── scripts/                   # Repeatable build/test/verify commands
-├── evaluations/               # Benchmarks, verification tests, reports, slides
-│   ├── benchmarks/
-│   └── reports/
-├── memory/                    # Project context, lessons, local cache/runtime data
+├── evaluations/
+│   └── benchmarks/            # Unit, integration, and verification tests
+├── memory/data/               # Local cache, scan history, test fixtures
 └── src/                       # Runnable source code
     ├── main.py                # FastAPI entrypoint
     ├── core/                  # Collector, models, storage, risk engine, graph, pipeline
     ├── plugins/               # Kernel, binary, package, daemon, SBOM, intelligence probes
-    ├── api/                   # API domain docs/progress
     └── web/frontend/          # React + Vite frontend
 ```
 

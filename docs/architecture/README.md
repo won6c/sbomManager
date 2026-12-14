@@ -15,7 +15,6 @@ Frontend/API request -> src/main.py -> SystemCollector -> scoped probes -> intel
 | Probes | `src/plugins/` | Kernel, binary, daemon, package, SBOM, and intelligence plugins. |
 | Evaluations | `evaluations/benchmarks/` | Unit, integration, and verification tests. |
 | Memory/data | `memory/data/` | Local cache, scan history, and curated test fixtures. |
-| Reports | `evaluations/reports/` | Presentation and evaluation artifacts. |
 
 ## Key Design Principles
 - Correlation over collection.

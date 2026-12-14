@@ -56,85 +56,119 @@ class NvdCveProviderPlugin:
             time.sleep(self.request_delay - elapsed)
         self.last_request_time = time.time()
 
+    # Bump when the cached record format changes, so stale entries
+    # (e.g. ones written before cvss_score was stored) are not reused.
+    CACHE_NAMESPACE = "nvd-v2"
+
+    @staticmethod
+    def _vendor_product(cpe: str) -> Optional[tuple]:
+        parts = cpe.split(":")
+        if len(parts) < 5 or parts[0] != "cpe":
+            return None
+        return parts[3].lower(), parts[4].lower()
+
+    @classmethod
+    def _is_vulnerable_for(cls, cve: Dict[str, Any], cpe: str) -> bool:
+        """
+        True if the CVE marks this vendor:product itself as vulnerable.
+
+        NVD configurations also list platforms with "vulnerable": false
+        (e.g. "postgresql-ocaml runs on postgresql"). A cpeName query
+        returns those CVEs as well, so they must be filtered out.
+        """
+        target = cls._vendor_product(cpe)
+        configurations = cve.get("configurations")
+        if not target or not configurations:
+            # Nothing to check against: keep the CVE rather than hide it.
+            return True
+        for config in configurations:
+            for node in config.get("nodes", []):
+                for match in node.get("cpeMatch", []):
+                    if not match.get("vulnerable"):
+                        continue
+                    if cls._vendor_product(match.get("criteria", "")) == target:
+                        return True
+        return False
+
+    @staticmethod
+    def _extract_cvss(metrics: Dict[str, Any]) -> tuple:
+        """Return (base_score, severity) preferring CVSS v3.1 > v3.0 > v2."""
+        for key in ("cvssMetricV31", "cvssMetricV30"):
+            entries = metrics.get(key) or []
+            if entries:
+                data = entries[0].get("cvssData", {})
+                score = data.get("baseScore")
+                severity = (data.get("baseSeverity") or "UNKNOWN").upper()
+                return score, severity
+        entries = metrics.get("cvssMetricV2") or []
+        if entries:
+            score = entries[0].get("cvssData", {}).get("baseScore")
+            if isinstance(score, (int, float)):
+                severity = "HIGH" if score >= 7.0 else "MEDIUM" if score >= 4.0 else "LOW"
+                return score, severity
+        return None, "UNKNOWN"
+
     def execute(self, component: Component) -> List[Vulnerability]:
         """
-        Queries the NVD API for vulnerabilities matching the component's CPE with SQLite caching.
+        Queries the NVD API for vulnerabilities in which the component's CPE
+        is itself vulnerable (not merely the platform), with SQLite caching.
         """
         if not component.cpe:
             logger.warning(f"Component {component.name} has no CPE. Cannot query NVD.")
             return []
 
-        # 1. Check SQLite Storage First
-        cached_data = self.storage.get(component.cpe)
+        cache_key = f"{self.CACHE_NAMESPACE}:{component.cpe}"
+        cached_data = self.storage.get(cache_key)
         if cached_data is not None:
             return [Vulnerability(**vuln) for vuln in cached_data]
-        
-        # 2. Fetch from API
+
         self._wait_for_rate_limit()
-        
         try:
-            params = {"cpeName": component.cpe}
+            # isVulnerable: only CVEs where this CPE is flagged vulnerable.
+            # Verified against the live API (2026-12-14): postgresql 9.6.0
+            # goes from 35 to 33 results; the two removed CVEs are for
+            # postgresql-ocaml and PL/php, where postgresql is the platform.
+            params = {"cpeName": component.cpe, "isVulnerable": ""}
             response = self.session.get(
-                self.base_url, 
-                params=params, 
+                self.base_url,
+                params=params,
                 headers=self._get_headers(),
                 timeout=15
             )
-            
+
             if response.status_code == 404:
-                # Cache empty result to avoid repeated 404 calls
-                self.storage.set(component.cpe, [])
+                self.storage.set(cache_key, [])
                 return []
-                
+
             response.raise_for_status()
             data = response.json()
-            
+
             vulnerabilities_raw = []
-            vulnerabilities_objs = []
-            
             for item in data.get("vulnerabilities", []):
                 cve = item.get("cve", {})
-                cve_id = cve.get("id")
-                
+                # Second line of defence, and it keeps the cache honest if
+                # the API ever ignores isVulnerable.
+                if not self._is_vulnerable_for(cve, component.cpe):
+                    continue
+
                 descriptions = cve.get("descriptions", [])
                 description = next(
-                    (d.get("value") for d in descriptions if d.get("lang") == "en"), 
+                    (d.get("value") for d in descriptions if d.get("lang") == "en"),
                     "No description available."
                 )
-                
-                metrics = cve.get("metrics", {})
-                severity = "Unknown"
-                
-                cvss_v31 = metrics.get("cvssMetricV31", [])
-                if cvss_v31:
-                    severity = cvss_v31[0].get("cvssData", {}).get("baseSeverity", "Unknown")
-                else:
-                    cvss_v30 = metrics.get("cvssMetricV30", [])
-                    if cvss_v30:
-                        severity = cvss_v30[0].get("cvssData", {}).get("baseSeverity", "Unknown")
-                    else:
-                        cvss_v2 = metrics.get("cvssMetricV2", [])
-                        if cvss_v2:
-                            severity = cvss_v2[0].get("baseScore", "Unknown")
-                            if isinstance(severity, (int, float)):
-                                if severity >= 7.0: severity = "HIGH"
-                                elif severity >= 4.0: severity = "MEDIUM"
-                                else: severity = "LOW"
+                score, severity = self._extract_cvss(cve.get("metrics", {}))
 
-                vuln_data = {
-                    "cve_id": cve_id,
+                vulnerabilities_raw.append({
+                    "cve_id": cve.get("id"),
                     "severity": severity,
+                    "cvss_score": score,
                     "description": description,
                     "affected_versions": [component.version] if component.version else []
-                }
-                vulnerabilities_raw.append(vuln_data)
-                vulnerabilities_objs.append(Vulnerability(**vuln_data))
-            
-            # 3. Update SQLite Storage
-            self.storage.set(component.cpe, vulnerabilities_raw)
-                
-            return vulnerabilities_objs
-            
+                })
+
+            self.storage.set(cache_key, vulnerabilities_raw)
+            return [Vulnerability(**v) for v in vulnerabilities_raw]
+
         except requests.exceptions.RequestException as e:
             logger.error(f"Error querying NVD API for {component.cpe}: {e}")
             return []

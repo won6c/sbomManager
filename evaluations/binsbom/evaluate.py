@@ -2,14 +2,16 @@
 
 usage: python evaluations/binsbom/evaluate.py <corpus_out> [--out evaluations/binsbom]
 
-Ground truth per binary: the zlib version it was built from, and the function
-symbols the linker kept (nm on the unstripped build). A CVE is truly present
-when the version is in the NVD range AND every function the fix touched is
-linked. Both tools are scored against that.
+Ground truth per binary: the library and version it was built from, and the
+function symbols the linker kept (nm on the unstripped build). A CVE is truly
+present when the version is in the NVD range AND the functions the fix touched
+are linked. Both tools are scored against that. One fingerprint DB covers all
+libraries, so reporting the wrong library is counted too.
 """
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import sys
 from collections import Counter, defaultdict
@@ -17,41 +19,94 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
-from binsbom import db as dbmod                     # noqa: E402
+from binsbom import db as dbmod                              # noqa: E402
 from binsbom.identify import identify, load_cves, verdicts   # noqa: E402
-from binsbom.versions import in_range               # noqa: E402
+from binsbom.versions import in_ranges                       # noqa: E402
 
+LIBRARIES = ["zlib", "mbedtls"]
 PROFILES = ["gcc-O2", "gcc-Os", "clang-O2"]
+# Releases removed from the DB in the "version held out" run: is a release the
+# DB has never seen reported honestly, or is the patched function declared absent?
+HELD_OUT_VERSIONS = {("zlib", "1.2.12"), ("zlib", "1.3"), ("mbedtls", "2.28.4"), ("mbedtls", "3.5.2")}
 FLAGGED = {"affected", "affected_unverified", "uncertain"}
+CHECKERS = {"zlib": ("cve_bin_tool.checkers.zlib", "ZlibChecker"),
+            "mbedtls": ("cve_bin_tool.checkers.mbedtls", "MbedtlsChecker")}
 
 
-def truth_cves(cves, version, syms):
-    return {c["id"] for c in cves["cves"]
-            if in_range(version, c["range"]) and not c.get("outside_library")
-            and all(f in syms for f in c["requires_all"])}
+def truly_present(c, version, syms):
+    if c.get("outside_library") or not in_ranges(version, c["ranges"]):
+        return False
+    ok = all(f in syms for f in c.get("requires_all", []))
+    if c.get("requires_any"):
+        ok = ok and any(f in syms for f in c["requires_any"])
+    return ok
 
 
-def baseline(path, cves):
-    """cve-bin-tool 3.4: its own strings pass + its zlib checker, then every
-    CVE whose NVD range contains the reported version."""
-    from cve_bin_tool.checkers.zlib import ZlibChecker
+_BASELINE_CACHE = Path(__file__).parent / ".baseline_cache.json"
+
+
+def baseline(path, cves, cache):
+    """cve-bin-tool 3.4: its strings pass + each library checker, then every
+    CVE whose NVD range contains the reported version. Cached by file hash."""
+    import hashlib
+    h = hashlib.sha256(open(path, "rb").read()).hexdigest()
+    if h not in cache:
+        cache[h] = _baseline(path, cves)
+    return cache[h]
+
+
+def _baseline(path, cves):
     from cve_bin_tool.strings import Strings
-    r = ZlibChecker().get_version(Strings(path).parse(), path)
-    v = r.get("version") if r else None
-    if not v:
-        return None, set()
-    if v == "UNKNOWN":
-        return [], set()
-    return [v], {c["id"] for c in cves["cves"] if in_range(v, c["range"])}
+    lines = Strings(path).parse()
+    out = {}
+    for lib, (mod, cls) in CHECKERS.items():
+        r = getattr(importlib.import_module(mod), cls)().get_version(lines, path)
+        v = r.get("version") if r else None
+        if not v:
+            continue
+        if v == "UNKNOWN":
+            out[lib] = {"versions": [], "flagged": []}
+        else:
+            out[lib] = {"versions": [v], "flagged": sorted(
+                c["id"] for c in cves[lib]["cves"] if in_ranges(v, c["ranges"]))}
+    return out
 
 
 def ours(path, entries, cves):
-    ids = [i for i in identify(path, entries) if i.library == "zlib"]
-    if not ids:
-        return None, set(), None
-    i = ids[0]
-    flagged = {v.cve for v in verdicts(i, cves) if v.state in FLAGGED}
-    return i.versions, flagged, i.method
+    out = {}
+    for i in identify(path, entries):
+        flagged = sorted(v.cve for v in verdicts(i, cves[i.library]) if v.state in FLAGGED)
+        out[i.library] = {"versions": i.versions, "flagged": flagged, "method": i.method}
+    return out
+
+
+_PER_PROFILE: dict = {}
+
+
+def without_version(entries, lib, version):
+    """The DB as if `version` of `lib` had never been fingerprinted."""
+    out = []
+    for p, e in entries:
+        if e["library"] == lib and version in e["versions"]:
+            vs = [v for v in e["versions"] if v != version]
+            if not vs:
+                continue
+            e = {**e, "versions": vs}
+        out.append((p, e))
+    return out
+
+
+def build_db(corpus, profiles=None):
+    """Each (library, profile) is fingerprinted once and reused across DBs."""
+    parts = []
+    for lib in LIBRARIES:
+        for p in profiles or PROFILES:
+            if (lib, p) not in _PER_PROFILE:
+                _PER_PROFILE[(lib, p)] = dbmod.mark_generic(
+                    dbmod.build(str(corpus / "lib" / lib), lib, [p]),
+                    sorted(str(b) for b in (corpus / "background").glob("*.a")))
+            parts.append(_PER_PROFILE[(lib, p)])
+    return dbmod.patterns(dbmod.merge(*parts))
 
 
 def main():
@@ -59,85 +114,131 @@ def main():
     ap.add_argument("corpus"); ap.add_argument("--out", default=str(Path(__file__).parent))
     a = ap.parse_args()
     corpus = Path(a.corpus)
-    cves = load_cves("zlib")
+    cves = {lib: load_cves(lib) for lib in LIBRARIES}
     rows = [json.loads(l) for l in (corpus / "manifest.jsonl").read_text().splitlines()]
 
-    full = dbmod.build(str(corpus / "lib"), "zlib")
-    held_out = {p: dbmod.patterns(dbmod.build(str(corpus / "lib"), "zlib",
-                                              [q for q in PROFILES if q != p]))
-                for p in PROFILES}
-    full_entries = dbmod.patterns(full)
+    full = build_db(corpus)
+    held_out = {p: build_db(corpus, [q for q in PROFILES if q != p]) for p in PROFILES}
+    print(f"DB: {len(full)} patterns", file=sys.stderr)
+
+    held_version = {lv: without_version(full, *lv) for lv in HELD_OUT_VERSIONS}
+    cache = json.loads(_BASELINE_CACHE.read_text()) if _BASELINE_CACHE.exists() else {}
 
     records = []
-    for r in rows:
+    for n, r in enumerate(rows):
         path = str(corpus / r["path"])
         syms = set((corpus / r["symbols"]).read_text().split()) if r["symbols"] else set()
-        truth = truth_cves(cves, r["version"], syms) if r["version"] else set()
-        bv, bf = baseline(path, cves)
-        ov, of, om = ours(path, full_entries, cves)
-        ho = held_out.get(r["toolchain"], full_entries)
-        hv, hf, hm = ours(path, ho, cves)
+        truth = ({c["id"] for c in cves[r["library"]]["cves"] if truly_present(c, r["version"], syms)}
+                 if r["version"] else set())
         records.append({**r, "truth": sorted(truth),
-                        "baseline": {"versions": bv, "flagged": sorted(bf)},
-                        "ours": {"versions": ov, "flagged": sorted(of), "method": om},
-                        "ours_heldout": {"versions": hv, "flagged": sorted(hf), "method": hm}})
+                        "baseline": baseline(path, cves, cache),
+                        "ours": ours(path, full, cves),
+                        "ours_heldout": ours(path, held_out.get(r["toolchain"], full), cves),
+                        **({"ours_heldver": ours(path, held_version[(r["library"], r["version"])], cves)}
+                           if (r["library"], r["version"]) in held_version else {})})
+        if n % 50 == 0:
+            print(f"{n}/{len(rows)}", file=sys.stderr)
 
+    _BASELINE_CACHE.write_text(json.dumps(cache))
     out = Path(a.out)
     (out / "results.jsonl").write_text("\n".join(json.dumps(x) for x in records) + "\n")
-    (out / "RESULTS.md").write_text(report(records))
-    print(report(records))
+    (out / "RESULTS.md").write_text(report(records, cves))
+    print(report(records, cves))
+
+
+TOOLS = [("baseline", "cve-bin-tool 3.4"), ("ours", "binsbom"),
+         ("ours_heldout", "binsbom, toolchain held out")]
 
 
 def score(recs, tool):
-    n = len(recs)
-    det = sum(r[tool]["versions"] is not None for r in recs)
-    exact = sum(r[tool]["versions"] == [r["version"]] for r in recs)
-    contains = sum(bool(r[tool]["versions"]) and r["version"] in r[tool]["versions"] for r in recs)
-    wrong = sum(bool(r[tool]["versions"]) and r["version"] not in r[tool]["versions"] for r in recs)
-    tp = fp = fn = 0
+    s = Counter(n=len(recs))
     for r in recs:
-        t, f = set(r["truth"]), set(r[tool]["flagged"])
-        tp += len(t & f); fp += len(f - t); fn += len(t - f)
-    return dict(n=n, det=det, exact=exact, contains=contains, wrong=wrong, tp=tp, fp=fp, fn=fn)
+        got = r[tool].get(r["library"])
+        if got is not None:
+            s["det"] += 1
+            s["exact"] += got["versions"] == [r["version"]]
+            s["contains"] += r["version"] in got["versions"]
+            s["wrong"] += bool(got["versions"]) and r["version"] not in got["versions"]
+        t, f = set(r["truth"]), set(got["flagged"]) if got else set()
+        s["tp"] += len(t & f); s["fp"] += len(f - t); s["fn"] += len(t - f)
+        s["other"] += sum(1 for lib in r[tool] if lib != r["library"])
+    return s
 
 
-def report(records):
-    tools = [("baseline", "cve-bin-tool 3.4"), ("ours", "binsbom"),
-             ("ours_heldout", "binsbom, toolchain held out")]
+def table(groups, header):
+    lines = [header, "",
+             "| library | link | variant | tool | detected | version exact | version in set | "
+             "version wrong | CVE TP | CVE FP | CVE FN | other library reported |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for (lib, link, var), recs in groups:
+        for key, label in TOOLS:
+            s = score(recs, key)
+            lines.append(f"| {lib} | {link} | {var} | {label} | {s['det']}/{s['n']} | {s['exact']} | "
+                         f"{s['contains']} | {s['wrong']} | {s['tp']} | {s['fp']} | {s['fn']} | {s['other']} |")
+    return lines
+
+
+def report(records, cves):
     pos = [r for r in records if r["version"]]
     neg = [r for r in records if not r["version"]]
-    groups = defaultdict(list)
+    by_lib = defaultdict(list)
+    detail = defaultdict(list)
     for r in pos:
-        groups[(r["link"], r["variant"])].append(r)
-    groups[("all", "all")] = pos
+        by_lib[r["library"]].append(r)
+        detail[(r["library"], r["link"], r["variant"])].append(r)
     lines = [
-        "# binsbom vs cve-bin-tool: zlib in static ELF",
+        "# binsbom vs cve-bin-tool: libraries in static ELF",
         "",
-        f"{len(pos)} binaries = 6 zlib versions x 3 toolchains x 3 apps x 2 link modes x 3 variants,",
-        f"plus {len(neg)} negative controls with no zlib (busybox, libdeflate, hello, xz, bzip2; plain and stripped).",
+        f"{len(pos)} binaries = 2 libraries x 6 versions x 3 toolchains x 3 apps x 2 link modes x 3 variants,",
+        f"plus {len(neg)} negative controls with neither library (busybox, libdeflate, hello, xz, bzip2, OpenSSL).",
+        "Patterns that also occur in background libraries (libgcrypt, nettle, hogweed, libsodium, wolfSSL; disjoint",
+        "from the negatives) are marked generic and never identify a library.",
         "Truth: built version + linked functions (`nm` on the unstripped build).",
-        "A CVE counts as truly present only when the version is in the NVD range and every",
-        "function the fix touched is linked. FP = flagged but not present; FN = present but not flagged.",
+        "A CVE counts as truly present only when the version is in the NVD range and the",
+        "functions the fix touched are linked. FP = flagged but not present; FN = present but not flagged.",
         "\"toolchain held out\" = fingerprint DB built without the target's compiler/flags.",
         "",
-        "| link | variant | tool | detected | version exact | version in set | version wrong | CVE TP | CVE FP | CVE FN |",
-        "|---|---|---|---|---|---|---|---|---|---|",
     ]
-    for (link, var), recs in sorted(groups.items(), key=lambda kv: (kv[0][0] == "all", kv[0])):
-        for key, label in tools:
-            s = score(recs, key)
-            lines.append(f"| {link} | {var} | {label} | {s['det']}/{s['n']} | {s['exact']} | "
-                         f"{s['contains']} | {s['wrong']} | {s['tp']} | {s['fp']} | {s['fn']} |")
-    lines += ["", "## How binsbom identified zlib (positives)", "",
-              "| DB | fingerprint (code) | data tables only | banner string only | not found |",
-              "|---|---|---|---|---|"]
-    for key, label in tools[1:]:
-        m = Counter(r[key]["method"] for r in pos)
-        lines.append(f"| {label} | {m['fingerprint']} | {m['data']} | {m['string']} | {m[None]} |")
-    lines += ["", "## Negative controls: zlib reported where there is none", "",
+    lines += table([((lib, "all", "all"), recs) for lib, recs in by_lib.items()] +
+                   [(("all", "all", "all"), pos)], "## Summary")
+    lines += [""] + table(sorted(detail.items()), "## By condition")
+    hv = [r for r in pos if "ours_heldver" in r]
+    lines += ["", "## Release held out of the DB", "",
+              "Binaries of " + ", ".join(f"{l} {v}" for l, v in sorted(HELD_OUT_VERSIONS)) +
+              ", scanned with a DB that has every other release and toolchain.", "",
+              "| library | tool | detected | version in set | CVE TP | CVE FP | CVE FN |", "|---|---|---|---|---|---|---|"]
+    for lib in LIBRARIES:
+        recs = [r for r in hv if r["library"] == lib]
+        for k, label in (("baseline", "cve-bin-tool 3.4"), ("ours", "binsbom, release in DB"),
+                         ("ours_heldver", "binsbom, release held out")):
+            s_ = score(recs, k)
+            lines.append(f"| {lib} | {label} | {s_['det']}/{s_['n']} | {s_['contains']} | "
+                         f"{s_['tp']} | {s_['fp']} | {s_['fn']} |")
+    lines += ["", "## How binsbom identified the library (positives)", "",
+              "| library | DB | fingerprint (code) | data tables only | banner string only | not found |",
+              "|---|---|---|---|---|---|"]
+    for lib, recs in by_lib.items():
+        for key, label in TOOLS[1:]:
+            m = Counter((r[key].get(lib) or {}).get("method") for r in recs)
+            lines.append(f"| {lib} | {label} | {m['fingerprint']} | {m['data']} | {m['string']} | {m[None]} |")
+    lines += ["", "## Per CVE (all positives): flagged by each tool vs truly present", "",
+              "| library | CVE | truly present | cve-bin-tool flagged (FP) | binsbom flagged (FP) | held out flagged (FP) |",
+              "|---|---|---|---|---|---|"]
+    for lib, recs in by_lib.items():
+        for c in cves[lib]["cves"]:
+            t = sum(c["id"] in r["truth"] for r in recs)
+            cells = []
+            for key, _ in TOOLS:
+                f = sum(c["id"] in (r[key].get(lib) or {}).get("flagged", []) for r in recs)
+                fp = sum(c["id"] in (r[key].get(lib) or {}).get("flagged", []) and c["id"] not in r["truth"]
+                         for r in recs)
+                cells.append(f"{f} ({fp})")
+            lines.append(f"| {lib} | {c['id']} | {t} | " + " | ".join(cells) + " |")
+    lines += ["", "## Negative controls: anything reported where neither library is present", "",
               "| binary | cve-bin-tool 3.4 | binsbom | binsbom, held out |", "|---|---|---|---|"]
     for r in neg:
-        cell = lambda k: ("zlib " + ",".join(r[k]["versions"] or ["?"])) if r[k]["versions"] is not None else "-"
+        def cell(k):
+            return ", ".join(f"{lib} {','.join(x['versions']) or '?'}" for lib, x in r[k].items()) or "-"
         lines.append(f"| {r['path']} | {cell('baseline')} | {cell('ours')} | {cell('ours_heldout')} |")
     return "\n".join(lines) + "\n"
 

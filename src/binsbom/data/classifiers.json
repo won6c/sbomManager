@@ -1,0 +1,7 @@
+{
+  "source": "regexes adapted from anchore/syft syft/pkg/cataloger/binary/classifiers.go (Apache-2.0); the FileGlob gate is dropped and the result is reported at low confidence unless another cataloger agrees",
+  "classifiers": [
+    {"name": "openssl", "regex": "\\x00OpenSSL (\\d+\\.\\d+\\.\\d+[a-z]?)", "cpe_prefix": "cpe:2.3:a:openssl:openssl"},
+    {"name": "busybox", "regex": "BusyBox\\s+v(\\d+\\.\\d+\\.\\d+)", "cpe_prefix": "cpe:2.3:a:busybox:busybox"}
+  ]
+}

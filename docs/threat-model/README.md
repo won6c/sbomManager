@@ -13,9 +13,10 @@ Which discovered host assets create realistic, reachable attack paths when packa
 ## Risk Model
 
 ```text
-Base Score (max CVSS) -> Exposure Multiplier -> Mitigation Factor -> TARA-style risk
+Risk = Impact x Feasibility   (see README "Risk model" for the exact weights)
 ```
 
-- Impact: CVSS, privilege level, asset criticality.
-- Feasibility: external exposure, loaded-in-memory reachability, exploit evidence, missing mitigations.
+- Impact: highest CVE severity (CVSS score or label) x privilege level (root vs user).
+- Feasibility: daemon network exposure; binary NX/PIE/full RELRO and setuid/setgid.
+- Collected but not scored yet: loaded-in-memory reachability, exploit references.
 - Result: prioritized remediation and attack-path insight rather than passive SBOM inventory.

@@ -52,7 +52,7 @@ User -> Frontend -> API -> Core Harness / SystemCollector
 ## Core principles
 
 - Correlation over collection: assets are modeled as related graph nodes, not isolated rows.
-- Exploitability focus: risk reflects reachability, exposure, and mitigations such as PIE, NX, RELRO, KASLR, SMEP, and SMAP.
+- Exploitability focus: risk reflects privilege, network exposure, and binary mitigations (NX, PIE, RELRO), not CVE count alone.
 - User-defined scope: binary scanning is path-limited to avoid system-wide lag.
 - Graceful degradation: non-root execution is supported and restricted findings are marked explicitly.
 
@@ -142,13 +142,24 @@ Targeted verification scripts are under `evaluations/benchmarks/verify_*.py` for
 
 ## Risk model
 
-The project prioritizes real-world exploitability through a staged scoring model:
+Risk is scored per asset as `Impact x Feasibility` (each 1-10, so 1-100), a TARA-style split adapted to host attack surface:
 
-```text
-Base Score (max CVSS) -> Exposure Multiplier (accessibility/reachability) -> Mitigation Factor (defense mechanisms)
-```
+| Factor | What the code uses |
+|---|---|
+| Impact | Highest severity among the asset's CVEs (CVSS score when present, otherwise the severity label), weighted by whether the asset runs as root |
+| Feasibility | Base 5. Daemons: +3 if bound externally, +1 if internal. Binaries: missing NX / PIE / full RELRO raise it, present ones lower it; setuid/setgid adds 2. Clamped to 1-10 |
 
-This aligns with the project TARA direction: risk is treated as `Impact x Feasibility`, adapted for PC/server attack-surface analysis.
+Not part of the score (yet): runtime reachability (`is_reachable`, whether the binary is mapped in a live process) is collected and shown, but does not change the score. Kernel mitigations (KASLR/SMEP/SMAP) are reported by the kernel probe only. The weights are heuristics and have not been calibrated against real exploitation data.
+
+## Accuracy notes
+
+Offline regression tests in `evaluations/benchmarks/test_regressions.py` pin down identification and scoring defects found while reviewing earlier scans:
+
+- CVEs are requested from NVD with `isVulnerable`, so CVEs where a product is only the platform (e.g. postgresql-ocaml on PostgreSQL) are excluded.
+- CPEs are resolved against the official NVD CPE dictionary; unknown products are left unresolved instead of receiving an invented CPE. Port names (`http-alt`, `ssh`) are never treated as product names.
+- OSV CVSS vectors are converted to base scores (CVSS v3.x).
+
+Known limitation: matching is version-based. Distribution packages often backport security fixes without changing the upstream version, so CVEs reported for a distro package can already be fixed.
 
 ## Notes
 

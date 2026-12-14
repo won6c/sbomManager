@@ -208,7 +208,7 @@ class SystemCollector:
             timestamp=datetime.now().isoformat()
         )
         
-        # Calculate Risk Scores (Now aware of Reachability)
+        # Calculate risk scores (reachability is collected above but not scored)
         analyzed = self.risk_engine.analyze_system(scan_result)
         analyzed.remediation = self.remediation_engine.recommend(analyzed)
         return analyzed

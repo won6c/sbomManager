@@ -13,7 +13,8 @@
 - Reason: the tool must remain useful for non-root users and demo environments.
 
 ## ADR-004: Exploitability-Weighted Risk
-- Decision: prioritize TARA-style Impact x Feasibility using CVSS, exposure, reachability, exploit evidence, and binary mitigations.
+- Decision: prioritize TARA-style Impact x Feasibility using CVSS severity, privilege, network exposure, and binary mitigations.
+- Status note (2026-12): reachability and exploit evidence are collected but not yet used in the score; the earlier wording claimed they were.
 - Reason: raw CVE count does not represent real attack surface.
 
 ## ADR-005: Local Cache Under `memory/data/`

@@ -18,6 +18,6 @@ Frontend/API request -> src/main.py -> SystemCollector -> scoped probes -> intel
 
 ## Key Design Principles
 - Correlation over collection.
-- Exploitability and reachability over raw CVE counts.
+- Exploitability (privilege, exposure, mitigations) over raw CVE counts.
 - User-scoped binary scanning.
 - Graceful degradation for non-root execution.

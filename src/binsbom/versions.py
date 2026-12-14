@@ -15,3 +15,7 @@ def in_range(v: str, r: dict) -> bool:
     if "end_including" in r and k > key(r["end_including"]):
         return False
     return True
+
+
+def in_ranges(v: str, ranges: list[dict]) -> bool:
+    return any(in_range(v, r) for r in ranges)

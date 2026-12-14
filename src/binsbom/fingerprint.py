@@ -31,6 +31,7 @@ MIN_ANCHOR = 12        # longest unmasked run used to find candidates fast
 # Read-only data tables are compiler-independent, so they still match when the
 # target was built with a toolchain the DB has never seen. They are larger to
 # keep generic tables (e.g. a lone CRC table) from deciding anything alone.
+MIN_SMALL_FIXED = 1   # below the identification threshold: used only to explain gaps
 MIN_DATA_FIXED = 32
 MIN_DATA_ANCHOR = 16
 
@@ -133,6 +134,8 @@ def patterns_from_object(data: bytes) -> list[Pattern]:
                 tables[idx] = (sym, p)
             else:
                 funcs.append((sym, p))
+        elif kind == "func" and p.fixed >= MIN_SMALL_FIXED:
+            funcs.append((sym, Pattern(p.name, p.code, p.mask, "small")))
 
     def table_of(r):
         """The table a relocation points at, by symbol or by section+addend."""
@@ -151,11 +154,26 @@ def patterns_from_object(data: bytes) -> list[Pattern]:
 
     out = [p for _, p in tables.values()]
     for sym, p in funcs:
+        if p.kind == "small":
+            out.append(p)
+            continue
         start, end = sym["st_value"], sym["st_value"] + sym["st_size"]
         refs = {t.digest for r in relocs.get(sym["st_shndx"], [])
                 if start <= r["r_offset"] < end and (t := table_of(r)) is not None}
         out.append(Pattern(p.name, p.code, p.mask, "func", tuple(sorted(refs))))
     return out
+
+
+def function_names(path: str) -> set[str]:
+    """Every defined function symbol in an archive, fingerprintable or not."""
+    names = set()
+    for _, member in read_ar(open(path, "rb").read()):
+        if member[:4] != b"\x7fELF":
+            continue
+        symtab = ELFFile(io.BytesIO(member)).get_section_by_name(".symtab")
+        names |= {s.name for s in symtab.iter_symbols()
+                  if s["st_info"]["type"] == "STT_FUNC" and isinstance(s["st_shndx"], int)}
+    return names
 
 
 def patterns_from_archive(path: str) -> list[tuple[str, Pattern]]:

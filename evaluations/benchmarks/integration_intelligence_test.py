@@ -7,7 +7,7 @@ def test_pipeline_integration():
     
     # 1. Mock Data: Daemon Probe가 발견한 결과라고 가정
     mock_daemons = [
-        {"name": "ssh", "version": "8.9p1"},
+        {"name": "OpenSSH", "version": "8.9p1"},  # banner product, not the port name
         {"name": "mysql", "version": "8.0.30"},
         {"name": "some-unknown-app", "version": "1.2.3"},
     ]
@@ -27,9 +27,11 @@ def test_pipeline_integration():
 
     # 3. 검증
     assert len(results) == 3
-    assert results[0].cpe is not None  # ssh should resolve
-    assert "openbsd" in results[0].cpe
-    assert results[2].cpe is not None  # unknown should fallback to synthetic CPE
+    assert results[0].cpe is not None  # OpenSSH should resolve
+    assert "openbsd:openssh" in results[0].cpe
+    # Unknown products stay unresolved: an invented CPE either matches
+    # nothing or matches the wrong product.
+    assert results[2].cpe is None
     
     print("\n--- [SUCCESS] Integration pipeline verified ---")
 

@@ -167,13 +167,22 @@ class DaemonProbe:
                     version_info = match.group(4).strip()
                     
                     version = None
+                    product = None
                     if version_info:
-                        version_info = re.sub(r'^5\.5\.5-', '', version_info)
+                        # nmap prints "<product> <version> <extra>", e.g.
+                        # "OpenSSH 8.9p1 Ubuntu 3ubuntu0.10 (...)". The product
+                        # identifies the software; the port name ("ssh",
+                        # "http-alt") only identifies the protocol. The raw
+                        # version is kept as-is (e.g. MariaDB's "5.5.5-10.6.23-
+                        # MariaDB" prefix) and normalised by the CPE resolver.
                         v_match = re.search(r'(\d+\.\d+[\.\d\w-]*)', version_info)
-                        version = v_match.group(1) if v_match else None
-                        
+                        if v_match:
+                            version = v_match.group(1)
+                            product = version_info[:v_match.start()].strip() or None
+
                     results[port] = {
                         'service': service,
+                        'product': product,
                         'version': version,
                         'raw_version': version_info
                     }
@@ -218,12 +227,14 @@ class DaemonProbe:
                     'unit': None,
                     'description': 'Unknown',
                     'user': 'Unknown',
-                    'version': None
+                    'version': None,
+                    'product': None
                 }
 
                 if port in nmap_results:
                     info['description'] = nmap_results[port]['service']
                     info['version'] = nmap_results[port]['version']
+                    info['product'] = nmap_results[port].get('product')
 
                 if pid:
                     try:

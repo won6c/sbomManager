@@ -134,7 +134,9 @@ class SystemCollector:
                         asset.description = pkg_info["package"]
 
             # Intelligence Enrichment
-            name = asset.description or (asset.binary_path.split('/')[-1] if asset.binary_path != "Unknown" else None)
+            # Prefer the product from the service banner (e.g. "OpenSSH") over
+            # the port/service name (e.g. "ssh"), which names a protocol only.
+            name = d.get("product") or asset.description or (asset.binary_path.split('/')[-1] if asset.binary_path != "Unknown" else None)
             if name and asset.version:
                 # Sanitize name (nmap often adds '?' to uncertain services)
                 clean_name = name.rstrip('?')

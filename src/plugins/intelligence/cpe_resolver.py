@@ -1,158 +1,174 @@
-import json
 import os
+import re
 import time
-from typing import Optional, Dict
+import logging
+from typing import Optional, Dict, List, Tuple
+
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util import Retry
 from dotenv import load_dotenv
+
 from core.models import Component
 from core.storage import CVEStorage
 
 load_dotenv()
+logger = logging.getLogger(__name__)
+
+
+# Product names as they appear in nmap banners, systemd unit descriptions and
+# binary names, mapped to NVD vendor:product candidates (most likely first).
+# Port/service names such as "http", "http-alt" or "ssh" are deliberately NOT
+# listed: a port name says what protocol is spoken, not which software
+# speaks it ("http-alt" was python's http.server, not Apache).
+_KNOWN_PRODUCTS: List[Tuple[Tuple[str, ...], List[Tuple[str, str]]]] = [
+    (("openssh", "sshd", "openbsd secure shell server"), [("openbsd", "openssh")]),
+    (("mariadb", "mariadbd"), [("mariadb", "mariadb")]),
+    (("mysql", "mysqld"), [("oracle", "mysql"), ("mysql", "mysql")]),
+    (("postgresql", "postgres", "postgresql db", "postgresql rdbms"), [("postgresql", "postgresql")]),
+    (("openssl",), [("openssl", "openssl")]),
+    (("zlib",), [("zlib", "zlib"), ("gnu", "zlib")]),
+    (("nginx",), [("f5", "nginx"), ("nginx", "nginx")]),
+    (("apache httpd", "httpd", "apache2"), [("apache", "http_server")]),
+    (("redis", "redis-server"), [("redis", "redis")]),
+    (("isc bind", "bind", "named"), [("isc", "bind")]),
+    (("vsftpd",), [("beasts", "vsftpd")]),
+    (("curl", "libcurl"), [("haxx", "curl"), ("haxx", "libcurl")]),
+    (("busybox",), [("busybox", "busybox")]),
+    (("cups", "cupsd"), [("openprinting", "cups"), ("apple", "cups")]),
+    (("dnsmasq",), [("thekelleys", "dnsmasq")]),
+    (("lighttpd",), [("lighttpd", "lighttpd")]),
+    (("mbedtls", "mbed tls"), [("arm", "mbed_tls"), ("trustedfirmware", "mbed_tls")]),
+]
+
+_ALIASES: Dict[str, List[Tuple[str, str]]] = {
+    alias: candidates for aliases, candidates in _KNOWN_PRODUCTS for alias in aliases
+}
+
+# "5.5.5-10.6.23-MariaDB-..." : MariaDB reports a fake MySQL 5.5.5 prefix.
+_MARIADB_VERSION = re.compile(r"(?:5\.5\.5-)?(\d+\.\d+\.\d+)-MariaDB", re.IGNORECASE)
+# "1.2.3p1" / "8.9p1": NVD stores the trailing part in the CPE "update" field.
+_VERSION_WITH_UPDATE = re.compile(r"^(\d+(?:\.\d+)*)([a-z]+\d*)$", re.IGNORECASE)
+
+
+def _normalize_name(name: str) -> str:
+    return re.sub(r"\s+", " ", name.strip().rstrip("?").lower())
+
+
+def _normalize_version(version: str) -> str:
+    """Strip a Debian-style epoch and distro revision: '1:8.9p1-3ubuntu0.10' -> '8.9p1'."""
+    v = version.strip()
+    v = re.sub(r"^\d+:", "", v)
+    v = re.sub(r"-[^-]*(ubuntu|deb|build|el\d|fc\d)[^-]*$", "", v)
+    return v
+
+
+def _cpe(vendor: str, product: str, version: str, update: str = "*") -> str:
+    return f"cpe:2.3:a:{vendor}:{product}:{version}:{update}:*:*:*:*:*:*"
+
 
 class CPEResolverPlugin:
     """
-    Resolves software name and version to a standard CPE string
-    using Shodan and Metasploit intelligence.
-    """
-    def __init__(self, api_keys: Optional[Dict[str, str]] = None):
-        # Use provided keys or fall back to .env
-        self.api_keys = api_keys or {
-            "shodan": os.getenv("SHODAN_API_KEY"),
-            "metasploit": os.getenv("METASPLOIT_API_KEY")
-        }
-        self.ms_url = os.getenv("METASPLOIT_API_URL", "http://localhost:55552")
-        self.storage = CVEStorage()
+    Resolves a product name and version to a CPE that exists in the
+    official NVD CPE dictionary.
 
-        # Setup HTTP session with retry logic
+    Returns no CPE when the product is unknown, instead of inventing one: an
+    invented CPE either matches nothing (silent false negative) or matches
+    the wrong product (false positive).
+    """
+    NVD_CPE_URL = "https://services.nvd.nist.gov/rest/json/cpes/2.0"
+    CACHE_PREFIX = "v2|"  # bump when resolution rules change
+
+    def __init__(self, api_key: Optional[str] = None):
+        self.api_key = api_key or os.getenv("NVD_API_KEY")
+        self.storage = CVEStorage()
         self.session = requests.Session()
-        retries = Retry(
-            total=3,
-            backoff_factor=2,
-            status_forcelist=[429, 500, 502, 503, 504],
-            allowed_methods=["GET", "POST"]
-        )
+        retries = Retry(total=3, backoff_factor=2,
+                        status_forcelist=[429, 500, 502, 503, 504],
+                        allowed_methods=["GET"])
         self.session.mount("https://", HTTPAdapter(max_retries=retries))
-        self.session.mount("http://", HTTPAdapter(max_retries=retries))
+        # NVD allows 5 requests / 30 s without a key, 50 with one.
+        self.request_delay = 0.65 if self.api_key else 6.1
+        self._last_request = 0.0
+
+    # ------------------------------------------------------------------ API
 
     def execute(self, component: Component) -> Component:
-        """
-        Main entry point for the pipeline.
-        """
         if not component.version:
             return component
 
-        # 1. Check SQLite Storage
-        cached_cpe = self.storage.get_cpe(component.name, component.version)
+        cache_key_name = self.CACHE_PREFIX + component.name
+        cached_cpe = self.storage.get_cpe(cache_key_name, component.version)
         if cached_cpe:
             component.cpe = cached_cpe
             return component
 
-        # 2. Resolve via External APIs
         cpe = self._resolve_cpe(component.name, component.version)
-
-        # 3. Update Storage & Component
         if cpe:
-            self.storage.set_cpe(component.name, component.version, cpe)
-            component.cpe = cpe
-
+            self.storage.set_cpe(cache_key_name, component.version, cpe)
+        component.cpe = cpe
         return component
 
+    # ------------------------------------------------------------- internals
+
+    def _identify(self, name: str, version: str) -> Tuple[List[Tuple[str, str]], str]:
+        """Return (vendor:product candidates, upstream version)."""
+        mariadb = _MARIADB_VERSION.search(version)
+        if mariadb:
+            return _ALIASES["mariadb"], mariadb.group(1)
+        return _ALIASES.get(_normalize_name(name), []), _normalize_version(version)
+
+    def _candidate_names(self, vendor: str, product: str, version: str) -> List[str]:
+        names = [_cpe(vendor, product, version)]
+        split = _VERSION_WITH_UPDATE.match(version)
+        if split:
+            names.append(_cpe(vendor, product, split.group(1), split.group(2).lower()))
+        return names
+
     def _resolve_cpe(self, name: str, version: str) -> Optional[str]:
-        """
-        Resolves product and version to a CPE string using external APIs and local heuristics.
-        Returns None if the service is unknown or cannot be mapped.
-        """
-        # Block resolution for explicitly unknown services
-        if name.lower() in ['unknown', 'unknown service']:
+        candidates, upstream_version = self._identify(name, version)
+        if not candidates:
+            logger.info("No CPE mapping for %r; left unresolved", name)
             return None
 
-        # 1. Heuristic Service Translation (General Nmap-to-CPE mapping)
-        service_map = {
-            "ssh": ("openbsd", "openssh"),
-            "mysql": ("mysql", "mysql"),
-            "postgresql": ("postgresql", "postgresql"),
-            "telnet": ("netkit", "telnet"),
-            "ipp": ("cups", "cups"),
-            "http": ("apache", "http_server"),
-            "dns": ("isc", "bind"),
-            "ftp": ("vsftpd", "vsftpd"),
-            "ollama": ("ollama", "ollama"),
-            "redis": ("redis", "redis"),
-            "mongodb": ("mongodb", "mongodb")
-        }
-        
-        lookup_name = name
-        vendor = name
-        product = name
-        
-        # Check if the name is a known generic service
-        for generic, (v, p) in service_map.items():
-            if generic in name.lower():
-                vendor = v
-                product = p
-                break
-        
-        # 2. Try Shodan First
-        cpe = self._query_shodan(product, version)
-        if cpe:
-            return cpe
+        dictionary_reachable = True
+        for vendor, product in candidates:
+            for cpe_name in self._candidate_names(vendor, product, upstream_version):
+                exists = self._cpe_exists(cpe_name)
+                if exists:
+                    return cpe_name
+                if exists is None:
+                    dictionary_reachable = False
 
-        # 3. Try Metasploit as Fallback
-        cpe = self._query_metasploit(product, version)
-        if cpe:
-            return cpe
+        if not dictionary_reachable:
+            # Offline: fall back to the curated first candidate rather than
+            # dropping a known product. Flagged in the log as unverified.
+            vendor, product = candidates[0]
+            fallback = self._candidate_names(vendor, product, upstream_version)[-1]
+            logger.warning("NVD CPE dictionary unreachable; using unverified %s", fallback)
+            return fallback
 
-        # 4. Final General Fallback: If we have a valid name and version, 
-        # generate a synthetic CPE to allow for potential CVE lookups and identification.
-        if vendor and product and version:
-            return f"cpe:2.3:a:{vendor}:{product}:{version}:*:*:*:*:*:*:*"
-        
+        logger.info("%s %s not found in the NVD CPE dictionary", name, upstream_version)
         return None
 
-    def _query_shodan(self, name: str, version: str) -> Optional[str]:
-        api_key = self.api_keys.get("shodan")
-        if not api_key or api_key == "your_shodan_api_key_here":
-            return None
-
+    def _cpe_exists(self, cpe_name: str) -> Optional[bool]:
+        """True/False from the NVD CPE dictionary, None if it could not be asked."""
+        headers = {"apiKey": self.api_key} if self.api_key else {}
+        wait = self.request_delay - (time.time() - self._last_request)
+        if wait > 0:
+            time.sleep(wait)
+        self._last_request = time.time()
         try:
-            url = f"https://api.shodan.io/shodan/host/search?key={api_key}&query={name}+{version}"
-            response = self.session.get(url, timeout=10)
+            response = self.session.get(
+                self.NVD_CPE_URL,
+                params={"cpeMatchString": cpe_name.split(":*")[0]},
+                headers=headers,
+                timeout=15,
+            )
+            if response.status_code == 404:
+                return False
             response.raise_for_status()
-            data = response.json()
-
-            if data.get("total", 0) > 0:
-                return f"cpe:2.3:a:{name}:{name}:{version}:*:*:*:*:*:*:*"
-        except requests.exceptions.HTTPError as e:
-            print(f"[!] Shodan HTTP Error: {e}")
+            return response.json().get("totalResults", 0) > 0
         except requests.exceptions.RequestException as e:
-            print(f"[!] Shodan Connection Error: {e}")
-        except Exception as e:
-            print(f"[!] Shodan Unexpected Error: {e}")
-
-        return None
-
-    def _query_metasploit(self, name: str, version: str) -> Optional[str]:
-        api_key = self.api_keys.get("metasploit")
-        if not api_key or api_key == "your_metasploit_api_key_here":
+            logger.error("NVD CPE dictionary lookup failed for %s: %s", cpe_name, e)
             return None
-
-        try:
-            url = f"{self.ms_url}/api/v1/software/resolve"
-            payload = {"product": name, "version": version}
-            headers = {"Authorization": f"Bearer {api_key}"}
-
-            response = self.session.post(url, json=payload, headers=headers, timeout=10)
-            response.raise_for_status()
-            data = response.json()
-
-            return data.get("cpe")
-        except requests.exceptions.HTTPError as e:
-            print(f"[!] Metasploit HTTP Error: {e}")
-        except requests.exceptions.RequestException as e:
-            print(f"[!] Metasploit Connection Error: {e}")
-        except Exception as e:
-            print(f"[!] Metasploit Unexpected Error: {e}")
-
-        return None

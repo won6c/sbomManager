@@ -195,17 +195,22 @@ def test_binary_probe_executable_stack_means_no_nx(tmp_path):
 # B. CPE identification
 # ---------------------------------------------------------------------------
 
+# Entries that exist in the real NVD CPE dictionary (checked 2026-12-14).
+# OpenSSH is stored as version "8.9" + update "p1", not "8.9p1".
+FAKE_CPE_DICTIONARY = {
+    "cpe:2.3:a:openbsd:openssh:8.9:p1:*:*:*:*:*:*",
+    "cpe:2.3:a:mariadb:mariadb:10.6.23:*:*:*:*:*:*:*",
+    "cpe:2.3:a:postgresql:postgresql:9.6.0:*:*:*:*:*:*:*",
+}
+
+
 @pytest.fixture
 def resolver(tmp_path, monkeypatch):
     from plugins.intelligence.cpe_resolver import CPEResolverPlugin
 
     r = CPEResolverPlugin()
     r.storage = CVEStorage(db_path=str(tmp_path / "cpe.db"))
-    # Pretend every well-formed candidate exists in the NVD dictionary so the
-    # test isolates the mapping logic from network access.
-    monkeypatch.setattr(r, "_cpe_exists", lambda cpe: True, raising=False)
-    monkeypatch.setattr(r, "_query_shodan", lambda *a, **k: None, raising=False)
-    monkeypatch.setattr(r, "_query_metasploit", lambda *a, **k: None, raising=False)
+    monkeypatch.setattr(r, "_cpe_exists", lambda cpe: cpe in FAKE_CPE_DICTIONARY, raising=False)
     return r
 
 
@@ -221,7 +226,18 @@ def test_unknown_product_gets_no_synthetic_cpe(resolver):
 
 def test_openssh_banner_resolves_to_openbsd_openssh(resolver):
     comp = resolver.execute(Component(name="OpenSSH", version="8.9p1"))
-    assert comp.cpe == "cpe:2.3:a:openbsd:openssh:8.9p1:*:*:*:*:*:*:*"
+    assert comp.cpe == "cpe:2.3:a:openbsd:openssh:8.9:p1:*:*:*:*:*:*"
+
+
+def test_systemd_description_of_sshd_resolves(resolver):
+    # The old scan showed this description turned into a made-up CPE with 0 CVEs.
+    comp = resolver.execute(Component(name="OpenBSD Secure Shell server", version="1:8.9p1-3ubuntu0.10"))
+    assert comp.cpe == "cpe:2.3:a:openbsd:openssh:8.9:p1:*:*:*:*:*:*"
+
+
+def test_known_product_missing_from_dictionary_is_unresolved(resolver):
+    comp = resolver.execute(Component(name="postgresql", version="99.0.0"))
+    assert comp.cpe is None
 
 
 def test_mariadb_behind_mysql_banner_resolves_to_mariadb(resolver):

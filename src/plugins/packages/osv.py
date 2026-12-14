@@ -3,6 +3,8 @@ import aiohttp
 from typing import List, Optional, Dict, Any
 from loguru import logger
 
+from core.cvss import score_and_severity, severity_from_score
+
 class OSVCVEProvider:
     """
     OSV (Open Source Vulnerabilities) API Provider.
@@ -41,15 +43,17 @@ class OSVCVEProvider:
         for v in vulns_data:
             cve_id = v.get("id", "UNKNOWN")
             
-            cvss_score = 0.0
+            # OSV gives severity as a CVSS vector string, not a number, so
+            # float() always failed and every score became 0.0. Compute the
+            # base score from the vector; unsupported versions stay None.
+            cvss_score = None
+            severity_label = "UNKNOWN"
             for severity in v.get("severity", []):
-                if "score" in severity:
-                    try:
-                        cvss_score = float(severity["score"])
-                        break
-                    except (ValueError, TypeError):
-                        continue
-            
+                score, label = score_and_severity(severity.get("score", ""))
+                if score is not None:
+                    cvss_score, severity_label = score, label
+                    break
+
             affected_ranges = []
             for affected in v.get("affected", []):
                 events = affected.get("ranges", [])
@@ -69,15 +73,12 @@ class OSVCVEProvider:
             results.append({
                 "cve_id": cve_id,
                 "cvss_score": cvss_score,
-                "severity": self._score_to_severity(cvss_score),
+                "severity": severity_label,
                 "description": v.get("details", "No description available."),
                 "affected_versions": affected_ranges,
                 "fixed_in": fixed_in
             })
         return results
 
-    def _score_to_severity(self, score: float) -> str:
-        if score >= 7.0: return "HIGH"
-        if score >= 4.0: return "MEDIUM"
-        if score > 0: return "LOW"
-        return "Unknown"
+    def _score_to_severity(self, score: Optional[float]) -> str:
+        return severity_from_score(score)

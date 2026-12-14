@@ -227,3 +227,17 @@ def test_openssh_banner_resolves_to_openbsd_openssh(resolver):
 def test_mariadb_behind_mysql_banner_resolves_to_mariadb(resolver):
     comp = resolver.execute(Component(name="MySQL", version="5.5.5-10.6.23-MariaDB-0ubuntu0.22.04.1"))
     assert comp.cpe == "cpe:2.3:a:mariadb:mariadb:10.6.23:*:*:*:*:*:*:*"
+
+
+@pytest.mark.parametrize("vector,score", [
+    ("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H", 9.8),
+    ("CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N", 6.1),
+    ("CVSS:3.0/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H", 7.8),
+    ("CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:N", 0.0),
+    ("CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N", None),
+    ("not a vector", None),
+])
+def test_cvss_v3_base_score(vector, score):
+    from core.cvss import base_score_from_vector
+
+    assert base_score_from_vector(vector) == score

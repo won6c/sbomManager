@@ -1,11 +1,14 @@
 import os
 import hashlib
+import logging
 import stat
 from pathlib import Path
 from typing import List, Dict, Any, Literal, Optional
 from dataclasses import dataclass, asdict
 
 from elftools.elf.elffile import ELFFile
+
+logger = logging.getLogger(__name__)
 from core.base import BasePlugin
 
 @dataclass
@@ -47,8 +50,11 @@ class BinaryProbePlugin(BasePlugin):
         with open(path, "rb") as f:
             elf = ELFFile(f)
             
-            # PIE check: Check if type is shared object (ET_DSO) or if it has specific relocations
-            if elf.header['e_type'] == 3: # ELF32/64 ET_DSO
+            # PIE check: a position-independent executable is linked as
+            # ET_DYN. pyelftools returns e_type as its symbolic name.
+            # (Shared libraries are also ET_DYN; they are position
+            # independent too, so reporting them as PIE is consistent.)
+            if elf.header['e_type'] == 'ET_DYN':
                 mitigations["pie"] = True
                 
             # NX check: Look for GNU_STACK header
@@ -58,21 +64,26 @@ class BinaryProbePlugin(BasePlugin):
                     if not (segment['p_flags'] & 1): # PF_X is 1
                         mitigations["nx"] = True
             
-            # RELRO check: Search for GNU_RELRO segment
-            for segment in elf.iter_segments():
-                if segment['p_type'] == 'PT_GNU_RELRO':
-                    mitigations["relro"] = "partial"
-                    # Full RELRO usually involves BIND_NOW in dynamic section
-                    # For this basic probe, we mark as partial if segment exists
-                    # Full RELRO verification requires checking DT_FLAGS_SHT_BIND_NOW
-            
-            # Refine RELRO to 'full' if possible
+            # RELRO check: PT_GNU_RELRO makes .got read-only after relocation.
+            has_relro = any(seg['p_type'] == 'PT_GNU_RELRO' for seg in elf.iter_segments())
+
+            # Full RELRO = PT_GNU_RELRO + immediate binding, so the GOT is
+            # also read-only. The linker records "-z now" in one of three
+            # places: DT_BIND_NOW, DF_BIND_NOW in DT_FLAGS, or DF_1_NOW in
+            # DT_FLAGS_1. pyelftools exposes d_tag as its symbolic name.
+            bind_now = False
             dyn = elf.get_section_by_name('.dynamic')
-            if dyn:
-                for entry in dyn.iter_entries():
-                    if entry['d_tag'] == 15: # DT_FLAGS
-                        if entry['d_val'] & 1: # DF_SHT_BIND_NOW
-                            mitigations["relro"] = "full"
+            if dyn is not None:
+                for tag in dyn.iter_tags():
+                    if tag['d_tag'] == 'DT_BIND_NOW':
+                        bind_now = True
+                    elif tag['d_tag'] == 'DT_FLAGS' and tag['d_val'] & 0x8:      # DF_BIND_NOW
+                        bind_now = True
+                    elif tag['d_tag'] == 'DT_FLAGS_1' and tag['d_val'] & 0x1:    # DF_1_NOW
+                        bind_now = True
+
+            if has_relro:
+                mitigations["relro"] = "full" if bind_now else "partial"
                             
         return mitigations
 
@@ -117,7 +128,9 @@ class BinaryProbePlugin(BasePlugin):
                         "error": "Permission Denied"
                     })
                 except Exception as e:
-                    # Unexpected errors
+                    # Do not drop the file silently: a parsing bug here used to
+                    # hide every dynamically linked ELF from the scan.
+                    logger.warning("Skipping %s: ELF analysis failed: %s", file_path, e)
                     continue
 
         return results

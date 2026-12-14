@@ -175,6 +175,15 @@ def test_binary_probe_relro(tmp_path, flags, expected):
 
 
 @needs_gcc
+@pytest.mark.parametrize("flags,expected", [(("-fPIE", "-pie"), True), (("-fno-PIE", "-no-pie"), False)])
+def test_binary_probe_pie(tmp_path, flags, expected):
+    from plugins.binaries.probe import BinaryProbePlugin
+
+    binary = _build(tmp_path, f"pie_{expected}", *flags)
+    assert BinaryProbePlugin()._analyze_elf(Path(binary))["pie"] is expected
+
+
+@needs_gcc
 def test_binary_probe_executable_stack_means_no_nx(tmp_path):
     from plugins.binaries.probe import BinaryProbePlugin
 

@@ -252,4 +252,30 @@ def test_coverage_three_tiers():
     assert cov["matched"]["count"] == 1
     assert cov["no_match"]["count"] == 1                      # requests
     assert cov["coverage_unknown"]["count"] == 1              # no purl, no cpe
-    assert cov["not_assessed"]["items"] == [{"component": "pkg:generic/zlib", "why": "presence only"}]
+    assert cov["not_assessed"]["items"] == [{"component": "pkg:generic/zlib", "name": "zlib", "why": "presence only"}]
+
+
+def test_coverage_distro_without_feed_is_unknown():
+    ow = syft_comp("dnsmasq", "2.93-r1", "pkg:apk/openwrt/dnsmasq@2.93-r1?arch=x86_64&distro=openwrt-25.12.6",
+                   "apk-db-cataloger")
+    al = syft_comp("musl", "1.2.5-r0", "pkg:apk/alpine/musl@1.2.5-r0?arch=x86_64&distro=alpine-3.21.0",
+                   "apk-db-cataloger")
+    full, _, _ = merge.merge(doc(ow, al), {"components": []})
+    g = {"matches": [match("CVE-2", "High", "dnsmasq", "2.93-r1", ow["purl"])]}
+    cov = gate.evaluate(g, sbom=full)["coverage"]
+    assert cov["coverage_unknown"]["count"] == 1 and "openwrt" in cov["coverage_unknown"]["items"][0]["why"]
+    assert "has CPE matches" in cov["coverage_unknown"]["items"][0]["why"]
+    assert cov["no_match"]["count"] == 1                       # alpine has a feed
+    m = match("CVE-3", "High", "dnsmasq", "2.93-r1", ow["purl"])
+    m["vulnerability"]["namespace"] = "nvd:cpe"
+    r = gate.evaluate({"matches": [m]}, sbom=full)
+    assert not r["pass"] and "backport status unknown" in r["block"][0]["basis"]   # still blocks
+    assert "fail closed" in gate.markdown(r)
+
+
+def test_db_load_accepts_gzip(tmp_path):
+    import gzip as _gz
+    from binsbom import db as dbmod
+    p = tmp_path / "db.json.gz"
+    p.write_bytes(_gz.compress(b'{"patterns": []}'))
+    assert dbmod.load(str(p)) == {"patterns": []}

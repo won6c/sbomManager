@@ -106,7 +106,11 @@ def mark_generic(db: dict, background: list[str]) -> dict:
 
 
 def load(path: str) -> dict:
-    return json.loads(Path(path).read_text())
+    raw = Path(path).read_bytes()
+    if raw[:2] == b"\x1f\x8b":
+        import gzip
+        raw = gzip.decompress(raw)
+    return json.loads(raw)
 
 
 def patterns(db: dict) -> list[tuple[Pattern, dict]]:

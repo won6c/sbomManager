@@ -17,6 +17,7 @@ expiry date; expired ignores stop applying.
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from datetime import date
 
@@ -25,6 +26,13 @@ from .merge import grype_eligible, is_presence
 # PURL types Grype matches by ecosystem advisories or distro data (Grype docs, 0.122). Anything else is
 # "coverage unknown" unless the component carries a CPE.
 KNOWN_TYPES = {"apk", "deb", "rpm", "pypi", "npm", "gem", "maven", "golang", "cargo", "nuget", "composer"}
+# Distro packages are only covered when Grype has that distro's advisory feed; otherwise it falls back to
+# NVD CPE matching on the upstream version (no backport knowledge). Feeds per Grype's distro support list
+# (0.122). A distro not listed here is "coverage unknown", e.g. OpenWrt.
+DISTRO_TYPES = {"apk", "deb", "rpm"}
+GRYPE_DISTROS = {"alpine", "wolfi", "chainguard", "minimos", "debian", "ubuntu", "rhel", "redhat", "centos",
+                 "rocky", "almalinux", "ol", "oracle", "amzn", "amazonlinux", "mariner", "azurelinux",
+                 "sles", "opensuse-leap", "photon", "echo"}
 
 BLOCK = {"critical", "high"}
 
@@ -70,6 +78,11 @@ def evaluate(grype: dict, ignores: list[dict] | None = None, today: date | None 
                # actionability metadata from the data source, not a risk verdict: shown, never used to relax
                "fix_state": (v.get("fix") or {}).get("state") or "unknown",
                "namespace": v.get("namespace")}
+        d = _distro(row["purl"])
+        if (_purl_type(row["purl"]) in DISTRO_TYPES and d and d not in GRYPE_DISTROS
+                and (row["namespace"] or "").startswith("nvd")):
+            # still blocks (fail closed), but says what it is
+            row["basis"] = f"upstream CPE match; no {d} advisory feed, backport status unknown"
         if row["id"] in active:
             ignored.append({**row, "reason": active[row["id"]]["reason"]})
         elif not row["version"]:
@@ -102,6 +115,14 @@ def _purl_type(purl: str | None) -> str | None:
     return purl.split(":", 1)[1].split("/", 1)[0].lower() if purl and purl.startswith("pkg:") else None
 
 
+def _distro(purl: str | None) -> str | None:
+    if not purl or "distro=" not in purl:
+        return None
+    from urllib.parse import unquote
+    d = unquote(purl.split("distro=", 1)[1].split("&", 1)[0]).lower()
+    return re.split(r"[-:@]?\d", d, maxsplit=1)[0].rstrip("-") or d
+
+
 def coverage(sbom: dict, grype: dict) -> dict:
     """Three tiers, so that zero matches is never read as "no vulnerabilities":
       not_assessed   left out of the scanner input (presence findings, no version, crypto assets)
@@ -113,14 +134,21 @@ def coverage(sbom: dict, grype: dict) -> dict:
     tiers: dict[str, list] = {"not_assessed": [], "coverage_unknown": [], "no_match": [], "matched": []}
     for c in _components(sbom):
         label = c.get("purl") or f"{c.get('name')}@{c.get('version') or '?'}"
+        short = f"{c.get('name')}@{c.get('version')}" if c.get("version") else c.get("name")
         if not grype_eligible(c):
             why = "presence only" if is_presence(c) else ("crypto asset" if c.get("type") == "cryptographic-asset"
                                                           else "no version")
-            tiers["not_assessed"].append({"component": label, "why": why})
+            tiers["not_assessed"].append({"component": label, "name": short, "why": why})
+        elif (_purl_type(c.get("purl")) in DISTRO_TYPES and _distro(c.get("purl"))
+              and _distro(c.get("purl")) not in GRYPE_DISTROS):
+            hit = c.get("purl") in hit_purl or (c.get("name"), c.get("version")) in hit_nv
+            tiers["coverage_unknown"].append({"component": label, "name": short, "why": f"no {_distro(c.get('purl'))} advisory feed: "
+                                              "NVD CPE on upstream version only, backports unknown"
+                                              + ("; has CPE matches" if hit else "")})
         elif c.get("purl") in hit_purl or (c.get("name"), c.get("version")) in hit_nv:
             tiers["matched"].append({"component": label})
         elif _purl_type(c.get("purl")) not in KNOWN_TYPES and not c.get("cpe"):
-            tiers["coverage_unknown"].append({"component": label})
+            tiers["coverage_unknown"].append({"component": label, "name": short, "why": "identifier not known to be covered"})
         else:
             tiers["no_match"].append({"component": label})
     return {k: {"count": len(v), "items": v} for k, v in tiers.items()}
@@ -134,6 +162,10 @@ def markdown(r: dict) -> str:
     if r.get("fix_state_critical_high"):
         lines += ["", "Critical/High by fix state (data-source metadata, not a risk verdict; all block): "
                   + " · ".join(f"{k} {n}" for k, n in r["fix_state_critical_high"].items())]
+    cpe_only = [b for b in r["block"] if b.get("basis")]
+    if cpe_only:
+        lines += ["", f"{len(cpe_only)} of the blocking matches are upstream CPE matches on a distro without an "
+                  "advisory feed: the distro may have backported the fix. They block (fail closed) until reviewed."]
     if r["block"]:
         lines += ["", "| CVE | severity | package | version | fix state | fixed in | source |", "|---|---|---|---|---|---|---|"]
         lines += [f"| {b['id']} | {b['severity']} | {b['package']} | {b['version']} | {b['fix_state']} | "
@@ -147,11 +179,15 @@ def markdown(r: dict) -> str:
                   f"| no match in current DB | {cov['no_match']['count']} |",
                   f"| matched | {cov['matched']['count']} |"]
         for tier in ("not_assessed", "coverage_unknown"):
-            items = cov[tier]["items"][:10]
-            if items:
-                lines.append(f"\n_{tier.replace('_', ' ')}:_ " + ", ".join(
-                    i["component"] + (f" ({i['why']})" if "why" in i else "") for i in items)
-                    + (" …" if cov[tier]["count"] > 10 else ""))
+            groups: dict[str, list] = {}
+            for i in cov[tier]["items"]:
+                groups.setdefault(i.get("why", "").split(";")[0], []).append(i)
+            for why, items in groups.items():
+                names = [i.get("name") or i["component"] for i in items]
+                cpe_hits = sum("has CPE matches" in i.get("why", "") for i in items)
+                lines.append(f"\n_{tier.replace('_', ' ')}_ ({len(items)}): {why}"
+                             + (f"; {cpe_hits} of them have NVD CPE matches" if cpe_hits else "")
+                             + " — e.g. " + ", ".join(names[:6]) + (" …" if len(names) > 6 else ""))
     return "\n".join(lines) + "\n"
 
 

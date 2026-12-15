@@ -1,0 +1,100 @@
+{
+  "_note": "Trusted config: CI reads this file from the default branch, not from the PR under test.",
+  "plugins": [
+    {
+      "name": "semgrep",
+      "input": "source",
+      "run_on": [
+        "pr",
+        "nightly",
+        "manual"
+      ],
+      "budget_min": 15,
+      "image": "semgrep/semgrep@sha256:6b9720fe4840fd9469f9189ce61a8cfa5ff6200c786e7ef5a822c3ec58f880c8",
+      "network": "none",
+      "env": {
+        "HOME": "/tmp",
+        "SEMGREP_SEND_METRICS": "off"
+      },
+      "argv": [
+        "semgrep",
+        "scan",
+        "--config",
+        "/rules/p-default.yml",
+        "--metrics",
+        "off",
+        "--sarif",
+        "--output",
+        "/out/semgrep.sarif",
+        "/in"
+      ],
+      "outputs": {
+        "sarif": "semgrep.sarif"
+      },
+      "version": "1.188.0",
+      "fetch": {
+        "url": "https://semgrep.dev/c/p/default",
+        "as": "p-default.yml"
+      },
+      "_rules": "ruleset p/default fetched by the runner; its sha256 is recorded in status.json (not committed: Semgrep Rules License)"
+    },
+    {
+      "name": "gitleaks",
+      "input": "source",
+      "run_on": [
+        "pr",
+        "nightly",
+        "manual"
+      ],
+      "budget_min": 5,
+      "image": "ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f",
+      "argv": [
+        "detect",
+        "--no-git",
+        "--source",
+        "/in",
+        "--redact",
+        "--report-format",
+        "sarif",
+        "--report-path",
+        "/out/gitleaks.sarif"
+      ],
+      "ok_exit_codes": [
+        0,
+        1
+      ],
+      "outputs": {
+        "sarif": "gitleaks.sarif"
+      },
+      "version": "8.30.1"
+    },
+    {
+      "name": "trivy-config",
+      "input": "iac",
+      "run_on": [
+        "pr",
+        "nightly",
+        "manual"
+      ],
+      "budget_min": 10,
+      "image": "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
+      "network": "none",
+      "argv": [
+        "config",
+        "--cache-dir",
+        "/tmp/trivy",
+        "--skip-check-update",
+        "--format",
+        "sarif",
+        "--output",
+        "/out/trivy-config.sarif",
+        "/in"
+      ],
+      "outputs": {
+        "sarif": "trivy-config.sarif"
+      },
+      "version": "0.77.0",
+      "_rules": "--skip-check-update: the checks embedded in this pinned trivy image are used"
+    }
+  ]
+}

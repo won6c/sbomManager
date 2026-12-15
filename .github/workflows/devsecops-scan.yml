@@ -1,0 +1,88 @@
+name: devsecops-scan
+
+# Unprivileged half. Static analysis only: SAST, secrets, IaC, SBOM (source and shipped image),
+# drift, Grype. Results are uploaded as an artifact; devsecops-report (workflow_run) publishes them.
+#
+# On pull_request this file is taken from the PR itself, so a PR can change what it runs here and
+# falsify its own results. That is why this job holds only a read token and no secrets, and why
+# nothing privileged happens here. The code that decides pass/fail and everything that writes to the
+# repository lives in devsecops-report, which GitHub always runs from the default branch.
+# The trusted record is the scan of main (push + nightly), not a PR's self-report.
+#
+# Analysis code, tool pins and policy are checked out from the base commit (.trusted); the code under
+# test (target/) is input only. Its demo Dockerfile is built (that runs PR-controlled commands inside
+# docker build, with no token).
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 18 * * *"   # nightly: new CVEs for an unchanged image
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      TRUSTED_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+      EVENT: ${{ github.event_name == 'pull_request' && 'pr' || (github.event_name == 'schedule' && 'nightly' || 'manual') }}
+    steps:
+      - name: checkout trusted code and config (base commit)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ env.TRUSTED_SHA }}
+          path: .trusted
+          persist-credentials: false
+
+      - name: checkout code under test (input only)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          path: target
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: python deps (base commit)
+        run: pip install -r .trusted/requirements.txt
+
+      - name: presence DB (release asset, checked against the base commit's sha256)
+        env:
+          URL: ${{ github.server_url }}/${{ github.repository }}/releases/download/presence-db-v1/presence-db.json.gz
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/presence-db.json.gz" "$URL"
+          (cd "$RUNNER_TEMP" && sha256sum -c "$GITHUB_WORKSPACE/.trusted/ci/presence-db.sha256")
+          gunzip "$RUNNER_TEMP/presence-db.json.gz"
+
+      - name: analyzer plugins (semgrep, gitleaks, trivy config)
+        run: |
+          PYTHONPATH=.trusted/src python -m devsecops.plugins --config .trusted/ci/plugins.json \
+            --event "$EVENT" --input source=target --input iac=target --out out/plugins || true
+
+      - name: SBOM, drift, Grype (demo image)
+        env:
+          CI_DIR: ${{ github.workspace }}/.trusted/ci
+          PYTHON: python
+        run: |
+          .trusted/scripts/devsecops_pipeline.sh target/demo devsecops-demo:ci out/pipeline "$RUNNER_TEMP/presence-db.json" || true
+
+      - name: run metadata
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          python -c "import json,os; json.dump({'event': os.environ['EVENT'], 'pr_number': os.environ.get('PR_NUMBER') or None, 'head_sha': os.environ['HEAD_SHA'], 'trusted_sha': os.environ['TRUSTED_SHA']}, open('out/run.json','w'))"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: devsecops-results
+          path: out/
+          if-no-files-found: error

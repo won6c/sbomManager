@@ -1,0 +1,6 @@
+{
+  "_note": "Trusted policy: CI reads it from the default branch. Patterns match purl identities (no version).",
+  "artifact_only_expected": ["pkg:pypi/pip", "pkg:pypi/setuptools", "pkg:pypi/wheel"],
+  "_artifact_only_expected_why": "installed by the python base image, not by this project",
+  "source_only_expected": []
+}

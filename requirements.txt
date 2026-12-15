@@ -11,6 +11,10 @@ requests>=2.32,<3
 urllib3>=2,<3
 uvicorn>=0.38,<1
 
+# SARIF / CycloneDX schema validation (src/devsecops/plugins.py)
+jsonschema>=4.26,<5
+referencing>=0.37,<1
+
 # Verification and benchmark scripts
 httpx>=0.28,<1
 pytest>=9,<10

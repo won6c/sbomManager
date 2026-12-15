@@ -23,15 +23,17 @@ from binsbom import db as dbmod                              # noqa: E402
 from binsbom.identify import identify, load_cves, verdicts   # noqa: E402
 from binsbom.versions import in_ranges                       # noqa: E402
 
-LIBRARIES = ["zlib", "mbedtls"]
+# One corpus/libs/<library>/meta.json per library: its cve-bin-tool checker
+# and the releases removed from the DB in the "release held out" run (is a
+# release the DB has never seen reported honestly, or is the patched function
+# declared absent?).
+_META = [json.loads(p.read_text()) for p in
+         sorted((Path(__file__).parent / "corpus" / "libs").glob("*/meta.json"))]
+LIBRARIES = [m["library"] for m in _META]
 PROFILES = ["gcc-O2", "gcc-Os", "clang-O2"]
-# Releases removed from the DB in the "version held out" run: is a release the
-# DB has never seen reported honestly, or is the patched function declared absent?
-HELD_OUT_VERSIONS = {("zlib", "1.2.12"), ("zlib", "1.3"), ("mbedtls", "2.28.4"), ("mbedtls", "3.5.2")}
+HELD_OUT_VERSIONS = {(m["library"], v) for m in _META for v in m["held_out"]}
 FLAGGED = {"affected", "affected_unverified", "uncertain"}
-CHECKERS = {"zlib": ("cve_bin_tool.checkers.zlib", "ZlibChecker"),
-            "mbedtls": ("cve_bin_tool.checkers.mbedtls", "MbedtlsChecker")}
-
+CHECKERS = {m["library"]: tuple(m["checker"]) for m in _META}
 
 def truly_present(c, version, syms):
     if c.get("outside_library") or not in_ranges(version, c["ranges"]):
@@ -49,7 +51,7 @@ def baseline(path, cves, cache):
     """cve-bin-tool 3.4: its strings pass + each library checker, then every
     CVE whose NVD range contains the reported version. Cached by file hash."""
     import hashlib
-    h = hashlib.sha256(open(path, "rb").read()).hexdigest()
+    h = hashlib.sha256(open(path, "rb").read()).hexdigest() + ":" + ",".join(sorted(CHECKERS))
     if h not in cache:
         cache[h] = _baseline(path, cves)
     return cache[h]
@@ -121,7 +123,6 @@ def main():
     held_out = {p: build_db(corpus, [q for q in PROFILES if q != p]) for p in PROFILES}
     print(f"DB: {len(full)} patterns", file=sys.stderr)
 
-    held_version = {lv: without_version(full, *lv) for lv in HELD_OUT_VERSIONS}
     cache = json.loads(_BASELINE_CACHE.read_text()) if _BASELINE_CACHE.exists() else {}
 
     records = []
@@ -133,11 +134,19 @@ def main():
         records.append({**r, "truth": sorted(truth),
                         "baseline": baseline(path, cves, cache),
                         "ours": ours(path, full, cves),
-                        "ours_heldout": ours(path, held_out.get(r["toolchain"], full), cves),
-                        **({"ours_heldver": ours(path, held_version[(r["library"], r["version"])], cves)}
-                           if (r["library"], r["version"]) in held_version else {})})
+                        "ours_heldout": ours(path, held_out.get(r["toolchain"], full), cves)})
         if n % 50 == 0:
             print(f"{n}/{len(rows)}", file=sys.stderr)
+
+    # release held out: one DB per (library, release), dropped after its binaries
+    from binsbom import matcher
+    for lv in sorted(HELD_OUT_VERSIONS):
+        db = without_version(full, *lv)
+        for r in records:
+            if (r["library"], r["version"]) == lv:
+                r["ours_heldver"] = ours(str(corpus / r["path"]), db, cves)
+        matcher._CACHE.pop(id(db), None)
+        print(f"held out {lv}", file=sys.stderr)
 
     _BASELINE_CACHE.write_text(json.dumps(cache))
     out = Path(a.out)
@@ -189,8 +198,10 @@ def report(records, cves):
     lines = [
         "# binsbom vs cve-bin-tool: libraries in static ELF",
         "",
-        f"{len(pos)} binaries = 2 libraries x 6 versions x 3 toolchains x 3 apps x 2 link modes x 3 variants,",
-        f"plus {len(neg)} negative controls with neither library (busybox, libdeflate, hello, xz, bzip2, OpenSSL).",
+        f"{len(pos)} binaries = {len(by_lib)} libraries x 6 versions x 3 toolchains x 3 apps x 2 link modes x 3 variants,",
+        f"plus {len(neg)} negative controls with none of the libraries (busybox, libdeflate, hello, xz, bzip2, OpenSSL).",
+        "Libraries: " + ", ".join(by_lib) + ". Every library's binaries are also negatives for the other libraries",
+        "(\"other library reported\").",
         "Patterns that also occur in background libraries (libgcrypt, nettle, hogweed, libsodium, wolfSSL; disjoint",
         "from the negatives) are marked generic and never identify a library.",
         "Truth: built version + linked functions (`nm` on the unstripped build).",

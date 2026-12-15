@@ -4,7 +4,7 @@ Reproduces `RESULTS.md`. Everything under test is built inside Docker from
 pinned sources; no host binaries are scanned.
 
 ```sh
-sh evaluations/binsbom/corpus/fetch.sh                 # zlib + mbedTLS tarballs, sha256-checked
+sh evaluations/binsbom/corpus/fetch.sh                 # every libs/*/ tarball, sha256-checked
 docker build -t binsbom-corpus evaluations/binsbom/corpus
 docker run --rm -u $(id -u):$(id -g) -v $PWD/corpus_out:/out binsbom-corpus
 pip install cve-bin-tool==3.4                            # baseline

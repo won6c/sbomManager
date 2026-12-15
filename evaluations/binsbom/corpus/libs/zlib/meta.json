@@ -1,0 +1,1 @@
+{"library": "zlib", "checker": ["cve_bin_tool.checkers.zlib", "ZlibChecker"], "held_out": ["1.2.12", "1.3"]}

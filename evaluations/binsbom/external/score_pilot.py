@@ -1,16 +1,24 @@
 """External-binary pilot: scan (step 1) and score (step 2). Frozen before the scan.
 
+  python score_pilot.py digest <corpus_out>                 -> prints the scan inputs frozen in FREEZE.json
   python score_pilot.py scan  <external_out> <corpus_out>   -> <external_out>/scan.jsonl
   python score_pilot.py score <external_out>                -> evaluations/binsbom/external/RESULTS.md
 
-Scan: binsbom with the full DB built from the in-sample corpus (no Debian build in it), via the same
-identify()+verdicts() entry point as evaluations/binsbom/evaluate.py, and the cve-bin-tool 3.4 baseline
-(its version checkers + the same CVE ranges). Variants: stripped, and scrubbed where scrub.py validated it
-AND binsbom's matched functions equal those of the stripped copy (otherwise the scrubbed observation is
-dropped and counted).
+Scan: binsbom with the full DB built from the in-sample corpus (Alpine musl, gcc/clang; no Debian build in it),
+through the same identify()+verdicts() entry point as evaluations/binsbom/evaluate.py, and the cve-bin-tool 3.4
+baseline (its version checkers + the same CVE ranges; not cve-bin-tool's end-to-end output). The scan refuses to
+start unless the corpus digest, cve-bin-tool version and binsbom source digest match FREEZE.json.
+Variants: stripped, and scrubbed where scrub.py validated it AND binsbom's matched functions equal those of the
+stripped copy (otherwise that scrubbed observation is dropped and counted).
+
+Unit of analysis = one archive build of the target library (one per (build, library): every build installs one
+Debian version per library, and release-day archives differ from final ones, checked below from archive hashes).
+Headline rates are given pooled (micro) and as the mean over archive builds (macro), each with a 95% bootstrap
+interval that resamples archive builds.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import random
 import sys
@@ -18,11 +26,33 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[2]
 sys.path.insert(0, str(HERE.parent))
-sys.path.insert(0, str(HERE.parents[2] / "src"))
+sys.path.insert(0, str(REPO / "src"))
 
 FLAG = {"affected", "affected_unverified", "uncertain"}
-POS_ABSENT = {"code_not_present", "requires_configuration"}
+SAYS_ABSENT = {"code_not_present", "requires_configuration"}
+ARCH = {"zlib": ["libz.a"], "mbedtls": ["libmbedtls.a", "libmbedx509.a", "libmbedcrypto.a"], "sqlite": ["libsqlite3.a"],
+        "expat": ["libexpat.a"], "lz4": ["liblz4.a"], "zstd": ["libzstd.a"], "pcre2": ["libpcre2-8.a"],
+        "libyaml": ["libyaml.a"], "json-c": ["libjson-c.a"], "c-ares": ["libcares.a"], "nghttp2": ["libnghttp2.a"]}
+
+
+def tree_digest(root: Path, paths):
+    h = hashlib.sha256()
+    for p in sorted(paths):
+        h.update(str(p.relative_to(root)).encode() + b"\0" + hashlib.sha256(p.read_bytes()).digest())
+    return h.hexdigest()
+
+
+def corpus_digest(corpus: Path):
+    """Every file the DB is built from: the library archives of every profile and the background archives."""
+    files = [p for p in (corpus / "lib").rglob("*") if p.is_file()] + list((corpus / "background").glob("*.a"))
+    return tree_digest(corpus, files)
+
+
+def binsbom_digest():
+    root = REPO / "src/binsbom"
+    return tree_digest(root, [p for p in root.rglob("*") if p.is_file() and "__pycache__" not in p.parts])
 
 
 def db_versions():
@@ -30,14 +60,28 @@ def db_versions():
     out = {}
     for p in (HERE.parent / "corpus/libs").glob("*/lib.sh"):
         m = re.search(r'^VERSIONS="([^"]+)"', p.read_text(), re.M)
-        out[p.parent.name] = set(m.group(1).split())
+        out[p.parent.name] = set(m.group(1).split()) if m else set()
     return out
 
 
+def scan_inputs(corpus: Path):
+    import importlib.metadata as md
+    return {"corpus_digest": corpus_digest(corpus), "binsbom_src_digest": binsbom_digest(),
+            "cve_bin_tool": md.version("cve-bin-tool")}
+
+
 def scan(O: Path, corpus: Path):
+    freeze = json.loads((HERE / "FREEZE.json").read_text())
+    for k, v in scan_inputs(corpus).items():
+        if freeze["scan_inputs"][k] != v:
+            sys.exit(f"refusing to scan: {k} = {v}, frozen {freeze['scan_inputs'][k]}")
+    import importlib
     import evaluate as ev
     from binsbom.identify import identify, verdicts
-    cves = {lib: json.loads((HERE.parents[2] / f"src/binsbom/data/{lib}_cves.json").read_text()) for lib in ev.LIBRARIES}
+    from cve_bin_tool.strings import Strings  # noqa: F401  fail before the first binary, not after
+    for mod, cls in ev.CHECKERS.values():
+        getattr(importlib.import_module(mod), cls)
+    cves = {lib: json.loads((REPO / f"src/binsbom/data/{lib}_cves.json").read_text()) for lib in ev.LIBRARIES}
     db = ev.build_db(corpus)
     scrub = json.loads((O / "scrub_results.json").read_text())
     with open(O / "scan.jsonl", "w") as out:
@@ -48,185 +92,254 @@ def scan(O: Path, corpus: Path):
                 p = f"{stem}.{var}"
                 res = {}
                 for i in identify(p, db):
-                    res[i.library] = {"versions": i.versions, "method": i.method, "exact": bool(getattr(i, "exact", False)),
-                                      "matched": sorted(getattr(i, "matched", []) or []),
+                    res[i.library] = {"versions": list(i.versions), "method": i.method,
+                                      "matched": sorted(i.matched),
                                       "verdicts": [[v.cve, v.state, v.reason] for v in verdicts(i, cves[i.library])]}
-                base = ev._baseline(p, cves)
-                out.write(json.dumps({"path": r["path"], "variant": var, "ours": res, "baseline": base}) + "\n")
+                out.write(json.dumps({"path": r["path"], "variant": var, "ours": res,
+                                      "baseline": ev._baseline(p, cves)}) + "\n")
                 out.flush()
                 print(r["path"], var, sorted(res), file=sys.stderr)
 
 
+# ---------------------------------------------------------------- scoring helpers
+
+def archive_ids(O: Path, build: str):
+    hashes = {}
+    for line in open(O / build / "archives.sha256"):
+        h, p = line.split(None, 1)
+        hashes[Path(p.strip()).name] = h
+    return {lib: "+".join(hashes[a][:12] for a in arcs) for lib, arcs in ARCH.items() if all(a in hashes for a in arcs)}
+
+
+def boot(clusters, num, den, B=2000):
+    ks = [k for k in clusters if clusters[k][den]]
+    rng = random.Random(0)
+    mic, mac = [], []
+    for _ in range(B):
+        pick = [rng.choice(ks) for _ in ks]
+        mic.append(sum(clusters[k][num] for k in pick) / sum(clusters[k][den] for k in pick))
+        mac.append(sum(clusters[k][num] / clusters[k][den] for k in pick) / len(pick))
+    mic.sort()
+    mac.sort()
+    lo, hi = int(0.025 * B), int(0.975 * B) - 1
+    return (mic[lo], mic[hi]), (mac[lo], mac[hi])
+
+
+def fmt_rate(clusters, num, den):
+    ks = [k for k in clusters if clusters[k][den]]
+    if not ks:
+        return "n/a", "n/a", "0"
+    n = sum(clusters[k][num] for k in ks)
+    d = sum(clusters[k][den] for k in ks)
+    macro = sum(clusters[k][num] / clusters[k][den] for k in ks) / len(ks)
+    (a, b), (c, e) = boot(clusters, num, den)
+    return f"{n}/{d} = {n / d:.2f} [{a:.2f}, {b:.2f}]", f"{macro:.2f} [{c:.2f}, {e:.2f}]", str(len(ks))
+
+
 def score(O: Path):
+    import evaluate as ev
     truth = {r["path"]: r for r in map(json.loads, open(O / "truth.jsonl"))}
-    scans = [json.loads(l) for l in open(O / "scan.jsonl")]
     by = defaultdict(dict)
-    for s in scans:
+    for s in map(json.loads, open(O / "scan.jsonl")):
         by[s["path"]][s["variant"]] = s
+    assert set(by) == set(truth), "scan does not cover every truth row"
     dropped = []
-    for path, v in by.items():  # scrubbed must not change non-banner evidence
+    for path, v in by.items():
         if "scrubbed" in v:
             a = {k: x["matched"] for k, x in v["stripped"]["ours"].items()}
             b = {k: x["matched"] for k, x in v["scrubbed"]["ours"].items()}
             if a != b:
                 dropped.append(path)
                 del v["scrubbed"]
+    ids = {b: archive_ids(O, b) for b in ("bullseye", "bullseye-release", "trixie")}
+    # a release-day archive byte-identical to the final one is the same archive build, not a second unit
+    # (json-c: the Debian 11 security update changed only the json_parse example app): drop those rows
+    same = sorted(lib for lib in ids["bullseye-release"] if ids["bullseye-release"][lib] == ids["bullseye"].get(lib))
+    for path in [p for p, t in truth.items() if t["build"] == "bullseye-release" and t["library"] in same]:
+        del truth[path], by[path]
     dbv = db_versions()
+    names = ev.LIBRARIES
     L = []
     w = L.append
     w("# External-binary pilot: Debian-built archives\n")
-    w("Pre-registered plan: plan_pilot_v2.md + amendment 1 (Codex-reviewed). Truth, adjudications, version table and this")
-    w("scorer were committed before the scan. binsbom DB = the in-sample corpus only (Alpine musl, gcc 13/clang 17 builds);")
-    w("no Debian build was fingerprinted. Claim supported: *given our CVE metadata*, how binsbom's library / version /")
-    w("function identification transfers to Debian-built archives for these callers.\n")
-    w(f"Scrubbed observations dropped because matched functions changed vs stripped: {len(dropped)}\n")
+    w("Pre-registered: plan_pilot_v2.md + amendment 1, Codex-reviewed; truth, adjudications, version table, scorer and")
+    w("input hashes (FREEZE.json) were committed before the scan. binsbom DB = the in-sample corpus only (Alpine musl,")
+    w("gcc 13 / clang 17); no Debian build was fingerprinted. Supported claim: *given our CVE metadata*, how binsbom's")
+    w("library / version / function identification transfers to Debian-built archives for these callers. The release-day")
+    w("set is a challenge set chosen to contain unfixed CVEs: its rates are challenge-set sensitivity, not population recall.\n")
+    w("Rates: pooled n/d [95% CI] and mean over archive builds [95% CI]; intervals resample archive builds (2000 draws).\n")
+    w(f"Release-day archives identical to the final ones, dropped as duplicate archive builds: {same or 'none'}\n")
+    w(f"Scrubbed observations dropped because binsbom's matched functions changed vs stripped: {len(dropped)}\n")
 
     for var in ("stripped", "scrubbed"):
-        w(f"\n## Variant: {var}\n")
         rows = [(truth[p], v[var]) for p, v in by.items() if var in v]
-        # library identification
-        w("### Library identification (target library, truth = linker map)\n")
-        w("| build | library | binaries | binsbom detected | cve-bin-tool detected | binsbom other-library reports | missed embedded libraries |")
-        w("|---|---|---|---|---|---|---|")
-        agg = defaultdict(Counter)
+        w(f"\n## Variant: {var} ({len(rows)} binaries)\n")
+
+        # -- headline rates, clustered by archive build
+        cl = {"ours": defaultdict(Counter), "baseline": defaultdict(Counter)}
         for t, s in rows:
-            if t["library"].startswith("neg-") or t["library"] == "none":
+            if t["library"] not in ARCH:
                 continue
-            k = (t["build"], t["library"])
-            agg[k]["n"] += 1
-            agg[k]["ours"] += t["library"] in s["ours"]
-            agg[k]["base"] += t["library"] in s["baseline"]
-            agg[k]["other"] += sum(1 for l in s["ours"] if l not in t["libraries"])
-            agg[k]["missed_emb"] += sum(1 for l in t["libraries"] if l != t["library"] and l not in s["ours"])
-        tot = Counter()
-        for k in sorted(agg):
-            a = agg[k]
-            tot.update(a)
-            w(f"| {k[0]} | {k[1]} | {a['n']} | {a['ours']} | {a['base']} | {a['other']} | {a['missed_emb']} |")
-        w(f"| all | all | {tot['n']} | {tot['ours']} | {tot['base']} | {tot['other']} | {tot['missed_emb']} |")
-        # version
-        w("\n### Version (binsbom; target library detected)\n")
-        w("| version in DB? | detections | set contains truth | singleton exact | wrong non-empty set | mean set size |")
-        w("|---|---|---|---|---|---|")
-        vv = defaultdict(Counter)
-        for t, s in rows:
-            got = s["ours"].get(t["library"])
-            if not got or "version" not in t:
-                continue
-            key = "in DB" if t["version"] in dbv.get(t["library"], ()) else "not in DB"
-            c = vv[key]
-            c["n"] += 1
-            c["contains"] += t["version"] in got["versions"]
-            c["exact"] += got["versions"] == [t["version"]]
-            c["wrong"] += bool(got["versions"]) and t["version"] not in got["versions"]
-            c["size"] += len(got["versions"])
-        for k in ("in DB", "not in DB"):
-            c = vv[k]
-            if c["n"]:
-                w(f"| {k} | {c['n']} | {c['contains']} | {c['exact']} | {c['wrong']} | {c['size'] / c['n']:.1f} |")
-        # CVE alerts
-        w("\n### CVE alert score (flag = affected / affected_unverified / uncertain)\n")
-        w("Unknown truth is excluded; its count is shown. 'Fixed' = Debian backport verified in the applied source.\n")
-        w("| build | tool | Affected flagged (TP) | Affected missed (FN) | flagged on Fixed (backport FP) | flagged on Not Present | flagged on Not Affected | Unknown excluded |")
+            k = (t["build"], t["library"], ids[t["build"]].get(t["library"]))
+            for tool in cl:
+                got = s[tool].get(t["library"])
+                c = cl[tool][k]
+                c["bin"] += 1
+                c["det"] += got is not None
+                if not got:
+                    flagged = set()
+                elif tool == "ours":
+                    flagged = {cv for cv, st, _ in got.get("verdicts", []) if st in FLAG}
+                else:
+                    flagged = set(got.get("flagged", []))
+                for cid, lab in t.get("labels", {}).items():
+                    key = {"Affected": "aff", "Fixed": "fix", "Not Present": "np"}.get(
+                        lab, "na" if lab.startswith("Not Affected") else "unk")
+                    c[key] += 1
+                    c[key + "_f"] += cid in flagged
+        w("### Headline rates\n")
+        w("| measure | tool | pooled | mean over archive builds | archive builds |")
+        w("|---|---|---|---|---|")
+        for label, num, den in (("target library detected", "det", "bin"),
+                                ("alert on Affected (challenge-set sensitivity)", "aff_f", "aff"),
+                                ("alert on verified backport-Fixed (false alert)", "fix_f", "fix"),
+                                ("alert on Not Present (false alert)", "np_f", "np"),
+                                ("alert on Not Affected (false alert)", "na_f", "na")):
+            for tool, name in (("ours", "binsbom"), ("baseline", "cve-bin-tool 3.4 checkers + same ranges")):
+                a, b, n = fmt_rate(cl[tool], num, den)
+                w(f"| {label} | {name} | {a} | {b} | {n} |")
+        unk = sum(c["unk"] for c in cl["ours"].values())
+        w(f"\nUnknown-truth (binary, CVE) pairs excluded from every alert rate: {unk}\n")
+
+        w("### Per archive build (binsbom · baseline)\n")
+        w("| build | library | binaries | detected | Affected flagged | Fixed flagged | Not Present flagged | Not Affected flagged |")
         w("|---|---|---|---|---|---|---|---|")
+        for k in sorted(cl["ours"]):
+            o, b = cl["ours"][k], cl["baseline"][k]
+
+            def pair(x, y, o=o, b=b):
+                return f"{o[x]}/{o[y]} · {b[x]}/{b[y]}" if o[y] else "-"
+            w(f"| {k[0]} | {k[1]} | {o['bin']} | {o['det']} · {b['det']} | {pair('aff_f', 'aff')} | "
+              f"{pair('fix_f', 'fix')} | {pair('np_f', 'np')} | {pair('na_f', 'na')} |")
+
+        # -- library identification over all DB names
+        w("\n### Library identification over every DB library name (truth = linker map)\n")
+        w("Each binary x each DB library name is one decision.\n")
+        w("| build | tool | true reports | false reports | missed | binaries with a false report / binaries |")
+        w("|---|---|---|---|---|---|")
         for build in ("bullseye-release", "bullseye", "trixie"):
-            for tool in ("ours", "baseline"):
+            for tool, name in (("ours", "binsbom"), ("baseline", "cve-bin-tool")):
                 c = Counter()
                 for t, s in rows:
-                    if t["build"] != build or "labels" not in t:
+                    if t["build"] != build:
                         continue
-                    got = s[tool].get(t["library"]) or {}
-                    if tool == "ours":
-                        flagged = {cv for cv, st, _ in got.get("verdicts", []) if st in FLAG}
-                    else:
-                        flagged = set(got.get("flagged", []))
-                    for cid, lab in t["labels"].items():
-                        f = cid in flagged
-                        if lab == "Affected":
-                            c["tp" if f else "fn"] += 1
-                        elif lab == "Fixed":
-                            c["bfp"] += f
-                        elif lab == "Not Present":
-                            c["np"] += f
-                        elif lab.startswith("Not Affected"):
-                            c["na"] += f
-                        else:
-                            c["unk"] += 1
-                name = "binsbom" if tool == "ours" else "cve-bin-tool 3.4 checkers + same ranges"
-                w(f"| {build} | {name} | {c['tp']} | {c['fn']} | {c['bfp']} | {c['np']} | {c['na']} | {c['unk']} |")
-        # function evidence
-        w("\n### Function-evidence score (binsbom verdict reason vs fix-function truth)\n")
-        w("code_present = says linked; code_not_present / requires_configuration = says absent; version_only or no")
-        w("verdict = abstains. Scored on every label, Fixed included.\n")
-        w("| truth formula | says linked | says absent | abstains |")
-        w("|---|---|---|---|")
-        fe = defaultdict(Counter)
-        for t, s in rows:
-            if "labels" not in t:
-                continue
-            got = s["ours"].get(t["library"]) or {}
-            reason = {cv: rs for cv, _, rs in got.get("verdicts", [])}
-            for cid, lab in t["labels"].items():
-                tf = "absent" if lab == "Not Present" else "unknown" if lab.startswith("Unknown (inlined") else "present"
-                rs = reason.get(cid)
-                said = "linked" if rs == "code_present" else "absent" if rs in POS_ABSENT else "abstain"
-                fe[tf][said] += 1
-        for tf in ("present", "absent", "unknown"):
-            if fe[tf]:
-                w(f"| {tf} | {fe[tf]['linked']} | {fe[tf]['absent']} | {fe[tf]['abstain']} |")
-        # negatives
-        w("\n### Negatives (no target library; hard negatives = similar libraries not in the DB)\n")
-        w("| binary | libraries truly present (map) | binsbom reported | cve-bin-tool reported |")
+                    rep = set(s[tool]) & set(names)
+                    tru = set(t["libraries"]) & set(names)
+                    c["tp"] += len(rep & tru)
+                    c["fp"] += len(rep - tru)
+                    c["fn"] += len(tru - rep)
+                    c["bin"] += 1
+                    c["binfp"] += bool(rep - tru)
+                w(f"| {build} | {name} | {c['tp']} | {c['fp']} | {c['fn']} | {c['binfp']}/{c['bin']} |")
+        w("\nNegatives (no DB library in the map; hard negatives link similar libraries outside the DB):\n")
+        w("| binary | libraries in map | binsbom | cve-bin-tool |")
         w("|---|---|---|---|")
         for t, s in rows:
-            if t["library"].startswith("neg-") or t["library"] == "none":
-                w(f"| {t['build']}/{t['caller']} | {', '.join(t['libraries']) or '-'} | {', '.join(sorted(s['ours'])) or '-'} | {', '.join(sorted(s['baseline'])) or '-'} |")
-        # backport pairs
-        if var == "stripped":
-            w("\n### Backport pairs (same upstream version and caller; release-day Affected vs final verified Fixed)\n")
-            w("| library | caller | CVE | release-day flagged | final flagged | binsbom reason release-day / final |")
-            w("|---|---|---|---|---|---|")
-            idx = {(t["build"], t["library"], t["caller"]): (t, s) for t, s in rows}
-            for (b, lib, caller), (t, s) in sorted(idx.items()):
-                if b != "bullseye-release" or (("bullseye", lib, caller) not in idx):
+            if t["library"] not in ARCH:
+                w(f"| {t['build']}/{t['caller']} | {', '.join(t['libraries']) or '-'} | "
+                  f"{', '.join(sorted(s['ours'])) or '-'} | {', '.join(sorted(s['baseline'])) or '-'} |")
+
+        # -- version
+        w("\n### Version of the target library (every target binary is in the denominator)\n")
+        w("| tool | truth version in DB? | binaries | not detected | detected, no version | set contains truth | "
+          "singleton = truth | wrong set | mean set size (when given) |")
+        w("|---|---|---|---|---|---|---|---|---|")
+        methods = Counter()
+        for tool, name in (("ours", "binsbom"), ("baseline", "cve-bin-tool")):
+            vv = defaultdict(Counter)
+            for t, s in rows:
+                if "version" not in t:
                     continue
-                t2, s2 = idx[("bullseye", lib, caller)]
+                c = vv["in DB" if t["version"] in dbv.get(t["library"], ()) else "not in DB"]
+                c["n"] += 1
+                got = s[tool].get(t["library"])
+                if tool == "ours" and got:
+                    methods[got["method"]] += 1
+                if not got:
+                    c["miss"] += 1
+                elif not got["versions"]:
+                    c["nov"] += 1
+                else:
+                    c["given"] += 1
+                    c["size"] += len(got["versions"])
+                    c["contains"] += t["version"] in got["versions"]
+                    c["exact"] += got["versions"] == [t["version"]]
+                    c["wrong"] += t["version"] not in got["versions"]
+            for k in ("in DB", "not in DB"):
+                c = vv[k]
+                if c["n"]:
+                    ms = f"{c['size'] / c['given']:.1f}" if c["given"] else "-"
+                    w(f"| {name} | {k} | {c['n']} | {c['miss']} | {c['nov']} | {c['contains']} | {c['exact']} | "
+                      f"{c['wrong']} | {ms} |")
+        w(f"\nbinsbom identification method for detected target libraries: {dict(methods)}\n")
+
+        # -- function evidence
+        w("### Function evidence (binsbom verdict reason vs fix-function truth, all labels incl. Fixed)\n")
+        w("says linked = code_present; says absent = code_not_present / requires_configuration; abstains = version_only")
+        w("or no verdict (no candidate version in the CVE range, or library not detected).\n")
+        w("| build | truth | says linked | says absent | abstains |")
+        w("|---|---|---|---|---|")
+        for build in ("bullseye-release", "bullseye", "trixie"):
+            fe = defaultdict(Counter)
+            for t, s in rows:
+                if t["build"] != build or "labels" not in t:
+                    continue
+                got = s["ours"].get(t["library"]) or {}
+                reason = {cv: rs for cv, _, rs in got.get("verdicts", [])}
                 for cid, lab in t["labels"].items():
-                    if lab == "Affected" and t2["labels"].get(cid) == "Fixed":
-                        def st(sx):
-                            v = {cv: (stt, rs) for cv, stt, rs in (sx["ours"].get(lib) or {}).get("verdicts", [])}
-                            return v.get(cid, ("-", "no verdict"))
-                        a, b2 = st(s), st(s2)
-                        w(f"| {lib} | {caller} | {cid} | {a[0] in FLAG} | {b2[0] in FLAG} | {a[1]} / {b2[1]} |")
-    # clustered bootstrap for the headline: alert recall on Affected (stripped), cluster = (build, library)
-    w("\n## Uncertainty\n")
-    rows = [(truth[p], v["stripped"]) for p, v in by.items()]
-    clusters = defaultdict(list)
-    for t, s in rows:
-        if "labels" not in t:
-            continue
-        flagged = {cv for cv, st, _ in (s["ours"].get(t["library"]) or {}).get("verdicts", []) if st in FLAG}
-        for cid, lab in t["labels"].items():
-            if lab == "Affected":
-                clusters[(t["build"], t["library"])].append(cid in flagged)
-    keys = list(clusters)
-    if keys:
-        rng = random.Random(0)
-        est = []
-        for _ in range(2000):
-            pick = [x for k in (rng.choice(keys) for _ in keys) for x in clusters[k]]
-            est.append(sum(pick) / len(pick))
-        est.sort()
-        allv = [x for k in keys for x in clusters[k]]
-        w(f"binsbom alert recall on Affected (stripped): {sum(allv)}/{len(allv)} = {sum(allv)/len(allv):.2f}, "
-          f"95% bootstrap CI clustered by (build, library), {len(keys)} clusters: [{est[50]:.2f}, {est[1949]:.2f}]. "
-          "Challenge-set sensitivity (release-day builds chosen to contain unfixed CVEs), not population recall.")
+                    tf = "absent" if lab == "Not Present" else "unknown" if lab.startswith("Unknown (inlined") else "linked"
+                    rs = reason.get(cid)
+                    fe[tf]["linked" if rs == "code_present" else "absent" if rs in SAYS_ABSENT else "abstain"] += 1
+            for tf in ("linked", "absent", "unknown"):
+                if fe[tf]:
+                    w(f"| {build} | {tf} | {fe[tf]['linked']} | {fe[tf]['absent']} | {fe[tf]['abstain']} |")
+
+        # -- backport pairs
+        w("\n### Backport pairs (same upstream version and caller; release-day Affected vs final verified Fixed)\n")
+        w("| library | caller | CVE | binsbom release-day | binsbom final | baseline release-day | baseline final |")
+        w("|---|---|---|---|---|---|---|")
+        idx = {(t["build"], t["library"], t["caller"]): (t, s) for t, s in rows}
+        npairs = Counter()
+        for (b, lib, caller), (t, s) in sorted(idx.items()):
+            if b != "bullseye-release" or ("bullseye", lib, caller) not in idx:
+                continue
+            t2, s2 = idx[("bullseye", lib, caller)]
+            for cid, lab in sorted(t["labels"].items()):
+                if lab != "Affected" or t2["labels"].get(cid) != "Fixed":
+                    continue
+
+                def ours(sx, lib=lib, cid=cid):
+                    v = {cv: (st, rs) for cv, st, rs in (sx["ours"].get(lib) or {}).get("verdicts", [])}
+                    st, rs = v.get(cid, ("none", "no verdict"))
+                    return f"{'FLAG' if st in FLAG else 'quiet'} ({st}/{rs})"
+
+                def base(sx, lib=lib, cid=cid):
+                    return "FLAG" if cid in (sx["baseline"].get(lib) or {}).get("flagged", []) else "quiet"
+                a, b2 = ours(s), ours(s2)
+                npairs["n"] += 1
+                npairs["distinguished"] += a.startswith("FLAG") and b2.startswith("quiet")
+                w(f"| {lib} | {caller} | {cid} | {a} | {b2} | {base(s)} | {base(s2)} |")
+        w(f"\nPairs: {npairs['n']}; binsbom flags release-day and stays quiet on final (distinguishes the backport): "
+          f"{npairs['distinguished']}\n")
     (HERE / "RESULTS.md").write_text("\n".join(L) + "\n")
     print("\n".join(L))
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "scan":
+    cmd = sys.argv[1]
+    if cmd == "digest":
+        print(json.dumps(scan_inputs(Path(sys.argv[2]))))
+    elif cmd == "scan":
         scan(Path(sys.argv[2]), Path(sys.argv[3]))
     else:
         score(Path(sys.argv[2]))

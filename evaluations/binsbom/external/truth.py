@@ -11,7 +11,10 @@ Per binary:
              possibly inlined)
   labels     one CVE label per (binary, CVE), first matching rule wins:
              Not Present > Not Affected (tracker) > Unknown (range vs tracker) > Not Affected (range)
-             > Fixed (adjudication.json) > Affected (explicit Debian fix newer than the build) > Unknown
+             > Fixed (adjudication.json) > Affected > Unknown
+             Affected: Debian 11 release-day build whose exact source version is older than every DSA/DLA fixed
+             version for the CVE; Debian 13: Security Tracker status "open" for trixie (approved plan rule; no
+             Debian 13 row reaches it in this freeze)
 """
 from __future__ import annotations
 
@@ -38,8 +41,8 @@ SECTION = re.compile(r"^\s*(\S+)?\s+(0x[0-9a-f]+)\s+(0x[0-9a-f]+)\s+(\S+\.a)\(([
 
 
 def retained_sections(map_path):
-    """(start, end, archive basename, member) for every retained input section with size > 0."""
-    out, live, pending = [], False, None
+    """(start, end, archive basename, member, archive path) for every retained input section with size > 0."""
+    out, live = [], False
     for line in open(map_path, errors="replace"):
         if line.startswith("Linker script and memory map"):
             live = True
@@ -50,7 +53,7 @@ def retained_sections(map_path):
         if m:
             start, size = int(m.group(2), 16), int(m.group(3), 16)
             if size and start:
-                out.append((start, start + size, Path(m.group(4)).name, m.group(5)))
+                out.append((start, start + size, Path(m.group(4)).name, m.group(5), m.group(4)))
     return out
 
 
@@ -77,10 +80,10 @@ def archive_members(defs_file):
 def function_state(f, lib_archives, secs, syms, defs):
     base = CLONE.sub("", f)
     for addr, name in syms:
-        if CLONE.sub("", name) == base and any(s <= addr < e and a in lib_archives for s, e, a, _ in secs):
+        if CLONE.sub("", name) == base and any(s <= addr < e and a in lib_archives for s, e, a, _, _ in secs):
             return "present"
     members = defs.get(base, set())
-    if any((a, mem) in members for _, _, a, mem in secs if a in lib_archives):
+    if any((a, mem) in members for _, _, a, mem, _ in secs if a in lib_archives):
         return "unknown"
     return "absent"
 
@@ -135,7 +138,14 @@ def main():
             lib, caller = b["library"], b["caller"]
             plain = bdir / "bin" / lib / f"{caller}.plain"
             secs = retained_sections(plain.with_suffix(".map"))
-            present_libs = sorted({ARCHIVES[a] for _, _, a, _ in secs if a in ARCHIVES})
+            present_libs = sorted({ARCHIVES[a] for _, _, a, _, _ in secs if a in ARCHIVES})
+            # attribution by path: release-day builds must take every DB-library archive from the extracted
+            # release-day package (/tmp/rt/<lib>/), final builds from the system path only
+            for _, _, a, _, full in secs:
+                if a in ARCHIVES:
+                    want = f"/tmp/rt/{ARCHIVES[a]}/" if build == "bullseye-release" else None
+                    ok = (want in full) if want else ("/tmp/rt/" not in full)
+                    assert ok, (build, lib, caller, full)
             row = {"build": build, "library": lib, "caller": caller, "path": str(plain.relative_to(O)),
                    "libraries": present_libs}
             if lib in SRC:
@@ -144,7 +154,7 @@ def main():
                 lib_arch = {a for a, l in ARCHIVES.items() if l == lib}
                 syms = symbols(plain)
                 funcs = {f for c in cves[lib]["cves"] for f in c.get("requires_all", []) + c.get("requires_any", [])}
-                state = {f: function_state(f, lib_arch, secs, syms, defs) for f in funcs}
+                state = {f: function_state(f, lib_arch, secs, syms, defs) for f in sorted(funcs)}
                 labels = {}
                 for c in cves[lib]["cves"]:
                     cid = c["id"]

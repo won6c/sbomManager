@@ -1,0 +1,93 @@
+{
+  "library": "sqlite",
+  "cpe_prefix": "cpe:2.3:a:sqlite:sqlite",
+  "nvd_snapshot": "2026-12-15, NVD API 2.0 cveId lookups; ranges copied from the vulnerable cpeMatch of sqlite:sqlite",
+  "function_evidence": "functions = those whose bodies differ in sqlite3.c (amalgamation) between the last vulnerable and the first fixed release (diff -p), restricted to code compiled by default (no FTS/RTREE/session/shell); release notes cross-checked",
+  "cves": [
+    {
+      "id": "CVE-2021-20227",
+      "ranges": [
+        {
+          "start_including": "3.33.0",
+          "end_excluding": "3.34.1"
+        }
+      ],
+      "requires_all": [
+        "havingToWhereExprCb"
+      ],
+      "fix": "3.34.1 sqlite3.c (src/select.c havingToWhereExprCb: do not move an always-false HAVING term into WHERE)",
+      "note": "use-after-free in the SELECT optimiser; reached by any SQL statement with GROUP BY ... HAVING"
+    },
+    {
+      "id": "CVE-2022-35737",
+      "ranges": [
+        {
+          "start_including": "1.0.12",
+          "end_excluding": "3.39.2"
+        }
+      ],
+      "requires_all": [
+        "sqlite3_str_vappendf"
+      ],
+      "fix": "3.39.2 sqlite3.c (src/printf.c sqlite3_str_vappendf, %Q/%q/%w length counters widened to i64)",
+      "note": "the printf core; every DB-opening application links it (error messages), as does any use of sqlite3_mprintf/snprintf"
+    },
+    {
+      "id": "CVE-2024-0232",
+      "ranges": [
+        {
+          "start_including": "3.43.0",
+          "end_excluding": "3.43.2"
+        }
+      ],
+      "requires_any": [
+        "jsonSetFunc",
+        "jsonReplaceFunc"
+      ],
+      "fix": "3.43.2 sqlite3.c (src/json.c jsonSetFunc / jsonReplaceFunc: hold a reference to the cached parse, nJPRef++ / jsonParseFree)",
+      "note": "NVD names jsonParseAddNodeArray (where the freed parse is touched); the fix itself changed json_set()/json_replace(), which are linked whenever the built-in SQL function table is (any DB-opening app)"
+    },
+    {
+      "id": "CVE-2025-29087",
+      "ranges": [
+        {
+          "start_including": "3.44.0",
+          "end_excluding": "3.49.1"
+        }
+      ],
+      "requires_all": [
+        "concatFuncCore"
+      ],
+      "fix": "3.49.1 sqlite3.c (src/func.c concatFuncCore: 64-bit length for concat_ws())",
+      "note": "same bug as CVE-2025-3277 (left out as a duplicate)"
+    },
+    {
+      "id": "CVE-2025-29088",
+      "ranges": [
+        {
+          "start_including": "3.49.0",
+          "end_including": "3.49.0"
+        }
+      ],
+      "requires_all": [
+        "setupLookaside"
+      ],
+      "fix": "3.49.1 sqlite3.c (src/main.c setupLookaside: sz*nBig computed in 64 bits)",
+      "note": "NVD lists only 3.49.0. The overflow needs application-chosen sizes passed to sqlite3_db_config(SQLITE_DBCONFIG_LOOKASIDE), but in a default build every exported API (sqlite3_db_config included) stays linked in any DB-opening binary through the loadable-extension API table, so the API cannot separate apps; setupLookaside (called by openDatabase and sqlite3_db_config) is required instead"
+    },
+    {
+      "id": "CVE-2025-6965",
+      "ranges": [
+        {
+          "end_excluding": "3.50.2"
+        }
+      ],
+      "requires_any": [
+        "findOrCreateAggInfoColumn",
+        "analyzeAggregate"
+      ],
+      "fix": "3.50.2 sqlite3.c (src/expr.c findOrCreateAggInfoColumn / analyzeAggregate: limit aggregate terms to the column count)",
+      "note": "NVD range has no lower bound; every version in the corpus except 3.50.4 is in range. findOrCreateAggInfoColumn is not a symbol in the 3.34/3.39 builds (present from 3.43.1 on), analyzeAggregate is in all; hence requires_any"
+    }
+  ]
+}

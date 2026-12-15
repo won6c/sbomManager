@@ -43,7 +43,8 @@ def banners() -> dict[str, re.Pattern]:
     for f in resources.files(__package__).joinpath("data").iterdir():
         if f.name.endswith("_cves.json"):
             d = json.loads(f.read_text())
-            out[d["library"]] = re.compile(d["banner"].encode())
+            if d.get("banner"):  # not every library embeds its version
+                out[d["library"]] = re.compile(d["banner"].encode())
     return out
 
 

@@ -1,0 +1,51 @@
+{
+  "library": "expat",
+  "cpe_prefix": "cpe:2.3:a:libexpat_project:libexpat",
+  "banner": "expat_(\\d+\\.\\d+\\.\\d+)",
+  "nvd_snapshot": "2026-12-15, NVD API 2.0 cveId lookups; ranges copied from the vulnerable cpeMatch of libexpat_project:libexpat",
+  "function_evidence": "functions = those whose bodies differ in lib/xmlparse.c between the last vulnerable and the first fixed release (diff -p), cross-checked with the Changes file; where the changed function is reached from every parser, the API entry point that makes the bug reachable is required instead (said in note)",
+  "cves": [
+    {
+      "id": "CVE-2022-23852",
+      "ranges": [{"end_excluding": "2.4.4"}],
+      "requires_all": ["XML_GetBuffer"],
+      "fix": "2.4.4 xmlparse.c XML_GetBuffer (signed overflow in the keep+len size computation, XML_CONTEXT_BYTES builds), libexpat#550",
+      "note": "XML_Parse calls XML_GetBuffer, so every parsing application links it"
+    },
+    {
+      "id": "CVE-2022-25236",
+      "ranges": [{"end_excluding": "2.4.5"}],
+      "requires_all": ["XML_ParserCreateNS"],
+      "fix": "2.4.5 xmlparse.c addBinding (reject namespace-separator characters in xmlns URIs when parser->m_ns), libexpat#561",
+      "note": "addBinding is linked into every parser; the check only matters in namespace mode, which an application turns on with XML_ParserCreateNS (or XML_ParserCreate_MM with a separator, not modelled: XML_ParserCreate_MM is always linked)"
+    },
+    {
+      "id": "CVE-2022-43680",
+      "ranges": [{"end_including": "2.4.9"}],
+      "requires_all": ["XML_ExternalEntityParserCreate"],
+      "fix": "2.5.0 xmlparse.c parserCreate (do not free a DTD shared with the parent parser on the out-of-memory path), libexpat#616 #649 #650",
+      "note": "parserCreate is reached from every constructor; the shared DTD only exists for parsers made by XML_ExternalEntityParserCreate, the function NVD names"
+    },
+    {
+      "id": "CVE-2024-28757",
+      "ranges": [{"end_excluding": "2.6.2"}],
+      "requires_all": ["XML_ExternalEntityParserCreate"],
+      "fix": "2.6.2 xmlparse.c storeEntityValue / accountingGetCurrentAmplification, libexpat#839 #842",
+      "note": "billion-laughs protection bypass for isolated external-entity parsers; the changed functions are linked into every parser, so the entry point that creates such a parser is required"
+    },
+    {
+      "id": "CVE-2024-45490",
+      "ranges": [{"end_excluding": "2.6.3"}],
+      "requires_all": ["XML_ParseBuffer"],
+      "fix": "2.6.3 xmlparse.c XML_ParseBuffer (reject negative len), libexpat#887 #890",
+      "note": "XML_Parse calls XML_ParseBuffer, so every parsing application links it"
+    },
+    {
+      "id": "CVE-2024-50602",
+      "ranges": [{"end_excluding": "2.6.4"}],
+      "requires_all": ["XML_StopParser"],
+      "fix": "2.6.4 xmlparse.c XML_StopParser (refuse to suspend a parser that has not started), libexpat#915",
+      "note": "the crash is in XML_ResumeParser but the fix is in XML_StopParser; both are only linked by applications that suspend/resume"
+    }
+  ]
+}

@@ -24,7 +24,7 @@ def classifiers() -> list[dict]:
     out = []
     for f in data.iterdir():
         d = json.loads(f.read_text())
-        if f.name.endswith("_cves.json"):
+        if f.name.endswith("_cves.json") and d.get("banner"):
             out.append({"name": d["library"], "regex": d["banner"], "cpe_prefix": d["cpe_prefix"]})
         elif f.name == "classifiers.json":
             out.extend(d["classifiers"])

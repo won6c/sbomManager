@@ -1,0 +1,1 @@
+{"library": "expat", "checker": ["cve_bin_tool.checkers.libexpat", "LibexpatChecker"], "held_out": ["2.5.0", "2.6.3"]}

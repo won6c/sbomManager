@@ -84,6 +84,10 @@ $PY -m devsecops.elf_hardening "$OUT/rootfs" --json "$OUT/hardening.json" --sari
 echo "[6/7] certificates and keys"
 $PY -m devsecops.firmware certs "$OUT/rootfs" --out "$OUT/certs.json" && step certs ok || step certs failed
 
+echo "[6b] cryptographic constants (experimental CBOM prototype)"
+$PY -m devsecops.crypto_inventory "$OUT/rootfs" --out "$OUT/cbom.cdx.json" >/dev/null \
+  && step crypto-inventory "ok (experimental)" || step crypto-inventory failed
+
 echo "[7/7] secrets (Gitleaks, redacted)"
 docker run --rm --network none --user "$U" -v "$OUT/rootfs:/in:ro" -v "$OUT:/out" "$(img gitleaks)" \
   detect --no-git --source /in --redact --report-format sarif --report-path /out/gitleaks.sarif --exit-code 0 > "$OUT/gitleaks.log" 2>&1 \

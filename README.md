@@ -11,6 +11,59 @@ SBOM Manager is a security-oriented orchestration framework that turns passive S
 - Persists scan history and vulnerability cache data for repeat analysis.
 - Firmware SBOM (`binsbom`, below): finds libraries inside static binaries without version strings and decides per CVE whether the patched code is linked at all.
 - Provides a FastAPI backend and a React/Vite frontend for interactive review.
+- Static DevSecOps pipeline (below): standard scanners in CI, plus what they leave out for shipped artifacts.
+
+## Static DevSecOps pipeline (`src/devsecops`)
+
+Standard tools do the scanning; each runs from an image pinned by digest
+([ci/tools.lock.json](ci/tools.lock.json)): Syft (SBOM), Grype (SCA), Semgrep CE (SAST),
+Gitleaks (secrets), Trivy (IaC config), unblob (firmware extraction). What this repository adds
+is around them, for the artifact that actually ships rather than the source tree:
+
+| step | what it adds |
+|---|---|
+| `presence` | static libraries inside ELF files that have no package record (binsbom), as CycloneDX components **with no version and no CVE**: binsbom's version results did not transfer to external builds (below) |
+| `merge` | Syft SBOM + presence; every version labelled with its provenance (package metadata / read from a binary / unknown); every versioned component except presence findings and crypto assets goes to Grype |
+| `drift` | source SBOM vs shipped-image SBOM by exact PURL (version dropped only): static-linked, base OS, expected, artifact-only, source-only, version mismatch, unresolved. Never joins by name |
+| `gate` | Critical/High on package-metadata versions block, whatever the fix state; matches on versions read from a binary or of unknown provenance warn instead. Reports lookup coverage in tiers (not assessed / coverage unknown / no match / matched), so that zero matches is not read as "no vulnerabilities" |
+| `elf_hardening` | NX, PIE, RELRO, canary, FORTIFY as present / absent / **unknown** / n/a, reading PT_DYNAMIC so sstripped firmware binaries still work |
+| `firmware` | unblob → root file system → the steps above + certificates/keys + Gitleaks. Extraction runs in a container with no network and capped CPU, memory, disk and depth; the later analyzers only read the extracted files (Syft, Grype, Gitleaks in containers without network, the Python steps on the runner) and execute nothing from the image |
+| `crypto_inventory` | **experimental, not measured**: AES/DES/SHA-256 constant tables as CycloneDX `cryptographic-asset` |
+| `plugins` | one config entry per analyzer, run in a pinned container with a time budget; a status envelope (ok / failed / timeout / skipped) so "not analysed" is never shown as "nothing found"; SARIF and CycloneDX outputs validated against the official schemas |
+
+CI is split by trust ([devsecops-scan](.github/workflows/devsecops-scan.yml) /
+[devsecops-report](.github/workflows/devsecops-report.yml)): the scan runs on `pull_request` with a read-only
+token and the base commit's analysis code; publishing (SARIF upload, PR comment) happens in a
+`workflow_run` job that GitHub always takes from the default branch, never checks out PR code, and
+recomputes the gate itself. A PR can still falsify its own scan; the trusted record is the scan of `main`.
+
+```sh
+scripts/devsecops_pipeline.sh demo devsecops-demo:local out/ presence-db.json.gz     # source + image
+scripts/firmware_pipeline.sh openwrt.img.gz out/fw presence-db.json.gz               # firmware image
+```
+
+**Demo image** ([demo/](demo/): Flask + a C helper statically linked against zlib), built on each base and scanned by Grype, 2026-12-15:
+
+| runtime base | matches | Critical/High | Critical/High with a fix |
+|---|---|---|---|
+| Debian `python:3.12-slim` | 401 | 92 | 23 |
+| Chainguard `python` (used) | 4 | 0 | 0 |
+
+The static zlib in the helper has no package record and is in neither Syft's nor Grype's output; the
+presence step reports it (with no version, so it is never matched to CVEs). On the Debian base it also
+found expat statically linked into CPython's `pyexpat` module.
+
+**Firmware: OpenWrt 25.12.6 x86-64** (public image, sha256 pinned in [ci/firmware-demo.json](ci/firmware-demo.json)):
+
+- 1189 Syft components; 0 presence-only libraries (all 171 ELF files are owned by an apk package).
+- Grype has no OpenWrt advisory feed: 182 of 253 matchable packages are "coverage unknown", and
+  all 5 matches (1 High, 4 Medium/Low) are NVD CPE matches on the upstream version, labelled
+  "backport status unknown". The High one still blocks the gate (fail closed); the firmware run
+  itself is report-only.
+- ELF hardening over 100 files: PIE absent on 31 executables, canary absent on 26 (cross-checked
+  with readelf), FORTIFY unknown on 100 (musl leaves no `*_chk` symbols to see).
+- Cryptographic constants: SHA-256 K in 6 files, an AES S-box in 1. None in `libmbedcrypto`'s AES:
+  mbed TLS builds its AES tables at start-up, which a constant scan cannot see.
 
 ## Firmware SBOM (`binsbom`)
 
@@ -70,6 +123,21 @@ PYTHONPATH=src python -m binsbom scan tar:fw.tar --db zlib.db.json -o sbom.cdx.j
 
 Scope today: zlib and mbedTLS fingerprints, x86_64, ELF. Linked is not
 reachable: a linked function the program never calls still counts as present.
+
+**External builds** (Debian-built archives, none of them fingerprinted; pre-registered, truth from
+linker maps; [external/RESULTS.md](evaluations/binsbom/external/RESULTS.md)): what transfers is
+*library presence*, and only that.
+
+| measure (stripped binaries) | binsbom | cve-bin-tool 3.4 |
+|---|---|---|
+| target library detected | 88/108 | 52/108 |
+| library reported where the linker map has none | 0/1283 | 0/1283 |
+| version right when that release is not in the DB | 0/73 | 30/73 |
+| fix function judged "linked" when it is | 0/336 | – |
+
+70 of the 88 detections came from read-only data tables, not code. So the per-CVE code-presence
+verdicts above hold only for builds in the DB, and the DevSecOps pipeline uses binsbom for presence
+only: no version, no CVE.
 
 ## Harness architecture
 

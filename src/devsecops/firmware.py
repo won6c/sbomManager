@@ -196,6 +196,14 @@ def summary(out_dir: str) -> str:
         lines += ["", f"**Certificates:** {len(cr['certificates'])} in {len(cr['certificate_files'])} files "
                   f"({exp} expired) · private keys {len(cr['private_keys'])} · public keys {len(cr['public_keys'])}"]
         lines += [f"- private key: `{k['path']}` ({k['type']})" for k in cr["private_keys"]]
+    cb = load("cbom.cdx.json")
+    if cb:
+        lines += ["", "**Cryptographic constants (experimental, not measured):** constant tables present; "
+                  "says nothing about use, key length or mode. Tables generated at run time, AES T-tables and "
+                  "hardware AES are not visible."]
+        for c in cb.get("components", []):
+            files = sorted({o["location"] for o in c["evidence"]["occurrences"]})
+            lines.append(f"- {c['name']}: {len(files)} files ({', '.join(files[:4])}{' …' if len(files) > 4 else ''})")
     gl = load("gitleaks.sarif")
     if gl:
         n = sum(len(r.get("results", [])) for r in gl.get("runs", []))

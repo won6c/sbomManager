@@ -1,0 +1,44 @@
+{
+  "library": "pcre2",
+  "cpe_prefix": "cpe:2.3:a:pcre:pcre2",
+  "banner": "\\x00(10\\.[0-9]+)(?:-RC[0-9]+)? 20[0-9][0-9]-[01][0-9]-[0-3][0-9]\\x00",
+  "nvd_snapshot": "2026-12-15, NVD API 2.0 cveId lookups; ranges copied from the vulnerable cpeMatch. The extra cpeMatch entry pcre2:10.48:rc1 (a release candidate) is dropped: dotted-integer versions only, and 10.48-RC1 is not in the corpus",
+  "function_evidence": "functions = those whose bodies differ between the last vulnerable and the first fixed release (diff -p of src/*.c: 10.23->10.30, 10.47->10.48, fix commit a141712 for 10.45->10.46), cross-checked with the 10.30/10.48 ChangeLog. The corpus builds the 8-bit library with configure's defaults (Unicode on, JIT off), so exported names carry the _8 suffix. Left out: JIT-only CVEs (CVE-2019-20454, CVE-2022-1586, CVE-2022-1587, CVE-2026-89156, CVE-2026-89161: the code is not compiled without JIT), CVE-2026-89158 (pcre2_compile_32, 32-bit code-unit library not built), CVE-2022-41409 and CVE-2017-8786 (pcre2test), CVE-2016-3191/CVE-2015-3210/CVE-2015-3217/CVE-2017-7186 (only versions <= 10.23 / Unicode tables, no corpus version or no function-level fix)",
+  "cves": [
+    {
+      "id": "CVE-2017-8399",
+      "ranges": [{"end_excluding": "10.30"}],
+      "requires_all": ["pcre2_match_8"],
+      "fix": "10.30 pcre2_match.c (match() rewritten with heap frame vector; ChangeLog 10.30 item 1(b), oss-fuzz 783)",
+      "note": "upstream ChangeLog says this bug was only in the refactored code in the repository and 'never in fully released code'; NVD's range (< 10.30) is kept, so 10.23 counts as affected"
+    },
+    {
+      "id": "CVE-2025-58050",
+      "ranges": [{"start_including": "10.45", "end_including": "10.45"}],
+      "requires_all": ["pcre2_match_8"],
+      "fix": "10.46 pcre2_match.c, commit a141712e5967d448c7ce13090ab530c8e3d82254 (restore end_subject after (*ACCEPT) inside (*scs:...)); the change is in static match(), reached only through pcre2_match",
+      "note": "interpreter only; pcre2_dfa_match does not support (*scs)"
+    },
+    {
+      "id": "CVE-2026-89160",
+      "ranges": [{"start_including": "10.34", "end_excluding": "10.48"}],
+      "requires_all": ["pcre2_match_8"],
+      "fix": "10.48 pcre2_match.c (OP_VREVERSE bounded by check_subject) and pcre2_extuni.c (PRIV(extuni) bounded by check_subject); GHSA-9qww-pwc4-77qq, ChangeLog 10.48 item 37",
+      "note": "only PCRE2_MATCH_INVALID_UTF matching, which pcre2_dfa_match does not do; _pcre2_extuni_8 is also linked by DFA-only programs, so the requirement is pcre2_match"
+    },
+    {
+      "id": "CVE-2026-89157",
+      "ranges": [{"start_including": "10.30", "end_excluding": "10.48"}],
+      "requires_all": ["pcre2_pattern_convert_8"],
+      "fix": "10.48 pcre2_convert.c pcre2_pattern_convert (allocation overflow checks); GHSA-q8g2-wprr-34m9, ChangeLog 10.48 item 26",
+      "note": "exploitable only with 32-bit size_t; the corpus is x86_64, presence is still scored. pcre2_pattern_convert exists from 10.30"
+    },
+    {
+      "id": "CVE-2026-89162",
+      "ranges": [{"start_including": "10.45", "end_excluding": "10.48"}],
+      "requires_all": ["pcre2_serialize_encode_8"],
+      "fix": "10.48 pcre2_compile_class.c (alignment padding of character lists initialised at compile time); GHSA-q7rw-r7qq-2hx6, ChangeLog 10.48 item 1",
+      "note": "the fix changed the compiler, which every PCRE2 program links; the uninitialised bytes are only disclosed through pcre2_serialize_encode (the function NVD names), so that is the requirement"
+    }
+  ]
+}

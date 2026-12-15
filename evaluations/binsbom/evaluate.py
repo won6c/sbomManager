@@ -50,8 +50,7 @@ _BASELINE_CACHE = Path(__file__).parent / ".baseline_cache.json"
 def baseline(path, cves, cache):
     """cve-bin-tool 3.4: its strings pass + each library checker, then every
     CVE whose NVD range contains the reported version. Cached by file hash."""
-    import hashlib
-    h = hashlib.sha256(open(path, "rb").read()).hexdigest() + ":" + ",".join(sorted(CHECKERS))
+    h = _bkey(path)
     if h not in cache:
         cache[h] = _baseline(path, cves)
     return cache[h]
@@ -111,9 +110,44 @@ def build_db(corpus, profiles=None):
     return dbmod.patterns(dbmod.merge(*parts))
 
 
+# Set in main() before the worker processes fork, so the DBs and their
+# search indexes are shared copy-on-write instead of rebuilt per worker.
+_G: dict = {}
+
+
+def _row(r):
+    corpus, cves, full, held_out = _G["corpus"], _G["cves"], _G["full"], _G["held_out"]
+    path = str(corpus / r["path"])
+    syms = set((corpus / r["symbols"]).read_text().split()) if r["symbols"] else set()
+    truth = ({c["id"] for c in cves[r["library"]]["cves"] if truly_present(c, r["version"], syms)}
+             if r["version"] else set())
+    cache = {}
+    if r["_bkey"] in _G["cache"]:
+        cache[r["_bkey"]] = _G["cache"][r["_bkey"]]
+    base = baseline(path, cves, cache)
+    rec = {k: v for k, v in r.items() if k != "_bkey"}
+    return {**rec, "truth": sorted(truth), "baseline": base,
+            "ours": ours(path, full, cves),
+            "ours_heldout": ours(path, held_out.get(r["toolchain"], full), cves)}, cache
+
+
+def _heldver(lv):
+    db = without_version(_G["full"], *lv)
+    return lv, {r["path"]: ours(str(_G["corpus"] / r["path"]), db, _G["cves"])
+                for r in _G["rows"] if (r["library"], r["version"]) == lv}
+
+
+def _bkey(path):
+    import hashlib
+    return hashlib.sha256(open(path, "rb").read()).hexdigest() + ":" + ",".join(sorted(CHECKERS))
+
+
 def main():
+    import multiprocessing as mp
+    from binsbom import matcher
     ap = argparse.ArgumentParser()
     ap.add_argument("corpus"); ap.add_argument("--out", default=str(Path(__file__).parent))
+    ap.add_argument("--jobs", type=int, default=4)
     a = ap.parse_args()
     corpus = Path(a.corpus)
     cves = {lib: load_cves(lib) for lib in LIBRARIES}
@@ -121,39 +155,38 @@ def main():
 
     full = build_db(corpus)
     held_out = {p: build_db(corpus, [q for q in PROFILES if q != p]) for p in PROFILES}
+    for db in (full, *held_out.values()):
+        matcher._indexes(db)          # build once, before forking
     print(f"DB: {len(full)} patterns", file=sys.stderr)
 
     cache = json.loads(_BASELINE_CACHE.read_text()) if _BASELINE_CACHE.exists() else {}
+    for r in rows:
+        r["_bkey"] = _bkey(str(corpus / r["path"]))
+    _G.update(corpus=corpus, cves=cves, full=full, held_out=held_out, rows=rows, cache=cache)
 
+    # import every checker once here: some build a cache on first import
+    # (sqlite downloads its SQLITE_SOURCE_ID map), which workers must not race on
+    for mod, _ in CHECKERS.values():
+        importlib.import_module(mod)
+    ctx = mp.get_context("fork")
     records = []
-    for n, r in enumerate(rows):
-        path = str(corpus / r["path"])
-        syms = set((corpus / r["symbols"]).read_text().split()) if r["symbols"] else set()
-        truth = ({c["id"] for c in cves[r["library"]]["cves"] if truly_present(c, r["version"], syms)}
-                 if r["version"] else set())
-        records.append({**r, "truth": sorted(truth),
-                        "baseline": baseline(path, cves, cache),
-                        "ours": ours(path, full, cves),
-                        "ours_heldout": ours(path, held_out.get(r["toolchain"], full), cves)})
-        if n % 50 == 0:
-            print(f"{n}/{len(rows)}", file=sys.stderr)
-
-    # release held out: one DB per (library, release), dropped after its binaries
-    from binsbom import matcher
-    for lv in sorted(HELD_OUT_VERSIONS):
-        db = without_version(full, *lv)
-        for r in records:
-            if (r["library"], r["version"]) == lv:
-                r["ours_heldver"] = ours(str(corpus / r["path"]), db, cves)
-        matcher._CACHE.pop(id(db), None)
-        print(f"held out {lv}", file=sys.stderr)
+    with ctx.Pool(a.jobs) as pool:
+        for n, (rec, c) in enumerate(pool.imap(_row, rows, chunksize=8)):
+            records.append(rec); cache.update(c)
+            if n % 200 == 0:
+                print(f"{n}/{len(rows)}", file=sys.stderr)
+        # release held out: one DB per (library, release), built in its worker
+        by_path = {r["path"]: r for r in records}
+        for lv, res in pool.imap_unordered(_heldver, sorted(HELD_OUT_VERSIONS)):
+            for path, v in res.items():
+                by_path[path]["ours_heldver"] = v
+            print(f"held out {lv}", file=sys.stderr)
 
     _BASELINE_CACHE.write_text(json.dumps(cache))
     out = Path(a.out)
     (out / "results.jsonl").write_text("\n".join(json.dumps(x) for x in records) + "\n")
     (out / "RESULTS.md").write_text(report(records, cves))
     print(report(records, cves))
-
 
 TOOLS = [("baseline", "cve-bin-tool 3.4"), ("ours", "binsbom"),
          ("ours_heldout", "binsbom, toolchain held out")]

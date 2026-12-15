@@ -6,12 +6,15 @@
 # usage: build.sh OUT [library...]   (default: every library, and neg/ + background/)
 set -eu
 OUT=$1; shift
+[ $# = 0 ] && NEG=${NEG:-1}
 LIBS=${*:-$(ls /src/libs)}
 # toolchain name | compiler | flags.  -ffunction-sections is what lets
 # --gc-sections drop single unused functions, as firmware builds commonly do.
 TOOLCHAINS="gcc-O2:gcc:-O2 gcc-Os:gcc:-Os clang-O2:clang:-O2"
 COMMON="-ffunction-sections -fdata-sections -w -Wno-error=implicit-function-declaration"
-JOBS=$(nproc)
+# libraries built at once; compiler jobs are split between them (7 GB RAM box)
+MAX_LIBS=${MAX_LIBS:-3}
+JOBS=$(( $(nproc) / MAX_LIBS + 1 ))
 mkdir -p "$OUT/.manifest"
 
 # compile_all <cc> <flags> <objdir> <include flags> <sources...>
@@ -59,19 +62,21 @@ build_library() {
   done
 }
 
-pids=""
+pids=""; fail=0
 for lib in $LIBS; do
   ( build_library "$lib" ) > "$OUT/.manifest/$lib.log" 2>&1 &
   pids="$pids $!"
+  # at most MAX_LIBS running: wait for the oldest before starting another
+  set -- $pids
+  if [ $# -ge "$MAX_LIBS" ]; then wait "$1" || fail=1; shift; pids="$*"; fi
 done
-fail=0
 for p in $pids; do wait "$p" || fail=1; done
 for lib in $LIBS; do
   tail -n 5 "$OUT/.manifest/$lib.log" | sed "s/^/[$lib] /" >&2 || true
 done
 [ $fail = 0 ] || { echo "a library failed to build; see $OUT/.manifest/<lib>.log" >&2; exit 1; }
 
-if [ $# = 0 ]; then
+if [ "${NEG:-0}" = 1 ]; then
   # Negative controls: binaries that contain none of the libraries. busybox has
   # its own gunzip and CRC-32 tables; libdeflate is an independent DEFLATE implementation.
   mkdir -p "$OUT/neg"; : > "$OUT/.manifest/neg"

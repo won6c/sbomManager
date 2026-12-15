@@ -1,5 +1,5 @@
 {
- "frozen_at": "2026-12-15T08:20:51Z",
+ "frozen_at": "2026-12-15T08:27:07Z",
  "docker_images": {
   "debian:bullseye": "debian@sha256:6f519a81440354a85eb592c5f32109ab80605f6b892455983a6f618bf87fabe9",
   "debian:trixie": "debian@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2"
@@ -38,7 +38,8 @@
   "binsbom_src_digest": "710c7e110b505f91de603c35cc675c8f24abd37d0335dd20bf044192cf3ce316",
   "cve_bin_tool": "3.4",
   "binsbom_commit_code_unchanged_since": "0fe6a74",
-  "python_env": "59b4783c99b39f46670e3c9a579a06e2a1e1607113c1fba15fe4ca687eb89682"
+  "python_env": "59b4783c99b39f46670e3c9a579a06e2a1e1607113c1fba15fe4ca687eb89682",
+  "cbt_sqlite_map": "cbf8f2b3253292b9fcfd2fa33216c2fc029211251631a8ee9a849da8ae144af7"
  },
  "scrubbed": {
   "bullseye-release/bin/c-ares/parse_reply.scrubbed": "b9e2cd812865509e3b03a2da48b7e6da4bae6be6ddd0ee1922ee015fa94ce95a",

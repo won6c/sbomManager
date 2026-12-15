@@ -64,10 +64,24 @@ def db_versions():
     return out
 
 
+def cbt_sqlite_map_digest():
+    """cve-bin-tool's sqlite checker maps SQLITE_SOURCE_ID -> version from a cache it refreshes from sqlite.org
+    every 30 days: the mapping rows are a scan input."""
+    import sqlite3
+    db = Path.home() / ".cache/cve-bin-tool/version_map.db"
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    rows = sorted(con.execute("SELECT * FROM sqlite").fetchall())
+    con.close()
+    return hashlib.sha256(json.dumps(rows).encode()).hexdigest()
+
+
 def scan_inputs(corpus: Path):
     import importlib.metadata as md
+    import subprocess
+    pip = subprocess.run([sys.executable, "-m", "pip", "freeze"], capture_output=True, text=True, check=True).stdout
     return {"corpus_digest": corpus_digest(corpus), "binsbom_src_digest": binsbom_digest(),
-            "cve_bin_tool": md.version("cve-bin-tool")}
+            "cve_bin_tool": md.version("cve-bin-tool"), "python_env": hashlib.sha256(pip.encode()).hexdigest(),
+            "cbt_sqlite_map": cbt_sqlite_map_digest()}
 
 
 def scan(O: Path, corpus: Path):
@@ -81,6 +95,8 @@ def scan(O: Path, corpus: Path):
     from cve_bin_tool.strings import Strings  # noqa: F401  fail before the first binary, not after
     for mod, cls in ev.CHECKERS.values():
         getattr(importlib.import_module(mod), cls)
+    if cbt_sqlite_map_digest() != freeze["scan_inputs"]["cbt_sqlite_map"]:  # importing may refresh it
+        sys.exit("refusing to scan: cve-bin-tool sqlite version map changed on import")
     cves = {lib: json.loads((REPO / f"src/binsbom/data/{lib}_cves.json").read_text()) for lib in ev.LIBRARIES}
     db = ev.build_db(corpus)
     scrub = json.loads((O / "scrub_results.json").read_text())
@@ -108,7 +124,7 @@ def archive_ids(O: Path, build: str):
     for line in open(O / build / "archives.sha256"):
         h, p = line.split(None, 1)
         hashes[Path(p.strip()).name] = h
-    return {lib: "+".join(hashes[a][:12] for a in arcs) for lib, arcs in ARCH.items() if all(a in hashes for a in arcs)}
+    return {lib: "+".join(hashes[a] for a in arcs) for lib, arcs in ARCH.items() if all(a in hashes for a in arcs)}
 
 
 def boot(clusters, num, den, B=2000):
@@ -225,8 +241,8 @@ def score(O: Path):
         # -- library identification over all DB names
         w("\n### Library identification over every DB library name (truth = linker map)\n")
         w("Each binary x each DB library name is one decision.\n")
-        w("| build | tool | true reports | false reports | missed | binaries with a false report / binaries |")
-        w("|---|---|---|---|---|---|")
+        w("| build | tool | present: reported / decisions | absent: falsely reported / decisions | binaries with a false report / binaries |")
+        w("|---|---|---|---|---|")
         for build in ("bullseye-release", "bullseye", "trixie"):
             for tool, name in (("ours", "binsbom"), ("baseline", "cve-bin-tool")):
                 c = Counter()
@@ -236,11 +252,12 @@ def score(O: Path):
                     rep = set(s[tool]) & set(names)
                     tru = set(t["libraries"]) & set(names)
                     c["tp"] += len(rep & tru)
+                    c["pos"] += len(tru)
                     c["fp"] += len(rep - tru)
-                    c["fn"] += len(tru - rep)
+                    c["neg"] += len(names) - len(tru)
                     c["bin"] += 1
                     c["binfp"] += bool(rep - tru)
-                w(f"| {build} | {name} | {c['tp']} | {c['fp']} | {c['fn']} | {c['binfp']}/{c['bin']} |")
+                w(f"| {build} | {name} | {c['tp']}/{c['pos']} | {c['fp']}/{c['neg']} | {c['binfp']}/{c['bin']} |")
         w("\nNegatives (no DB library in the map; hard negatives link similar libraries outside the DB):\n")
         w("| binary | libraries in map | binsbom | cve-bin-tool |")
         w("|---|---|---|---|")

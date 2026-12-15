@@ -1,0 +1,40 @@
+{
+  "what": "Go binary with one module dependency, distroless runtime",
+  "policy": {
+    "artifact_only_expected": [
+      "pkg:pypi/pip",
+      "pkg:pypi/setuptools",
+      "pkg:pypi/wheel"
+    ],
+    "source_only_expected": []
+  },
+  "constructed": [
+    {
+      "identity": "pkg:golang/stdlib",
+      "class": "artifact-only",
+      "reason": "Go standard library compiled in; not declared in go.mod"
+    },
+    {
+      "identity": "pkg:golang/example.com/pair6",
+      "class": "artifact-only",
+      "uncertain_before_run": true,
+      "reason": "main module from build info; whether Syft reports it from go.mod on the source side is not known in advance"
+    }
+  ],
+  "rules": [
+    {
+      "predicate": "purl_type in [deb]",
+      "class": "base-os"
+    }
+  ],
+  "must_not": [
+    {
+      "class": "version-mismatch",
+      "identity": "pkg:golang/github.com/google/uuid"
+    },
+    {
+      "class": "source-only",
+      "identity": "pkg:golang/github.com/google/uuid"
+    }
+  ]
+}

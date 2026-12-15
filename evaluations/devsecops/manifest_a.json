@@ -1,0 +1,1181 @@
+{
+ "source": "evaluations/binsbom/external (pilot corpus), stripped variant; binaries under ~/work/external_out, not in git",
+ "excluded": {
+  "paths": [
+   "bullseye-release/bin/json-c/array_writer.plain",
+   "bullseye-release/bin/json-c/config_lookup.plain",
+   "bullseye-release/bin/json-c/kv_cache.plain"
+  ],
+  "reason": "bullseye-release json-c archive byte-identical to final bullseye (pilot RESULTS.md)"
+ },
+ "db_library_names": [
+  "zlib",
+  "mbedtls",
+  "sqlite",
+  "expat",
+  "lz4",
+  "zstd",
+  "pcre2",
+  "libyaml",
+  "json-c",
+  "c-ares",
+  "nghttp2",
+  "libmodbus"
+ ],
+ "units": {
+  "binaries": 116,
+  "target_rows": 108,
+  "library_decisions": 1392,
+  "positive_decisions": 109,
+  "negative_decisions": 1283
+ },
+ "rows": [
+  {
+   "path": "bullseye/bin/mbedtls/csr_writer.stripped",
+   "sha256": "83011b042f47a4c29f156ff5f169c37e941b853fc2760fd45eedd16752a4d578",
+   "build": "bullseye",
+   "library": "mbedtls",
+   "libraries_in_map": [
+    "mbedtls"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/mbedtls/hash_only.stripped",
+   "sha256": "e6d29d5e2d05462a349546458b5ea715ce53ed36d666f14488753cdfb92ecc07",
+   "build": "bullseye",
+   "library": "mbedtls",
+   "libraries_in_map": [
+    "mbedtls"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/mbedtls/tls_client.stripped",
+   "sha256": "e1ce0cc6b325676c198d8ca67f9eb301efb61d2698790594a427b8ff7968beb4",
+   "build": "bullseye",
+   "library": "mbedtls",
+   "libraries_in_map": [
+    "mbedtls"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/mbedtls/upstream_crypt_and_hash.stripped",
+   "sha256": "f000369005fecc8a7363ac37728afd9ef871be85475f1806d3172916bf7c4b58",
+   "build": "bullseye",
+   "library": "mbedtls",
+   "libraries_in_map": [
+    "mbedtls"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/sqlite/cache_tuned.stripped",
+   "sha256": "d3eee808b681a52676398019d57f798f63d2123ddc7d21aca36c9f2e8b568c94",
+   "build": "bullseye",
+   "library": "sqlite",
+   "libraries_in_map": [
+    "sqlite"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/sqlite/kv_store.stripped",
+   "sha256": "1eb7c8946139751323631121e5e1ca4304db93e3f535cb08942607a916963fb1",
+   "build": "bullseye",
+   "library": "sqlite",
+   "libraries_in_map": [
+    "sqlite"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/sqlite/sql_lint.stripped",
+   "sha256": "09d9c6b84ebd117fa1e9a781b789c6c9f7d9ef415e02bd2b625d95a660e46617",
+   "build": "bullseye",
+   "library": "sqlite",
+   "libraries_in_map": [
+    "sqlite"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/lz4/block_compress.stripped",
+   "sha256": "ecb2a8c98e972ab51b4b4f57379c0002747747588f8e5d0d03da5b0a922fd7ca",
+   "build": "bullseye",
+   "library": "lz4",
+   "libraries_in_map": [
+    "lz4"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/lz4/block_decompress.stripped",
+   "sha256": "ffe394872bacee8572606af8a6d28f01a689da12935b2c380e9fa23fb1a452fd",
+   "build": "bullseye",
+   "library": "lz4",
+   "libraries_in_map": [
+    "lz4"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/lz4/frame_roundtrip.stripped",
+   "sha256": "b84e5480143f0954bd52adc8ee8e44725634689f4fbc9c2a2559bb52e335eb33",
+   "build": "bullseye",
+   "library": "lz4",
+   "libraries_in_map": [
+    "lz4"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/lz4/upstream_simple_buffer.stripped",
+   "sha256": "b43937dfe0abd7435cac243aa14c408c4dec0dc58215a1033571f0ffffd666c6",
+   "build": "bullseye",
+   "library": "lz4",
+   "libraries_in_map": [
+    "lz4"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/libyaml/yaml_emit.stripped",
+   "sha256": "ae569f6a9aa44b3a99315736dd0892a94aa35b38356f3d92a0be656581d9f86d",
+   "build": "bullseye",
+   "library": "libyaml",
+   "libraries_in_map": [
+    "libyaml"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/libyaml/yaml_lint.stripped",
+   "sha256": "cdb0bb454d73f55bf6679d960193a3dac1ab5141acfa4c5e78844092c8b7d990",
+   "build": "bullseye",
+   "library": "libyaml",
+   "libraries_in_map": [
+    "libyaml"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/libyaml/yaml_load.stripped",
+   "sha256": "b7e91c0e0d439b8bc61db2364aad3d55193eae1421e80b2cb28583ee61bed719",
+   "build": "bullseye",
+   "library": "libyaml",
+   "libraries_in_map": [
+    "libyaml"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/libyaml/upstream_run-parser.stripped",
+   "sha256": "03f0d53faa8849d612cd0f340d3256aaf59c86acc000648e7fe6bb0c4b9b48f7",
+   "build": "bullseye",
+   "library": "libyaml",
+   "libraries_in_map": [
+    "libyaml"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/zstd/compress_only.stripped",
+   "sha256": "79b4c4a930c610c9d537075a24751b7a4ceea550486c14c4e68deaf70e06bebe",
+   "build": "bullseye",
+   "library": "zstd",
+   "libraries_in_map": [
+    "zstd"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/zstd/decompress_only.stripped",
+   "sha256": "4ad4eeb2a7023203c6de7b94badc0e52bdd706f66a5177410b8d0da4a6c3ec5e",
+   "build": "bullseye",
+   "library": "zstd",
+   "libraries_in_map": [
+    "zstd"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/zstd/stream_roundtrip.stripped",
+   "sha256": "a066e3c71d2fe1bedc9fb78dcdff8931d28367980f0e4ee08a4c65a6cf0230cc",
+   "build": "bullseye",
+   "library": "zstd",
+   "libraries_in_map": [
+    "zstd"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/zstd/upstream_simple_compression.stripped",
+   "sha256": "49f81c42c4f3a017236715db071de4b8a8fdca780bdeaa588c308837b58eb612",
+   "build": "bullseye",
+   "library": "zstd",
+   "libraries_in_map": [
+    "zstd"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/zlib/deflate_only.stripped",
+   "sha256": "733682ec2a9c3f326410c0ac6dd4f71e1fd2eccb87ff0465545f6413187efbb3",
+   "build": "bullseye",
+   "library": "zlib",
+   "libraries_in_map": [
+    "zlib"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/zlib/gzip_header.stripped",
+   "sha256": "550865240deb5a933d00f876eb180885d8370c8e31ef39a43b086ebdeb774278",
+   "build": "bullseye",
+   "library": "zlib",
+   "libraries_in_map": [
+    "zlib"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/zlib/inflate_only.stripped",
+   "sha256": "8754db9e0f5475279a314f92e252b46e17146e2c39bec9c699226a9195e534ea",
+   "build": "bullseye",
+   "library": "zlib",
+   "libraries_in_map": [
+    "zlib"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/zlib/upstream_minigzip.stripped",
+   "sha256": "2d82807bb07e3494f3a0af2ea0836d2d024efe8d4079824511f58eddbe8227ac",
+   "build": "bullseye",
+   "library": "zlib",
+   "libraries_in_map": [
+    "zlib"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/pcre2/dfa_scan.stripped",
+   "sha256": "db7aa8e152dd6b281fea8daa697be2b91303c8a5ff7981112c176691032cd8b5",
+   "build": "bullseye",
+   "library": "pcre2",
+   "libraries_in_map": [
+    "pcre2"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/pcre2/glob_precompile.stripped",
+   "sha256": "c81c2c507cbd93facdb2527187ee4dcb50003d29204ebf3124fcdc5b85e65928",
+   "build": "bullseye",
+   "library": "pcre2",
+   "libraries_in_map": [
+    "pcre2"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/pcre2/grep_lines.stripped",
+   "sha256": "3f0f9bec6ab31c34c716f9aeaff13bf73519703635e9c2a2bc571abee4cfd986",
+   "build": "bullseye",
+   "library": "pcre2",
+   "libraries_in_map": [
+    "pcre2"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/pcre2/upstream_pcre2demo.stripped",
+   "sha256": "a294fcc3397616d3874db842c364a401c6c94fda8b9122a26350e133cd238ae3",
+   "build": "bullseye",
+   "library": "pcre2",
+   "libraries_in_map": [
+    "pcre2"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/expat/ns_dtd.stripped",
+   "sha256": "cf2bc580b2fc1494ffbe56e20ff99c5c2eb0a1d7fe960a838d04c129e80c7a38",
+   "build": "bullseye",
+   "library": "expat",
+   "libraries_in_map": [
+    "expat"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/expat/sax_count.stripped",
+   "sha256": "fc88e99c5a56baadcadbd2b55752c93425fffdb38bd89b2f9a19fa74757903e3",
+   "build": "bullseye",
+   "library": "expat",
+   "libraries_in_map": [
+    "expat"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/expat/stream_suspend.stripped",
+   "sha256": "3163f7653eb23eef359835d6ae1b840040f8bb807fc89297d58b3574de89ba92",
+   "build": "bullseye",
+   "library": "expat",
+   "libraries_in_map": [
+    "expat"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/expat/upstream_elements.stripped",
+   "sha256": "93b7c0787a9b8bc7b587a1c8e1dd1aa9820af8272de067758c4ca01ee1dff319",
+   "build": "bullseye",
+   "library": "expat",
+   "libraries_in_map": [
+    "expat"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/c-ares/parse_reply.stripped",
+   "sha256": "22ae7534dc477e53609dc6574606b38ec83a8ccca09a5e518a380bf8bd8b9c7b",
+   "build": "bullseye",
+   "library": "c-ares",
+   "libraries_in_map": [
+    "c-ares"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/c-ares/resolve_async.stripped",
+   "sha256": "589460e6b570bbc27d0899342fe33941baf47db3fd958e2f308d946716d50173",
+   "build": "bullseye",
+   "library": "c-ares",
+   "libraries_in_map": [
+    "c-ares"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/c-ares/sortlist_cfg.stripped",
+   "sha256": "df85f052326c3a9860f89461f7c7ae23977bab01fac3fecf03c8c67fc04e5877",
+   "build": "bullseye",
+   "library": "c-ares",
+   "libraries_in_map": [
+    "c-ares"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/json-c/array_writer.stripped",
+   "sha256": "2d936a8275633ce4f569e54d33b4e59778057280f2d46e3681fce5cdbfa761e5",
+   "build": "bullseye",
+   "library": "json-c",
+   "libraries_in_map": [
+    "json-c"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/json-c/config_lookup.stripped",
+   "sha256": "da2e8b5397b7fa29503049e00777c5c4f623464b2ea0f380aa066c457a6cae1d",
+   "build": "bullseye",
+   "library": "json-c",
+   "libraries_in_map": [
+    "json-c"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/json-c/kv_cache.stripped",
+   "sha256": "f24d6a09fb9b0741a1224bde65e1c11ddf35ebe93ea79557d5dd4eb9163d330b",
+   "build": "bullseye",
+   "library": "json-c",
+   "libraries_in_map": [
+    "json-c"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/nghttp2/h2_reqgen.stripped",
+   "sha256": "1b0f10ae0c32925c0f7b681d54138766840fb5be3b00e3e70007c24392e99f7c",
+   "build": "bullseye",
+   "library": "nghttp2",
+   "libraries_in_map": [
+    "nghttp2"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/nghttp2/h2_server.stripped",
+   "sha256": "87e0cf0deb05206197b66026cb6702091115a9fc32ab5fcba461bf09f0d05cd1",
+   "build": "bullseye",
+   "library": "nghttp2",
+   "libraries_in_map": [
+    "nghttp2"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/nghttp2/hpack_codec.stripped",
+   "sha256": "d3843958a3ed95565dc6caf5d6050757d42cd6951ddee51a251043579b8f3159",
+   "build": "bullseye",
+   "library": "nghttp2",
+   "libraries_in_map": [
+    "nghttp2"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/nghttp2/upstream_deflate.stripped",
+   "sha256": "bed44e03332521fd100301d40d1db4838dccbd1a2471c5f02e458a7770395ebc",
+   "build": "bullseye",
+   "library": "nghttp2",
+   "libraries_in_map": [
+    "nghttp2"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye/bin/none/hello.stripped",
+   "sha256": "530d537fcf1718cbc431dec47a53fc8e7f0b6fd94016049c8b0ca23d4c3414e4",
+   "build": "bullseye",
+   "library": "none",
+   "libraries_in_map": [],
+   "target_row": false
+  },
+  {
+   "path": "bullseye-release/bin/mbedtls/csr_writer.stripped",
+   "sha256": "ceaff5c2e2028b43ef7b8c32b4bdfc3e2291b0b5eb6958c051c7e160fc7e8f6a",
+   "build": "bullseye-release",
+   "library": "mbedtls",
+   "libraries_in_map": [
+    "mbedtls"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye-release/bin/mbedtls/hash_only.stripped",
+   "sha256": "e6d29d5e2d05462a349546458b5ea715ce53ed36d666f14488753cdfb92ecc07",
+   "build": "bullseye-release",
+   "library": "mbedtls",
+   "libraries_in_map": [
+    "mbedtls"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye-release/bin/mbedtls/tls_client.stripped",
+   "sha256": "9e4a7232867ba84e2e7b59fcac07b33264fd7da56f4216764e3d7b6afc348f21",
+   "build": "bullseye-release",
+   "library": "mbedtls",
+   "libraries_in_map": [
+    "mbedtls"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye-release/bin/mbedtls/upstream_crypt_and_hash.stripped",
+   "sha256": "169e04629e56898bf1b66b981188eb7b91f2a9cb8f99738a84d695dea64fe19a",
+   "build": "bullseye-release",
+   "library": "mbedtls",
+   "libraries_in_map": [
+    "mbedtls"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye-release/bin/sqlite/cache_tuned.stripped",
+   "sha256": "7a13ad98efef977c7af0c51a3f6e7778c1a6b1a18d207ea37b1c85bd3bd2147b",
+   "build": "bullseye-release",
+   "library": "sqlite",
+   "libraries_in_map": [
+    "sqlite"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye-release/bin/sqlite/kv_store.stripped",
+   "sha256": "574305922cca2a82ccee22a69996e6dcad87d59174376ca7637e1088a6cb4bd1",
+   "build": "bullseye-release",
+   "library": "sqlite",
+   "libraries_in_map": [
+    "sqlite"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye-release/bin/sqlite/sql_lint.stripped",
+   "sha256": "99abc5e428cd3df28f15462e030133d6cef948e171095c78a6e7dc0660be911d",
+   "build": "bullseye-release",
+   "library": "sqlite",
+   "libraries_in_map": [
+    "sqlite"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye-release/bin/zlib/deflate_only.stripped",
+   "sha256": "6e4ed2afebecf5a14ff3d17bc58ec04ee5cb89490e4568793391daa697aec933",
+   "build": "bullseye-release",
+   "library": "zlib",
+   "libraries_in_map": [
+    "zlib"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye-release/bin/zlib/gzip_header.stripped",
+   "sha256": "08b528e05b0820bcecee0f1742c4970cdfa0e3da2a54ea6a7ccdc3196afcf427",
+   "build": "bullseye-release",
+   "library": "zlib",
+   "libraries_in_map": [
+    "zlib"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye-release/bin/zlib/inflate_only.stripped",
+   "sha256": "c14eb9f851f745be765282d39b6c68f1698a8c8bc8cb6f3b5d82c0e1b7beb975",
+   "build": "bullseye-release",
+   "library": "zlib",
+   "libraries_in_map": [
+    "zlib"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye-release/bin/zlib/upstream_minigzip.stripped",
+   "sha256": "37b1f9121ccf9eeccef6b1f12ad691771cefecede42d17fb480b8733740c828d",
+   "build": "bullseye-release",
+   "library": "zlib",
+   "libraries_in_map": [
+    "zlib"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye-release/bin/pcre2/dfa_scan.stripped",
+   "sha256": "a0d8097d4d841b1ec9260951508a5ce8fcc7ef98a7cdd18a3d7a343a157ef52a",
+   "build": "bullseye-release",
+   "library": "pcre2",
+   "libraries_in_map": [
+    "pcre2"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye-release/bin/pcre2/glob_precompile.stripped",
+   "sha256": "ccb00082787b518a12674c6591eff4fc0e3a2343dded55cac145368b0a993832",
+   "build": "bullseye-release",
+   "library": "pcre2",
+   "libraries_in_map": [
+    "pcre2"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye-release/bin/pcre2/grep_lines.stripped",
+   "sha256": "3ef17bcc7dfc315302a1b3287c9db6f03d3d1aed88e0060dc572446a649b7e85",
+   "build": "bullseye-release",
+   "library": "pcre2",
+   "libraries_in_map": [
+    "pcre2"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye-release/bin/pcre2/upstream_pcre2demo.stripped",
+   "sha256": "36d8b5fe412ec9f0495a192e3e8130a6905eaa68475d79b47f0b751845beee22",
+   "build": "bullseye-release",
+   "library": "pcre2",
+   "libraries_in_map": [
+    "pcre2"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye-release/bin/expat/ns_dtd.stripped",
+   "sha256": "5bd2d8c5c69450bda34a94baaf58139b447a3e067b84e2f42259ef2fc1072bfd",
+   "build": "bullseye-release",
+   "library": "expat",
+   "libraries_in_map": [
+    "expat"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye-release/bin/expat/sax_count.stripped",
+   "sha256": "a3c324927f209086b9c01126cc81159f9fba7cf46131cac1221fae1faa2c095d",
+   "build": "bullseye-release",
+   "library": "expat",
+   "libraries_in_map": [
+    "expat"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye-release/bin/expat/stream_suspend.stripped",
+   "sha256": "1369672c81b3b61a064687e0ddc9844268ace29be18810a86c44dfecf49df5b1",
+   "build": "bullseye-release",
+   "library": "expat",
+   "libraries_in_map": [
+    "expat"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye-release/bin/expat/upstream_elements.stripped",
+   "sha256": "bac2967ac9bb14625b6c2a09a52ce0093546e76f3da7847e3b47084ef109bfdc",
+   "build": "bullseye-release",
+   "library": "expat",
+   "libraries_in_map": [
+    "expat"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye-release/bin/c-ares/parse_reply.stripped",
+   "sha256": "b9e2cd812865509e3b03a2da48b7e6da4bae6be6ddd0ee1922ee015fa94ce95a",
+   "build": "bullseye-release",
+   "library": "c-ares",
+   "libraries_in_map": [
+    "c-ares"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye-release/bin/c-ares/resolve_async.stripped",
+   "sha256": "ed9269525047038b95032f186b6067dbc0dd589d61e65d4892a0a16f3d791da0",
+   "build": "bullseye-release",
+   "library": "c-ares",
+   "libraries_in_map": [
+    "c-ares"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye-release/bin/c-ares/sortlist_cfg.stripped",
+   "sha256": "9251dbb3a0602fc9523a985c76a2d3ab29942f95102dce177066d3b067b67dda",
+   "build": "bullseye-release",
+   "library": "c-ares",
+   "libraries_in_map": [
+    "c-ares"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye-release/bin/nghttp2/h2_reqgen.stripped",
+   "sha256": "e3c257d57dac67b22c7083801a2f1cf1f42b4be5d5601685ee75fc57f7b0bf63",
+   "build": "bullseye-release",
+   "library": "nghttp2",
+   "libraries_in_map": [
+    "nghttp2"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye-release/bin/nghttp2/h2_server.stripped",
+   "sha256": "93d1da96108a1eb8e5c592d46780df9528d89fd98f5e07513f52842decfb7594",
+   "build": "bullseye-release",
+   "library": "nghttp2",
+   "libraries_in_map": [
+    "nghttp2"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye-release/bin/nghttp2/hpack_codec.stripped",
+   "sha256": "7cdadaea03d0b45337583db02fa8968eb9aeb6f8259d72833902c9410b4023ba",
+   "build": "bullseye-release",
+   "library": "nghttp2",
+   "libraries_in_map": [
+    "nghttp2"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "bullseye-release/bin/nghttp2/upstream_deflate.stripped",
+   "sha256": "bd5fcc15b00be6774fcdee372dc0fc909e9c6cd8cca13a86cb3e36314d8fc0da",
+   "build": "bullseye-release",
+   "library": "nghttp2",
+   "libraries_in_map": [
+    "nghttp2"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/mbedtls/csr_writer.stripped",
+   "sha256": "1d117a1a15da92057865a32106afd640849d866730961344b7465fc5eb0e2240",
+   "build": "trixie",
+   "library": "mbedtls",
+   "libraries_in_map": [
+    "mbedtls"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/mbedtls/hash_only.stripped",
+   "sha256": "da876325d0f22921c9257bf0df5fe004ef1ae3e07a3f15df0fdaa87b0743e8cb",
+   "build": "trixie",
+   "library": "mbedtls",
+   "libraries_in_map": [
+    "mbedtls"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/mbedtls/tls_client.stripped",
+   "sha256": "9b2ed32c3427a48ea463795f86c46a0e829bc8a76d5243fc0ef3b6b265242ea3",
+   "build": "trixie",
+   "library": "mbedtls",
+   "libraries_in_map": [
+    "mbedtls"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/mbedtls/upstream_crypt_and_hash.stripped",
+   "sha256": "156aec0eff915277d09b3224fb8be8c1dfb937dbdf865aa93efc77bae10607b5",
+   "build": "trixie",
+   "library": "mbedtls",
+   "libraries_in_map": [
+    "mbedtls"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/sqlite/cache_tuned.stripped",
+   "sha256": "ae88ab89745362f5cc3aee885c758b0c21f5c14930c5cf488d4d7efc11e9af6f",
+   "build": "trixie",
+   "library": "sqlite",
+   "libraries_in_map": [
+    "sqlite"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/sqlite/kv_store.stripped",
+   "sha256": "432d3061a034f70b2de6fd4eb7fff26794e7d2fee1e582f4e90584f49073de88",
+   "build": "trixie",
+   "library": "sqlite",
+   "libraries_in_map": [
+    "sqlite"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/sqlite/sql_lint.stripped",
+   "sha256": "1a7aabe028051b1cfcb5922bca61605bf25f998723246244d1f326652eb5803b",
+   "build": "trixie",
+   "library": "sqlite",
+   "libraries_in_map": [
+    "sqlite"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/lz4/block_compress.stripped",
+   "sha256": "b287a535d7e74832216d75bf5831d9d7bb25284cbbf92065c1707fa30c4da8a3",
+   "build": "trixie",
+   "library": "lz4",
+   "libraries_in_map": [
+    "lz4"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/lz4/block_decompress.stripped",
+   "sha256": "2072a73eaf72ca0ef0a73ed2e79482e77fe7f75088d920e8671458f9806dc411",
+   "build": "trixie",
+   "library": "lz4",
+   "libraries_in_map": [
+    "lz4"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/lz4/frame_roundtrip.stripped",
+   "sha256": "cdf90525022f15f97870219f52bb2cc8e9903ebf0acac87ffaccea358232ada9",
+   "build": "trixie",
+   "library": "lz4",
+   "libraries_in_map": [
+    "lz4"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/lz4/upstream_simple_buffer.stripped",
+   "sha256": "c66b404e7d5c16965c06964ea889a19c61785470add38160d37e18ce879b27aa",
+   "build": "trixie",
+   "library": "lz4",
+   "libraries_in_map": [
+    "lz4"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/libyaml/yaml_emit.stripped",
+   "sha256": "77a6d03957484cbfe653fce8827cffe56125eac33364ad647c9475d841c4d31b",
+   "build": "trixie",
+   "library": "libyaml",
+   "libraries_in_map": [
+    "libyaml"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/libyaml/yaml_lint.stripped",
+   "sha256": "033d03a0989943fa59a5db99eb19db5ea614e076b1bfda5189f973547115d5f1",
+   "build": "trixie",
+   "library": "libyaml",
+   "libraries_in_map": [
+    "libyaml"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/libyaml/yaml_load.stripped",
+   "sha256": "15ea288aaf5275b1b6e6ab904bc36e7d0c1bef817cad6e9a6e226aaf04bfdab8",
+   "build": "trixie",
+   "library": "libyaml",
+   "libraries_in_map": [
+    "libyaml"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/libyaml/upstream_run-parser.stripped",
+   "sha256": "4269a2bbf068e4b18068817d3f96adc8349234fa559769205893afe4f07c9363",
+   "build": "trixie",
+   "library": "libyaml",
+   "libraries_in_map": [
+    "libyaml"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/zstd/compress_only.stripped",
+   "sha256": "a031b1e543a17ee7f7b4bc08cc11496b27c10974f5e4eb95721363552dfb3108",
+   "build": "trixie",
+   "library": "zstd",
+   "libraries_in_map": [
+    "zstd"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/zstd/decompress_only.stripped",
+   "sha256": "166b9e4e15e0919b0f5f12df81e258d7a6cc7c4801a569a8b5fa8f5d52d629b5",
+   "build": "trixie",
+   "library": "zstd",
+   "libraries_in_map": [
+    "zstd"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/zstd/stream_roundtrip.stripped",
+   "sha256": "389c1807f1a9ec3284a9d1e8e90a70d1b2535f874ab9067aee6fd2a046310748",
+   "build": "trixie",
+   "library": "zstd",
+   "libraries_in_map": [
+    "zstd"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/zstd/upstream_simple_compression.stripped",
+   "sha256": "9aec0815067027b063fb7e32f7dcdbc8e1ab8c585ddb227586cc80e02b65e951",
+   "build": "trixie",
+   "library": "zstd",
+   "libraries_in_map": [
+    "zstd"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/zlib/deflate_only.stripped",
+   "sha256": "70b8f8cf6d8e2abbb76b5e937f083eadf6373198750b9be5453f8fb682d8d148",
+   "build": "trixie",
+   "library": "zlib",
+   "libraries_in_map": [
+    "zlib"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/zlib/gzip_header.stripped",
+   "sha256": "529c6c1877f6f5edb2ec9ce80702d771fd372b8cc673c16de329bd554b44ebbb",
+   "build": "trixie",
+   "library": "zlib",
+   "libraries_in_map": [
+    "zlib"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/zlib/inflate_only.stripped",
+   "sha256": "2441b3aa038a75630feb5d7a6ec561b3dbedba7820e7f5362b6bb8e8a2eb807f",
+   "build": "trixie",
+   "library": "zlib",
+   "libraries_in_map": [
+    "zlib"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/zlib/upstream_minigzip.stripped",
+   "sha256": "1aaff3e5f39c4ce2aa9bf86e029174473e493d6cb7b09c4a84d6803b146b5f3f",
+   "build": "trixie",
+   "library": "zlib",
+   "libraries_in_map": [
+    "zlib"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/pcre2/dfa_scan.stripped",
+   "sha256": "066672c67e300db4a501c46cb99993d190e5b0869aa66a4054b84eaaa5a56dfa",
+   "build": "trixie",
+   "library": "pcre2",
+   "libraries_in_map": [
+    "pcre2"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/pcre2/glob_precompile.stripped",
+   "sha256": "ff36c76f5fdaf61e3ccab8778b3ba2b14924a0d494871239689b91b8e6058631",
+   "build": "trixie",
+   "library": "pcre2",
+   "libraries_in_map": [
+    "pcre2"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/pcre2/grep_lines.stripped",
+   "sha256": "9c1f3d2fcd8c3bc9192206c8e55b390054727b45653d1fc33cb8f1d60b07af77",
+   "build": "trixie",
+   "library": "pcre2",
+   "libraries_in_map": [
+    "pcre2"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/pcre2/upstream_pcre2demo.stripped",
+   "sha256": "2ffbc3515b92eb0cc3f9f94515c77f134c95eb773ed808a641e42db01ada8fc4",
+   "build": "trixie",
+   "library": "pcre2",
+   "libraries_in_map": [
+    "pcre2"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/expat/ns_dtd.stripped",
+   "sha256": "2560e1f6db1bb2099c726b5a7cfcf47323d418a5f621c9a414e242cfa3d3c297",
+   "build": "trixie",
+   "library": "expat",
+   "libraries_in_map": [
+    "expat"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/expat/sax_count.stripped",
+   "sha256": "159dd9d0b15023ca76eedd9da0549073531f2145624304baea4b2822fe53cbf9",
+   "build": "trixie",
+   "library": "expat",
+   "libraries_in_map": [
+    "expat"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/expat/stream_suspend.stripped",
+   "sha256": "57e53534da81192866da0e1c3e7ec4c7151b5a25ba0c9684a2772b9cb6f6d16d",
+   "build": "trixie",
+   "library": "expat",
+   "libraries_in_map": [
+    "expat"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/expat/upstream_elements.stripped",
+   "sha256": "a134876692ab229888291a41b48b6837e9b7cf887a6d483395249c8880a29781",
+   "build": "trixie",
+   "library": "expat",
+   "libraries_in_map": [
+    "expat"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/c-ares/parse_reply.stripped",
+   "sha256": "4ff4713a6bcc79bb543cd3dbb48028ce3b6480cec916946c840aca7a2e2df469",
+   "build": "trixie",
+   "library": "c-ares",
+   "libraries_in_map": [
+    "c-ares"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/c-ares/resolve_async.stripped",
+   "sha256": "afb0d5329c6eefe9368f191fff45ff2aff2d6a821660b58150b3fa8913e0bb5f",
+   "build": "trixie",
+   "library": "c-ares",
+   "libraries_in_map": [
+    "c-ares"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/c-ares/sortlist_cfg.stripped",
+   "sha256": "8ad3000990d4dc69b9fde164112b070cfec8a3b056405562c17d0ed45bcff998",
+   "build": "trixie",
+   "library": "c-ares",
+   "libraries_in_map": [
+    "c-ares"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/json-c/array_writer.stripped",
+   "sha256": "c5907e18e016f9172e0e00812d796a5af91bbb90a9bf1198a7d0a608b976d85c",
+   "build": "trixie",
+   "library": "json-c",
+   "libraries_in_map": [
+    "json-c"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/json-c/config_lookup.stripped",
+   "sha256": "0eac952b2ba83e8ac613efae60ebd303bcb0ef8afac39a3256ff33e4d675e33f",
+   "build": "trixie",
+   "library": "json-c",
+   "libraries_in_map": [
+    "json-c"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/json-c/kv_cache.stripped",
+   "sha256": "22434a1c6f161e3bd1f61dc25021e02aa4bd0c95c9ed4803eb558dcf741fcf66",
+   "build": "trixie",
+   "library": "json-c",
+   "libraries_in_map": [
+    "json-c"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/nghttp2/h2_reqgen.stripped",
+   "sha256": "f32a5bc95ada0ef0feccbb85fe2d6b4575df0676218dbf81dc1db4bb6dbdfc7f",
+   "build": "trixie",
+   "library": "nghttp2",
+   "libraries_in_map": [
+    "nghttp2"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/nghttp2/h2_server.stripped",
+   "sha256": "bf7c45c9898c38a6a0e193fadf3dc1f282de6aea940456e60338c831c6696aa3",
+   "build": "trixie",
+   "library": "nghttp2",
+   "libraries_in_map": [
+    "nghttp2"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/nghttp2/hpack_codec.stripped",
+   "sha256": "ce8bc73030d74ea90763d462b5c68ce4026391a3538ff67269e273933ba2567a",
+   "build": "trixie",
+   "library": "nghttp2",
+   "libraries_in_map": [
+    "nghttp2"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/nghttp2/upstream_deflate.stripped",
+   "sha256": "53159d7f046b937af454609e9a18b9c562054425c292b2421128f2e14430c39a",
+   "build": "trixie",
+   "library": "nghttp2",
+   "libraries_in_map": [
+    "nghttp2"
+   ],
+   "target_row": true
+  },
+  {
+   "path": "trixie/bin/none/hello.stripped",
+   "sha256": "d4fc0b54795af740d4258d8dbc99cb1f7f3aec06a9473000b9d6eceb8eca75e7",
+   "build": "trixie",
+   "library": "none",
+   "libraries_in_map": [],
+   "target_row": false
+  },
+  {
+   "path": "trixie/bin/neg-brotli/brotli_app.stripped",
+   "sha256": "c0134e13bc142880113418ea35163616d8aab624962a0e4e095f2d58ea989348",
+   "build": "trixie",
+   "library": "neg-brotli",
+   "libraries_in_map": [],
+   "target_row": false
+  },
+  {
+   "path": "trixie/bin/neg-libxml2/libxml2_app.stripped",
+   "sha256": "560c7b9ee2c3c5687c793e172319288cb82e561ae2ec97bd86cf521f06a3baec",
+   "build": "trixie",
+   "library": "neg-libxml2",
+   "libraries_in_map": [
+    "zlib"
+   ],
+   "target_row": false
+  },
+  {
+   "path": "trixie/bin/neg-bearssl/bearssl_app.stripped",
+   "sha256": "575abe2586363f5804006fb97c7fc3c5c9914d0f29c0dc13a01c6b065a3fa85f",
+   "build": "trixie",
+   "library": "neg-bearssl",
+   "libraries_in_map": [],
+   "target_row": false
+  },
+  {
+   "path": "trixie/bin/neg-jansson/jansson_app.stripped",
+   "sha256": "76a882e7e218a85bb8fb307c2877b81cbd97cb19ec454a711eddbe6f5061d027",
+   "build": "trixie",
+   "library": "neg-jansson",
+   "libraries_in_map": [],
+   "target_row": false
+  },
+  {
+   "path": "trixie/bin/neg-lzo2/lzo2_app.stripped",
+   "sha256": "ce70caa6a46e897f5de42beca9985e6221f456276c770a67fb1ec182904b9fd4",
+   "build": "trixie",
+   "library": "neg-lzo2",
+   "libraries_in_map": [],
+   "target_row": false
+  },
+  {
+   "path": "trixie/bin/neg-lmdb/lmdb_app.stripped",
+   "sha256": "2ed10435d5a89c092e3a4a03480c6f85d9018ff095d6b5167479074ee69704a4",
+   "build": "trixie",
+   "library": "neg-lmdb",
+   "libraries_in_map": [],
+   "target_row": false
+  }
+ ],
+ "manifest_sha256": "a761e88ad5c470ced2a47261d7e3e9f0c415091832f44c3d7280b5de2824ae7f"
+}

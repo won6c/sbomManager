@@ -1,0 +1,12 @@
+{
+  "artifact_only_expected": [
+    "pkg:pypi/pip",
+    "pkg:pypi/setuptools",
+    "pkg:pypi/wheel"
+  ],
+  "source_only_expected": [
+    "pkg:pypi/pytest",
+    "pkg:pypi/iniconfig",
+    "pkg:pypi/pluggy"
+  ]
+}

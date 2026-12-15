@@ -1,0 +1,24 @@
+{
+  "what": "control: helper dynamically linked to the runtime's own libz.so.1 (zlib1g)",
+  "policy": {
+    "artifact_only_expected": [
+      "pkg:pypi/pip",
+      "pkg:pypi/setuptools",
+      "pkg:pypi/wheel"
+    ],
+    "source_only_expected": []
+  },
+  "constructed": [],
+  "rules": [
+    {
+      "predicate": "purl_type in [deb]",
+      "class": "base-os"
+    }
+  ],
+  "must_not": [
+    {
+      "class": "static-linked",
+      "identity": "pkg:generic/zlib"
+    }
+  ]
+}

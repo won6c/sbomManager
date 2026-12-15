@@ -1,0 +1,30 @@
+{
+  "what": "control: static liblzma, a library outside the presence DB",
+  "policy": {
+    "artifact_only_expected": [
+      "pkg:pypi/pip",
+      "pkg:pypi/setuptools",
+      "pkg:pypi/wheel"
+    ],
+    "source_only_expected": []
+  },
+  "constructed": [],
+  "undetectable_by_design": [
+    {
+      "library": "liblzma",
+      "location_endswith": "usr/local/bin/helper",
+      "reason": "not one of the 12 DB libraries; reported as a known blind spot, not as a classifier miss"
+    }
+  ],
+  "rules": [
+    {
+      "predicate": "purl_type in [deb]",
+      "class": "base-os"
+    }
+  ],
+  "must_not": [
+    {
+      "class": "static-linked"
+    }
+  ]
+}

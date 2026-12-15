@@ -1,0 +1,33 @@
+{
+  "what": "C helper statically linked against Debian's zlib, distroless runtime",
+  "policy": {
+    "artifact_only_expected": [
+      "pkg:pypi/pip",
+      "pkg:pypi/setuptools",
+      "pkg:pypi/wheel"
+    ],
+    "source_only_expected": []
+  },
+  "constructed": [
+    {
+      "identity": "pkg:generic/zlib",
+      "class": "static-linked",
+      "location_endswith": "usr/local/bin/helper",
+      "reason": "-static -lz"
+    }
+  ],
+  "rules": [
+    {
+      "predicate": "purl_type in [deb]",
+      "class": "base-os"
+    }
+  ],
+  "must_not": [
+    {
+      "class": "source-only"
+    },
+    {
+      "class": "version-mismatch"
+    }
+  ]
+}

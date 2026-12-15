@@ -1,0 +1,140 @@
+{
+  "_doc": "Frozen before any measured run (PREREG.md section A). One alias table for every tool: a component maps to a DB library name when its lowercased name (after stripping a leading 'lib' only where listed) is in that library's aliases. Not tuned per tool.",
+  "aliases": {
+    "zlib": [
+      "zlib",
+      "libz",
+      "zlib1g",
+      "libz.a",
+      "z"
+    ],
+    "mbedtls": [
+      "mbedtls",
+      "mbed tls",
+      "mbed_tls",
+      "libmbedtls",
+      "libmbedcrypto",
+      "libmbedx509",
+      "mbedcrypto",
+      "mbedx509",
+      "polarssl"
+    ],
+    "sqlite": [
+      "sqlite",
+      "sqlite3",
+      "libsqlite3",
+      "libsqlite3-0"
+    ],
+    "expat": [
+      "expat",
+      "libexpat",
+      "libexpat1"
+    ],
+    "lz4": [
+      "lz4",
+      "liblz4",
+      "liblz4-1"
+    ],
+    "zstd": [
+      "zstd",
+      "zstandard",
+      "libzstd",
+      "libzstd1"
+    ],
+    "pcre2": [
+      "pcre2",
+      "libpcre2",
+      "libpcre2-8",
+      "libpcre2-8-0",
+      "pcre2-8"
+    ],
+    "libyaml": [
+      "libyaml",
+      "yaml",
+      "libyaml-0-2"
+    ],
+    "json-c": [
+      "json-c",
+      "libjson-c",
+      "libjson-c5",
+      "json_c"
+    ],
+    "c-ares": [
+      "c-ares",
+      "libcares",
+      "cares",
+      "libc-ares2"
+    ],
+    "nghttp2": [
+      "nghttp2",
+      "libnghttp2",
+      "libnghttp2-14"
+    ],
+    "libmodbus": [
+      "libmodbus",
+      "modbus",
+      "libmodbus5"
+    ]
+  },
+  "version_normalisation": "strip a leading 'v'; drop a Debian epoch ('N:'); drop everything from the first '-' or '+' or '~'; compare the remaining string exactly with truth 'version'",
+  "counterfactual_cpe": {
+    "_doc": "Truth-version counterfactual under frozen Grype (NOT scanner output). Each presence component gets purl pkg:generic/<library>@<truth version> and exactly this CPE (vendor:product taken from src/binsbom/data/<lib>_cves.json, the pilot's CVE metadata).",
+    "zlib": "cpe:2.3:a:zlib:zlib:{v}:*:*:*:*:*:*:*",
+    "mbedtls": "cpe:2.3:a:arm:mbed_tls:{v}:*:*:*:*:*:*:*",
+    "sqlite": "cpe:2.3:a:sqlite:sqlite:{v}:*:*:*:*:*:*:*",
+    "expat": "cpe:2.3:a:libexpat_project:libexpat:{v}:*:*:*:*:*:*:*",
+    "lz4": "cpe:2.3:a:lz4_project:lz4:{v}:*:*:*:*:*:*:*",
+    "zstd": "cpe:2.3:a:facebook:zstandard:{v}:*:*:*:*:*:*:*",
+    "pcre2": "cpe:2.3:a:pcre:pcre2:{v}:*:*:*:*:*:*:*",
+    "libyaml": "cpe:2.3:a:pyyaml:libyaml:{v}:*:*:*:*:*:*:*",
+    "json-c": "cpe:2.3:a:json-c:json-c:{v}:*:*:*:*:*:*:*",
+    "c-ares": "cpe:2.3:a:c-ares:c-ares:{v}:*:*:*:*:*:*:*",
+    "nghttp2": "cpe:2.3:a:nghttp2:nghttp2:{v}:*:*:*:*:*:*:*",
+    "libmodbus": "cpe:2.3:a:libmodbus:libmodbus:{v}:*:*:*:*:*:*:*"
+  },
+  "tools": {
+    "syft": {
+      "image": "from ci/tools.lock.json",
+      "argv": [
+        "dir:/in",
+        "-o",
+        "cyclonedx-json=/out/syft.cdx.json"
+      ],
+      "env": {
+        "SYFT_CHECK_FOR_APP_UPDATE": "false"
+      },
+      "network": "none",
+      "catalogers": "default selection for a directory source, as listed in syft-catalogers.json (captured from the pinned image)"
+    },
+    "trivy": {
+      "image": "from ci/tools.lock.json",
+      "argv": [
+        "fs",
+        "--format",
+        "cyclonedx",
+        "--output",
+        "/out/trivy.cdx.json",
+        "--scanners",
+        "license",
+        "--skip-db-update",
+        "--skip-java-db-update",
+        "--offline-scan",
+        "/in"
+      ],
+      "network": "none",
+      "note": "inventory only (license scanner needs no vulnerability DB); smoke-tested on a directory holding a copy of /bin/true, not on the corpus"
+    },
+    "pipeline": {
+      "argv": "python -m devsecops.presence /in --db presence-db.json.gz (sha256 in ci/presence-db.sha256), then devsecops.merge with the Syft SBOM above"
+    },
+    "cve-bin-tool": {
+      "source": "evaluations/binsbom/external/scan.jsonl 'baseline', variant stripped (reused, not re-run)",
+      "cve_comparison": "excluded from the common-Grype CVE comparison (it produces no SBOM); its own pilot alert rates are cited from RESULTS.md, unchanged"
+    },
+    "grype": {
+      "image": "from ci/tools.lock.json",
+      "db": "downloaded into Docker volume grype-db-measure before freezing; its status (built time, archive checksum) is in FREEZE.json and every scan refuses to start if the volume's status differs; GRYPE_DB_AUTO_UPDATE=false"
+    }
+  },
+  "failure_handling": "a tool exiting non-zero or producing unparsable output on a binary counts as 'not reported' for that binary and is listed; no rerun except the single documented retry for a Docker daemon error (exit 125)"
+}

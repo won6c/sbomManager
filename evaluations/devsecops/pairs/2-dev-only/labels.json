@@ -1,0 +1,74 @@
+{
+  "what": "dev requirements in source, not installed",
+  "policy": {
+    "artifact_only_expected": [
+      "pkg:pypi/pip",
+      "pkg:pypi/setuptools",
+      "pkg:pypi/wheel"
+    ],
+    "source_only_expected": [
+      "pkg:pypi/pytest",
+      "pkg:pypi/iniconfig",
+      "pkg:pypi/pluggy"
+    ]
+  },
+  "constructed": [
+    {
+      "identity": "pkg:generic/expat",
+      "class": "static-linked",
+      "location_endswith": "pyexpat.cpython-312-x86_64-linux-gnu.so",
+      "reason": "CPython's bundled expat in the python image's pyexpat module; known before this measurement from the demo run of 2026-12-15 on a python:3.12-slim image (different digest)",
+      "known_before": true
+    },
+    {
+      "identity": "pkg:pypi/pytest",
+      "class": "dev-or-build",
+      "source_version": "8.3.3",
+      "reason": "listed in requirements-dev.txt only"
+    },
+    {
+      "identity": "pkg:pypi/iniconfig",
+      "class": "dev-or-build",
+      "source_version": "2.0.0",
+      "reason": "listed in requirements-dev.txt only"
+    },
+    {
+      "identity": "pkg:pypi/pluggy",
+      "class": "dev-or-build",
+      "source_version": "1.5.0",
+      "reason": "listed in requirements-dev.txt only"
+    },
+    {
+      "identity": null,
+      "name": "Simple Launcher",
+      "class": "unresolved",
+      "count": 6,
+      "reason": "pip's six vendored distlib launchers (t32/t64/t64-arm/w32/w64/w64-arm.exe, seen in the pinned base image): PE files with no package URL; known before freezing from the demo run",
+      "known_before": true,
+      "side": "artifact"
+    }
+  ],
+  "rules": [
+    {
+      "predicate": "purl_type in [deb]",
+      "class": "base-os"
+    },
+    {
+      "predicate": "identity in policy.artifact_only_expected",
+      "class": "expected"
+    },
+    {
+      "predicate": "identity == pkg:generic/python",
+      "class": "artifact-only",
+      "reason": "the interpreter (Syft binary classifier); not declared by the project"
+    }
+  ],
+  "must_not": [
+    {
+      "class": "version-mismatch"
+    },
+    {
+      "class": "source-only"
+    }
+  ]
+}

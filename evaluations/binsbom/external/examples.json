@@ -1,0 +1,49 @@
+{
+  "_rule": "Upstream-provided caller per library, fixed before any scan. Path is relative to the unpacked Debian source of the exact installed version. If it fails to build against the distro archive it is excluded, never replaced.",
+  "zlib": {
+    "path": "test/minigzip.c",
+    "defines": ""
+  },
+  "mbedtls": {
+    "path": "programs/aes/crypt_and_hash.c",
+    "defines": ""
+  },
+  "sqlite": null,
+  "expat": {
+    "path": "expat/examples/elements.c",
+    "defines": ""
+  },
+  "lz4": {
+    "path": "examples/simple_buffer.c",
+    "defines": ""
+  },
+  "zstd": {
+    "path": "examples/simple_compression.c",
+    "defines": ""
+  },
+  "pcre2": {
+    "path": "src/pcre2demo.c",
+    "defines": "-DPCRE2_CODE_UNIT_WIDTH=8"
+  },
+  "libyaml": {
+    "path": "tests/run-parser.c",
+    "defines": ""
+  },
+  "json-c": {
+    "path": "apps/json_parse.c",
+    "defines": ""
+  },
+  "c-ares": {
+    "path": "src/tools/ahost.c",
+    "defines": ""
+  },
+  "nghttp2": {
+    "path": "examples/deflate.c",
+    "defines": "-DNGHTTP2_STATICLIB"
+  },
+  "_excluded": {
+    "sqlite": "no stand-alone example in the source tree (shell.c is generated from src/shell.c.in by the build)",
+    "libmodbus": "Debian ships no static archive"
+  },
+  "_corrections": "2026-12-15, before any scan: expat and c-ares paths were wrong for the Debian source layout (expat lives under expat/, c-ares 1.17.1 already uses src/tools/); corrected to the same files. c-ares and json-c examples need build-generated headers (ares_setup.h, apps_config.h) and are excluded by the rule."
+}

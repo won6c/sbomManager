@@ -1,0 +1,26 @@
+{
+  "_rule": "Fixed requires (1) a Debian fixed version (DSA/DLA via OSV for Debian 11, Security Tracker for Debian 13) <= the exact source version, AND (2) a patch in debian/patches/series that names the CVE (file name, DEP-3 header, or the debian/changelog entry of the fixed version naming both CVE and patch) and changes library source (not only tests). Adjudicated by reading the patches on 2026-12-15, before any scan. Anything else is Unknown.",
+  "bullseye": {
+    "CVE-2023-31130": {"verdict": "Fixed", "evidence": "CVE-2023-31130.patch changes ares_inet_net_pton / getv4 in ares__addrinfo... (lib)"},
+    "CVE-2022-23852": {"verdict": "Fixed", "evidence": "lib-Detect-and-prevent-integer-overflow-in-XML_GetBu.patch (XML_GetBuffer), header names CVE"},
+    "CVE-2022-25236": {"verdict": "Fixed", "evidence": "lib-Protect-against-malicious-namespace-declarations.patch + lib-Relax-fix (addBinding, storeAtts)"},
+    "CVE-2022-43680": {"verdict": "Fixed", "evidence": "lib-Fix-overeager-DTD-destruction-in-XML_ExternalEnt.patch (parserCreate)"},
+    "CVE-2024-45490": {"verdict": "Fixed", "evidence": "CVE-2024-45490/01-5c1a316.patch, 03-2db2330.patch (XML_ParseBuffer)"},
+    "CVE-2024-50602": {"verdict": "Fixed", "evidence": "CVE-2024-50602.patch (XML_StopParser / XML_ResumeParser)"},
+    "CVE-2021-43666": {"verdict": "Fixed", "evidence": "CVE-2021-43666.patch (mbedtls_pkcs12_derivation)"},
+    "CVE-2022-46392": {"verdict": "Fixed", "evidence": "CVE-2022-46392.patch (mbedtls_mpi_exp_mod)"},
+    "CVE-2023-44487": {"verdict": "Fixed", "evidence": "CVE-2023-44487.patch adds lib/nghttp2_ratelim.c and changes lib/nghttp2_session.c RST_STREAM handling"},
+    "CVE-2024-28182": {"verdict": "Fixed", "evidence": "debian/changelog 1.43.0-1+deb11u2 names CVE-2024-28182 for 0001-Limit-CONTINUATION-frames... and 0002-Add-nghttp2_option_set_max_continuations (lib/nghttp2_session.c)"},
+    "CVE-2026-27135": {"verdict": "Fixed", "evidence": "CVE-2026-27135.patch (nghttp2_session_mem_recv)"},
+    "CVE-2018-25032": {"verdict": "Fixed", "evidence": "Fix-a-bug-that-can-crash-deflate-on-some-input-when-.patch (deflate.c, trees.c), header names CVE"},
+    "CVE-2022-37434": {"verdict": "Fixed", "evidence": "Fix-a-bug-when-getting-a-gzip-header-extra-field-wit.patch (inflate.c, inflate()), header names CVE"}
+  },
+  "trixie": {
+    "CVE-2026-27135": {"verdict": "Fixed", "evidence": "CVE-2026-27135.patch (nghttp2_session_mem_recv2)"},
+    "CVE-2025-29087": {"verdict": "Fixed", "evidence": "50-CVE-2025-29087.patch: src/func.c concatFuncCore n += (argc-1)*(i64)nSep, as upstream"},
+    "CVE-2025-6965": {"verdict": "Fixed", "evidence": "52-CVE-2025-6965.patch: src/expr.c aggregate-term limit (findOrCreateAggInfoColumn/analyzeAggregate), as upstream"},
+    "CVE-2026-89160": {"verdict": "Unknown", "evidence": "10.46-1~deb13u2 changelog: 'upstream backports of security fixes from 10.48', no CVE named, no debian/patches; not verifiable per CVE"},
+    "CVE-2026-89157": {"verdict": "Unknown", "evidence": "same as CVE-2026-89160"},
+    "CVE-2026-89162": {"verdict": "Unknown", "evidence": "same as CVE-2026-89160"}
+  }
+}

@@ -1,0 +1,36 @@
+{
+ "frozen_at": "2026-12-15T08:04:26Z",
+ "docker_images": {
+  "debian:bullseye": "debian@sha256:6f519a81440354a85eb592c5f32109ab80605f6b892455983a6f618bf87fabe9",
+  "debian:trixie": "debian@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2"
+ },
+ "apt_sources": {
+  "bullseye": "archive.debian.org (final bullseye + bullseye-security)",
+  "trixie": "deb.debian.org live on 2026-12-15 (exact versions in dpkg.tsv)",
+  "bullseye-release": "snapshot.debian.org 20210815T000000Z"
+ },
+ "files": {
+  "bullseye/dpkg.tsv": "a17a44029b4986f7dcf58be9a82f318d4f2f5338d34a522ec028ba90e2ebf34a",
+  "trixie/dpkg.tsv": "eb22c54ee931a2addba70620fff1d6eaf4b827b4bb632d0a820b2d7a443254af",
+  "bullseye/archives.sha256": "fdceddf464d747611be7fcc107ac8193e229b3ab453ade56942e735c13a73f7c",
+  "trixie/archives.sha256": "e2d02f80acb355ccb828219d11dabf8f6146068eeefa4baebb8b69eef786ea04",
+  "bullseye-release/archives.sha256": "68a96a5aec5ff283cbbed28b55f9a174d63215286181ab1def1d5bbc435d0dcc",
+  "bullseye/binaries.sha256": "936872bb4d04358db46f29d068a74f40a3f54d50f1ba643c504ba02edc62cb20",
+  "trixie/binaries.sha256": "e7840d68976509f493fb3bc1ef5b9bf9134c031561156fa5bbcb9fc0232ab6d9",
+  "bullseye-release/binaries.sha256": "a36e0707ffb8aa51d0c27994093e7ae3bad399fad86873b05e764190e14dc987",
+  "bullseye/examples.sha256": "691dac32660a1a6c621fc7a684c940fd5268fed337e6a9b49e8179ad629d1ca8",
+  "trixie/examples.sha256": "585ce22027050172c4ae5adfae9647725180fcb351cfbbb1153d7913bfd2104c",
+  "debian_tracker.json": "071bc08dd5e35c09f2df752d526e33d1f6a6b635af795854f494a2713c8d2aff",
+  "osv/debian_all.zip": "7a5da15ddaedaa916d825e1315f17af9e6882caf13cff530c3f2f3c98dfe85eb",
+  "osv/debian11_records.json": "4e34990a2cabce4b579c7f432aca82950cdfe8a9cc60022d1aaf956a20594988",
+  "releasetime/Release": "7041f01ba257e6a2dfa9f41ba4912880ee20b1325b824f63979a9039b47f5226",
+  "releasetime/Packages.xz": "2dd487cd20eabf2aaecb3371d26543cfaec0cc7e7dd0846f2aee6b79574374ad",
+  "releasetime/debs.sha256": "43cee0d3bc142d68af54e9b4d8e63d471943f45bdbd9aef4aee153840becbcc8",
+  "truth.jsonl": "7966ba56799089459de5a5b212541180233bb47d4c0b88b4203e3bbcc935e5f0",
+  "scrub_results.json": "64c202dff413ac2676f7e30cbbf579e9c15580329761d36b7edcedeb639e94db",
+  "bullseye/gcc.txt": "d790ccbea04953bb6b2910f5f53ef149a728f27f825df029d0e4b0b580846b26",
+  "trixie/gcc.txt": "269600cd339c9cfeebdf8fbd62860a991893c7d24672d95124966049991fcd93"
+ },
+ "tracker_fetched": "Tue Dec 15 07:47:18 UTC 2026",
+ "osv_fetched": "Tue Dec 15 07:58:00 UTC 2026"
+}

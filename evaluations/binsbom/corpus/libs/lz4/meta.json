@@ -1,0 +1,1 @@
+{"library": "lz4", "checker": ["cve_bin_tool.checkers.lz4", "Lz4Checker"], "held_out": ["1.8.3", "1.9.3"]}

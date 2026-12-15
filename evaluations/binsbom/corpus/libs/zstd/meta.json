@@ -1,0 +1,1 @@
+{"library": "zstd", "checker": ["cve_bin_tool.checkers.zstandard", "ZstandardChecker"], "held_out": ["1.3.7", "1.5.5"]}

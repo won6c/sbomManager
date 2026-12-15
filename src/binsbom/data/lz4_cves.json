@@ -1,0 +1,22 @@
+{
+  "library": "lz4",
+  "cpe_prefix": "cpe:2.3:a:lz4_project:lz4",
+  "nvd_snapshot": "2026-12-15, NVD API 2.0 cveId lookups; ranges copied from the vulnerable lz4_project:lz4 cpeMatch. NVD has only two in-library lz4 CVEs with lz4_project:lz4 ranges; CVE-2014-4715 (yann_collet:lz4 <= r118) predates every release here and uses r-numbered versions, so it is left out; CVE-2014-4611 has no lz4 cpeMatch",
+  "function_evidence": "LZ4_compress_generic and LZ4_decompress_generic are LZ4_FORCE_INLINE and never survive as symbols; the requirement is therefore any exported/static entry point that instantiates the changed generic body (checked against the .syms of the gcc-O2/gcc-Os/clang-O2 builds). Fix hunks located with diff -p between the last vulnerable and first fixed release, and the upstream fix commit",
+  "cves": [
+    {
+      "id": "CVE-2019-17543",
+      "ranges": [{"end_excluding": "1.9.2"}],
+      "requires_any": ["LZ4_compress_fast_extState", "LZ4_compress_fast_extState_fastReset", "LZ4_compress_fast_continue", "LZ4_compress_forceExtDict", "LZ4_compress_destSize"],
+      "fix": "1.9.2 lz4.c LZ4_compress_generic (_next_match: output-limit check (matchCode>>8) -> (matchCode+240)/255 and the fillOutput newMatchCode computation); lz4/lz4 issue #801, PR #756/#760, compare v1.9.1...v1.9.2",
+      "note": "LZ4_compress_generic is force-inlined into the listed entry points; LZ4_compress_default/LZ4_compress_fast reach it through LZ4_compress_fast_extState, lz4frame through _fastReset/_continue"
+    },
+    {
+      "id": "CVE-2021-3520",
+      "ranges": [{"start_including": "1.8.3", "end_excluding": "1.9.4"}],
+      "requires_any": ["LZ4_decompress_safe", "LZ4_decompress_safe_partial", "LZ4_decompress_safe_usingDict", "LZ4_decompress_safe_continue", "LZ4_decompress_safe_forceExtDict", "LZ4_decompress_safe_withPrefix64k", "LZ4_decompress_safe_withSmallPrefix", "LZ4_decompress_fast", "LZ4_decompress_fast_usingDict", "LZ4_decompress_fast_continue", "LZ4_decompress_fast_extDict"],
+      "fix": "https://github.com/lz4/lz4/commit/8301a21773ef61656225e264f4f06ae14462bca7 (1.9.4 lz4.c LZ4_decompress_generic: reject outputSize < 0)",
+      "note": "LZ4_decompress_generic is force-inlined into every decompression entry point; NVD starts the range at 1.8.3 although the missing check is older (1.8.0 here is outside the NVD range and scored as not affected)"
+    }
+  ]
+}

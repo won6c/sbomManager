@@ -1,0 +1,98 @@
+{
+  "library": "libmodbus",
+  "cpe_prefix": "cpe:2.3:a:libmodbus:libmodbus",
+  "banner": "LMB(\\d+\\.\\d+\\.\\d+)",
+  "nvd_snapshot": "2026-12-15, NVD API 2.0 cveId lookups; ranges copied from the vulnerable cpeMatch for libmodbus:libmodbus (a single listed version is written as start_including = end_including)",
+  "function_evidence": "functions = those whose bodies differ between the last vulnerable and the first fixed release (diff -p of src/modbus*.c, 3.1.4 tag vs 3.1.5, 3.1.6 vs 3.1.7, 3.1.10 vs 3.1.11), checked against the .syms of the corpus binaries. modbus_reply is server (slave) side only; read_io_status and modbus_write_bits are master side only. The banner \"LMB<version>\" is the Report Slave ID reply string inside modbus_reply, so it is only present in binaries that link modbus_reply",
+  "cves": [
+    {
+      "id": "CVE-2019-14462",
+      "ranges": [
+        {
+          "end_excluding": "3.0.7"
+        },
+        {
+          "start_including": "3.1.0",
+          "end_excluding": "3.1.5"
+        }
+      ],
+      "requires_all": [
+        "modbus_reply"
+      ],
+      "fix": "3.1.5 modbus.c modbus_reply, MODBUS_FC_WRITE_MULTIPLE_COILS byte count check (VD-1302)",
+      "note": "slave side"
+    },
+    {
+      "id": "CVE-2019-14463",
+      "ranges": [
+        {
+          "end_excluding": "3.0.7"
+        },
+        {
+          "start_including": "3.1.0",
+          "end_excluding": "3.1.5"
+        }
+      ],
+      "requires_all": [
+        "modbus_reply"
+      ],
+      "fix": "3.1.5 modbus.c modbus_reply, MODBUS_FC_WRITE_MULTIPLE_REGISTERS byte count check (VD-1301); the check itself was mistyped and corrected in 3.1.6",
+      "note": "slave side; NVD treats 3.1.5 as fixed although 3.1.6 ('Fix awful typo in fix for VD-1301') completed it; scored against the NVD range"
+    },
+    {
+      "id": "CVE-2022-0367",
+      "ranges": [
+        {
+          "end_excluding": "3.1.7"
+        }
+      ],
+      "requires_all": [
+        "modbus_reply"
+      ],
+      "fix": "3.1.7 modbus.c modbus_reply, MODBUS_FC_WRITE_AND_READ_REGISTERS mapping_address_write < 0 check (stephane/libmodbus#614)",
+      "note": "slave side"
+    },
+    {
+      "id": "CVE-2023-26793",
+      "ranges": [
+        {
+          "start_including": "3.1.10",
+          "end_including": "3.1.10"
+        }
+      ],
+      "requires_all": [
+        "read_io_status"
+      ],
+      "fix": "named function: read_io_status (static, called by modbus_read_bits / modbus_read_input_bits); 3.1.11 changes it only cosmetically (loop variable declaration)",
+      "note": "master side (reached from modbus_read_bits / modbus_read_input_bits). NVD lists only 3.1.10; the only 3.1.10->3.1.11 change to read_io_status is cosmetic (loop variable declaration), so 'fixed in 3.1.11' rests on NVD's range alone. read_io_status is static but kept as its own symbol in all three toolchains (checked in .syms)"
+    },
+    {
+      "id": "CVE-2024-10918",
+      "ranges": [
+        {
+          "start_including": "3.1.10",
+          "end_including": "3.1.10"
+        }
+      ],
+      "requires_all": [
+        "modbus_reply"
+      ],
+      "fix": "3.1.11 modbus.c modbus_reply ('Check request length in modbus_reply when used in memcpy', Nozomi Networks report)",
+      "note": "slave side; NVD lists only 3.1.10 although the unchecked memcpy is older"
+    },
+    {
+      "id": "CVE-2024-34244",
+      "ranges": [
+        {
+          "start_including": "3.1.10",
+          "end_including": "3.1.10"
+        }
+      ],
+      "requires_all": [
+        "modbus_write_bits"
+      ],
+      "fix": "named function: modbus_write_bits; its body is unchanged between 3.1.10 and 3.1.11",
+      "note": "master side. Out-of-bounds read when the caller passes more bits than the source buffer holds (API misuse). NVD lists only 3.1.10; no upstream fix in modbus_write_bits was found, kept on NVD's range"
+    }
+  ]
+}

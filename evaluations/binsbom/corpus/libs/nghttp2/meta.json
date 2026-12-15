@@ -1,0 +1,1 @@
+{"library": "nghttp2", "checker": ["cve_bin_tool.checkers.nghttp2", "Nghttp2Checker"], "held_out": ["1.40.0", "1.57.0"]}

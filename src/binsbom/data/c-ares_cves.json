@@ -1,0 +1,110 @@
+{
+  "library": "c-ares",
+  "cpe_prefix": "cpe:2.3:a:c-ares:c-ares",
+  "nvd_snapshot": "2026-12-15, NVD API 2.0 cveId lookups; ranges copied from the vulnerable cpeMatch. NVD files c-ares CVEs under two vendors (c-ares:c-ares and c-ares_project:c-ares); the ranges below are taken from whichever one the CVE uses. CVE-2025-31498 has no NVD configuration yet and is left out; CVE-2023-31124 is an autotools cross-compile issue (no library code) and is left out",
+  "function_evidence": "functions = those whose bodies differ between the last vulnerable and the first fixed release in the corpus (diff -p of the library .c files), or, where the fixed release is not in the corpus (1.27.0, 1.34.6), between the last vulnerable release and the fixed release's file at its git tag",
+  "cves": [
+    {
+      "id": "CVE-2020-14354",
+      "ranges": [
+        {
+          "start_including": "1.16.0",
+          "end_including": "1.16.0"
+        }
+      ],
+      "requires_all": [
+        "ares_getaddrinfo",
+        "host_callback"
+      ],
+      "fix": "1.16.1 ares_getaddrinfo.c: host_callback returns after end_hquery() on ARES_EDESTRUCTION",
+      "note": "NVD lists exactly 1.16.0. host_callback is a static in ares_getaddrinfo.c (address taken, so it stays a symbol); ares_gethostbyname.c has a static of the same name, so ares_getaddrinfo is required too"
+    },
+    {
+      "id": "CVE-2020-22217",
+      "ranges": [
+        {
+          "start_including": "1.16.1",
+          "end_including": "1.16.1"
+        },
+        {
+          "start_including": "1.17.0",
+          "end_including": "1.17.0"
+        }
+      ],
+      "requires_all": [
+        "ares_parse_soa_reply"
+      ],
+      "fix": "ares_parse_soa_reply.c: 'if (alen <= len + HFIXEDSZ + 1) goto failed' added in ares_parse_soa_reply (diff 1.16.1 vs 1.18.1)",
+      "note": "NVD lists exactly 1.16.1 and 1.17.0; 1.16.0 has the same code but is not in NVD's list, so it is scored as not affected"
+    },
+    {
+      "id": "CVE-2021-3672",
+      "ranges": [
+        {
+          "start_including": "1.0.0",
+          "end_excluding": "1.17.2"
+        }
+      ],
+      "requires_all": [
+        "ares_expand_name"
+      ],
+      "fix": "1.17.2 ares_expand_name.c (ares_expand_name, name_length: hostname character validation)",
+      "note": "parsers reach the check through ares__expand_name_for_response, which calls ares_expand_name in the vulnerable releases"
+    },
+    {
+      "id": "CVE-2022-4904",
+      "ranges": [
+        {
+          "end_excluding": "1.19.0"
+        }
+      ],
+      "requires_all": [
+        "config_sortlist"
+      ],
+      "fix": "1.19.0 ares_init.c config_sortlist (input length checks)",
+      "note": "config_sortlist is static; it is reached from ares_set_sortlist and also from ares_init's resolv.conf / RES_OPTIONS 'sortlist' handling, so every channel user links it"
+    },
+    {
+      "id": "CVE-2023-31130",
+      "ranges": [
+        {
+          "end_excluding": "1.19.1"
+        }
+      ],
+      "requires_all": [
+        "ares_inet_net_pton"
+      ],
+      "fix": "1.19.1 inet_net_pton.c inet_net_pton_ipv6 (buffer underflow on '0::00:00:00/2')",
+      "note": "inet_net_pton_ipv6 is static and inlined into ares_inet_net_pton, which is required instead"
+    },
+    {
+      "id": "CVE-2024-25629",
+      "ranges": [
+        {
+          "end_excluding": "1.27.0"
+        }
+      ],
+      "requires_all": [
+        "ares__read_line"
+      ],
+      "fix": "1.27.0 ares__read_line.c: skip a line whose first character is NUL (len == 0)",
+      "note": "config-file reader (resolv.conf, nsswitch.conf, hosts); fixed file compared at tag cares-1_27_0"
+    },
+    {
+      "id": "CVE-2025-62408",
+      "ranges": [
+        {
+          "start_including": "1.32.3",
+          "end_excluding": "1.34.6"
+        }
+      ],
+      "requires_any": [
+        "read_answers",
+        "process_answer",
+        "ares_requeue_query"
+      ],
+      "fix": "1.34.6 ares_process.c: hunks in read_answers, process_answer, ares_requeue_query, ares_process_fds_nolock, end_query (diff of 1.34.5 vs ares_process.c at tag v1.34.6)",
+      "note": "read_answers and process_answer are static and inlined into ares_process_fds_nolock by all three corpus toolchains, so ares_requeue_query (changed by the same fix, extern) is the symbol that survives. In 1.34 the event-thread code pulls ares_process.c into every program that creates a channel"
+    }
+  ]
+}

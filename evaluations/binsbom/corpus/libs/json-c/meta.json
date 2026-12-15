@@ -1,0 +1,1 @@
+{"library": "json-c", "checker": ["cve_bin_tool.checkers.json_c", "JsonCChecker"], "held_out": ["0.11", "0.13.1"]}

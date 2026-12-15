@@ -1,0 +1,1 @@
+{"library": "c-ares", "checker": ["cve_bin_tool.checkers.c_ares", "CAresChecker"], "held_out": ["1.18.1", "1.26.0"]}

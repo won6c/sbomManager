@@ -1,0 +1,29 @@
+{
+  "library": "json-c",
+  "cpe_prefix": "cpe:2.3:a:json-c:json-c",
+  "nvd_snapshot": "2026-12-15, NVD API 2.0 cveId lookups; ranges copied from the vulnerable cpeMatch. NVD writes json-c versions with a release date suffix (0.12-20140410, 0.15-20200726); the suffix is dropped here so the range compares as dotted integers (0.12, 0.15)",
+  "function_evidence": "functions = those whose bodies differ between the last vulnerable and the first fixed release in the corpus (diff -p of the library .c files: 0.11 vs 0.12.1, 0.14 vs 0.15), cross-checked with the 0.12 ChangeLog. NVD lists only 3 json-c CVEs in library code; CVE-2021-32292 is in apps/json_parse.c (a sample CLI), left out",
+  "cves": [
+    {
+      "id": "CVE-2013-6370",
+      "ranges": [{"end_excluding": "0.12"}],
+      "requires_all": ["json_tokener_parse_ex"],
+      "fix": "0.12 ChangeLog (\"buffer overflow if size_t is larger than int\"); json_tokener.c json_tokener_parse_ex gains the len < -1 / strlen > INT32_MAX check (json_tokener_error_size)",
+      "note": "NVD range end 0.12-20140410. NVD says 'printbuf APIs', but printbuf.c is identical between 0.11 and 0.12.1; the size check that the fix added is in json_tokener_parse_ex, so only parsers are affected"
+    },
+    {
+      "id": "CVE-2013-6371",
+      "ranges": [{"end_excluding": "0.12"}],
+      "requires_all": ["lh_char_hash"],
+      "fix": "0.12 ChangeLog; linkhash.c lh_char_hash replaced by seeded hashlittle (lookup3)",
+      "note": "NVD range end 0.12-20140410. hash-collision DoS: any string-keyed lh_table, i.e. every JSON object and direct users of lh_kchar_table_new"
+    },
+    {
+      "id": "CVE-2020-12762",
+      "ranges": [{"end_excluding": "0.15"}],
+      "requires_any": ["printbuf_memappend", "printbuf_memset"],
+      "fix": "0.15 printbuf.c (printbuf_extend, printbuf_memappend, printbuf_memset INT_MAX checks); json-c/json-c#592",
+      "note": "NVD range end 0.15-20200726. The same fix also hardened lh_table_new/lh_table_insert_w_hash and array_list_expand_internal/array_list_put_idx/array_list_del_idx; scored on the printbuf path named in the CVE (the large-JSON-file vector). printbuf_extend is static and inlined"
+    }
+  ]
+}

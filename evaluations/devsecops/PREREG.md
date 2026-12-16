@@ -156,3 +156,15 @@ function-level patch presence (the pilot: 0/336), versions outside the DB (0/73)
 `evaluations/devsecops/RESULTS.md`, written by `measure.py score`; raw outputs kept outside git
 (paths in RESULTS.md) except the summary tables. Every input is built in Docker from public sources;
 no host data.
+
+---
+
+## Amendment 1 (2026-12-16, after both runs, before any scoring output)
+
+`measure.py score` crashed (KeyError) on the 8 negative-control binaries, which have no truth
+`version` field. One expression changed from `[...]["version"]` to `.get("version")`; nothing else.
+Version accuracy is computed only for target rows, so no metric changes. This is a deviation from
+the rule above that amendments add secondary analyses only: it repairs the primary scorer, without
+changing what it computes. measure.py sha256
+8f1f2a87e1c60f6ad8ee1d91fc39debd5e8cc423602d5d88cce40df508fce3d2 → 4ac970ce45d4329de87e3e703145f1d65cb9e86d6ccc3993988e46b89209500a. FREEZE.json is updated for measure.py and for this file (PREREG.md, because of this amendment); the
+original hashes are kept under `amendments`.

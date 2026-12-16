@@ -417,7 +417,7 @@ def score(out: Path) -> str:
     nm = load(HERE / "name_map.json")
     libs = m["db_library_names"]
     truth = {json.loads(l)["path"]: json.loads(l) for l in open(REPO / "evaluations/binsbom/external/truth.jsonl")}
-    tv = {r["path"]: truth[r["path"][:-len(".stripped")] + ".plain"]["version"] for r in m["rows"]}
+    tv = {r["path"]: truth[r["path"][:-len(".stripped")] + ".plain"].get("version") for r in m["rows"]}
     labels = {r["path"]: truth[r["path"][:-len(".stripped")] + ".plain"].get("labels", {}) for r in m["rows"]}
     pilot = {}
     for l in open(REPO / "evaluations/binsbom/external/scan.jsonl"):

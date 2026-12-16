@@ -42,6 +42,28 @@ scripts/devsecops_pipeline.sh demo devsecops-demo:local out/ presence-db.json.gz
 scripts/firmware_pipeline.sh openwrt.img.gz out/fw presence-db.json.gz               # firmware image
 ```
 
+**Measured** (pre-registered and frozen before the run; one post-run fix to the scorer, which
+crashed on rows without a truth version and changes no metric, is disclosed as Amendment 1;
+[PREREG](evaluations/devsecops/PREREG.md), [RESULTS](evaluations/devsecops/RESULTS.md)):
+
+| one of the 12 DB libraries, statically linked into a stripped Debian-built binary (108 targets, 1283 absent decisions) | found | false reports |
+|---|---|---|
+| Syft 1.57.2 | 0/108 | 0 |
+| Trivy 0.77.0 | 0/108 | 0 |
+| cve-bin-tool 3.4 | 52/108 | 0 |
+| this pipeline (Syft + presence) | 88/108 | 0 |
+
+This is a post-hoc benchmark: the corpus is the one binsbom's pilot already used. Found libraries
+carry no version, so Grype reports no CVE for them. A counterfactual (the true upstream version
+and a fixed CPE per library, one frozen Grype DB; not scanner output) illustrates the trade-off:
+version matching flags 35/38 affected (binary, CVE) pairs, and also 43/46 that Debian had
+backport-fixed and 64/183 whose vulnerable code is not linked.
+
+Drift on 8 constructed source/image pairs (labels written before the builds): 14/14 labelled
+differences classified as labelled, 0 unlabelled review items, controls clean (a static library
+outside the DB is not seen; a package-owned dynamic zlib is not flagged). A conformance test, not an
+accuracy estimate.
+
 **Demo image** ([demo/](demo/): Flask + a C helper statically linked against zlib), built on each base and scanned by Grype, 2026-12-15:
 
 | runtime base | matches | Critical/High | Critical/High with a fix |

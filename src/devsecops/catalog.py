@@ -29,6 +29,7 @@ out as provenance "unknown" (warn-only) and weaken the gate.
 from __future__ import annotations
 
 import base64
+import csv
 import fnmatch
 import hashlib
 import re
@@ -44,6 +45,7 @@ P_INTEGRITY_DETAIL = L.NS + "integrity:detail"
 P_FOUND_BY = L.NS + "catalog:found_by"
 P_DB_STATUS = L.NS + "catalog:db_status"
 
+STATUS_D_COMPANIONS = (".md5sums", ".list", ".conffiles")   # next to a status.d stanza; names may hold dots
 DPKG_ACTIVE = {"installed", "half-configured", "unpacked", "half-installed", "triggers-awaited",
                "triggers-pending"}             # third word of Status: files are (partly) on disk
 
@@ -157,7 +159,7 @@ def dpkg(res) -> list[Pkg]:
     # distroless: one file per package, md5sums next to it
     for fr in res:
         path = fr.location.path
-        if path.startswith("/var/lib/dpkg/status.d/") and "." not in path.rsplit("/", 1)[-1]:
+        if path.startswith("/var/lib/dpkg/status.d/") and not path.endswith(STATUS_D_COMPANIONS):
             for f in _stanzas(fr.read().decode("utf-8", "replace")):
                 p = _dpkg_pkg(f, path)
                 if p:
@@ -224,8 +226,7 @@ def python(res) -> list[Pkg]:
                 licenses=[meta["License"]] if meta.get("License") and len(meta["License"]) < 80 else [])
         record = _text(res, path.rsplit("/", 1)[0] + "/RECORD")
         site = str(PurePosixPath(path).parent.parent)
-        for line in (record or "").splitlines():
-            parts = line.rsplit(",", 2)
+        for parts in csv.reader((record or "").splitlines()):      # RECORD is CSV: paths may be quoted
             if len(parts) != 3:
                 continue
             rel, h, _ = parts
@@ -289,8 +290,9 @@ def verify(res, pkgs: list[Pkg]) -> None:
                 continue
             got = _actual(res, div.get(path, path), algo)
             if got is None:
-                if (p.ecosystem == "deb" and any(fnmatch.fnmatch(path, e) for e in exc)
-                        and not any(fnmatch.fnmatch(path, i) for i in inc)):
+                # dpkg calls fnmatch(3) with no flags: "*" also matches "/" (checked with dpkg 1.21)
+                if (p.ecosystem == "deb" and any(fnmatch.fnmatchcase(path, e) for e in exc)
+                        and not any(fnmatch.fnmatchcase(path, i) for i in inc)):
                     r["excluded"] += 1       # dropped at install time by dpkg configuration
                 else:
                     r["missing"].append(path)
@@ -301,8 +303,9 @@ def verify(res, pkgs: list[Pkg]) -> None:
                 r["config_changed"].append(path)   # apk keeps no conffile list: /etc is editable by design
             else:
                 r["modified"].append(path)
-        if not p.checksums:
-            r["state"] = "not-checked"           # the database records no checksums for it
+        if not p.checksums or (r["verified"] + len(r["modified"]) + len(r["config_changed"]) == 0
+                               and not r["missing"]):
+            r["state"] = "not-checked"           # no checksums, or every listed file was skipped
         elif r["modified"]:
             r["state"] = "modified"
         elif r["missing"]:

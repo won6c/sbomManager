@@ -203,3 +203,33 @@ def test_symlink_resolution_stays_inside_the_source(tmp_path):
     assert res.resolve("/up/os-release") == "/etc/os-release"          # ".." stops at the source root
     os.symlink("loop", r / "loop")
     assert res.resolve("/loop/x") is None
+
+
+def test_status_d_names_with_dots_and_nothing_checked(tmp_path):
+    r = tmp_path / "dl2"
+    _w(r, "/etc/os-release", "ID=debian\nVERSION_ID=12\n")
+    _w(r, "/var/lib/dpkg/status.d/libpython3.11-minimal", "Package: libpython3.11-minimal\nVersion: 3.11.2-6\nArchitecture: amd64\nSource: python3.11\n")
+    _w(r, "/var/lib/dpkg/status.d/libpython3.11-minimal.md5sums", f"{md5(b'x')}  etc/hosts\n")
+    bom, s = catalog(f"dir:{r}", do_verify=True)
+    (c,) = bom["components"]
+    assert c["name"] == "libpython3.11-minimal"
+    assert _props(c)["devsecops:integrity"] == "not-checked"    # its only file is runtime-managed
+
+
+def test_record_csv_quoting(tmp_path):
+    r = tmp_path / "py2"
+    site = "/usr/lib/python3.12/site-packages"
+    code = b"x"
+    h = base64.urlsafe_b64encode(hashlib.sha256(code).digest()).rstrip(b"=").decode()
+    _w(r, f"{site}/a-1.dist-info/METADATA", "Name: a\nVersion: 1\n")
+    _w(r, f"{site}/a-1.dist-info/RECORD", f'"a/odd,name.py",sha256={h},1\n')
+    _w(r, f"{site}/a/odd,name.py", code)
+    bom, _ = catalog(f"dir:{r}", do_verify=True)
+    assert _props(bom["components"][0])["devsecops:integrity"] == "verified"
+
+
+def test_dpkg_glob_star_crosses_slash():
+    """Observed with dpkg 1.21 (Debian 12): path-include /usr/share/doc/*/copyright kept
+    /usr/share/doc/t/sub/copyright, so '*' matches '/' (fnmatch without FNM_PATHNAME)."""
+    import fnmatch
+    assert fnmatch.fnmatchcase("/usr/share/doc/t/sub/copyright", "/usr/share/doc/*/copyright")

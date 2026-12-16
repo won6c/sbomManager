@@ -1,0 +1,12 @@
+archive	/tmp/libfoo.a	/tmp/libfoo.a	151c53927c4317b605d1768ebe68608c1a08154ca5e3f35bee7ef47a0406adf0	3da56f71e5940eb8ca218e28317ede34	regular
+members	/tmp/libfoo.a	1	
+archive	/usr/lib/gcc/x86_64-linux-gnu/12/libgcc.a	/usr/lib/gcc/x86_64-linux-gnu/12/libgcc.a	525f1bab26ddfe18ab442e3e51723b57417265f2804a65ddf3cc87b34eea856b	8b456ce9185ce98999d9d2483894c7f5	regular
+members	/usr/lib/gcc/x86_64-linux-gnu/12/libgcc.a	251	
+dpkgS	/usr/lib/gcc/x86_64-linux-gnu/12/libgcc.a	libgcc-12-dev:amd64: /usr/lib/gcc/x86_64-linux-gnu/12/libgcc.a
+query	/usr/lib/gcc/x86_64-linux-gnu/12/libgcc.a	libgcc-12-dev:amd64	12.2.0-14+deb12u1	gcc-12	12.2.0-14+deb12u1
+md5sums	/usr/lib/gcc/x86_64-linux-gnu/12/libgcc.a	8b456ce9185ce98999d9d2483894c7f5
+archive	/usr/lib/x86_64-linux-gnu/libc_nonshared.a	/usr/lib/x86_64-linux-gnu/libc_nonshared.a	22a836e3aff767b559a703d42bde40fdb0e550297dbd99dd565f6a68b3ae8dda	1ccd872d677562f295554743c296c6dd	regular
+members	/usr/lib/x86_64-linux-gnu/libc_nonshared.a	4	
+dpkgS	/usr/lib/x86_64-linux-gnu/libc_nonshared.a	libc6-dev:amd64: /usr/lib/x86_64-linux-gnu/libc_nonshared.a
+query	/usr/lib/x86_64-linux-gnu/libc_nonshared.a	libc6-dev:amd64	2.36-9+deb12u15	glibc	2.36-9+deb12u15
+md5sums	/usr/lib/x86_64-linux-gnu/libc_nonshared.a	1ccd872d677562f295554743c296c6dd

@@ -9,7 +9,7 @@ SBOM Manager is a security-oriented orchestration framework that turns passive S
 - Enriches assets with CVE intelligence from NVD and OSV.
 - Scores risk using exploitability context instead of CVE count alone.
 - Persists scan history and vulnerability cache data for repeat analysis.
-- Firmware SBOM (`binsbom`, below): finds libraries inside static binaries without version strings and decides per CVE whether the patched code is linked at all.
+- Firmware SBOM (`binsbom`, below): finds libraries inside static binaries without version strings. Its per-CVE "is the patched code linked" verdict held only for builds in its own DB; the DevSecOps pipeline uses binsbom only for versionless library-presence evidence and does not use its function-level CVE verdicts.
 - Provides a FastAPI backend and a React/Vite frontend for interactive review.
 - Static DevSecOps pipeline (below): standard scanners in CI, plus what they leave out for shipped artifacts.
 
@@ -22,10 +22,11 @@ is around them, for the artifact that actually ships rather than the source tree
 
 | step | what it adds |
 |---|---|
-| `presence` | static libraries inside ELF files that have no package record (binsbom), as CycloneDX components **with no version and no CVE**: binsbom's version results did not transfer to external builds (below) |
-| `merge` | Syft SBOM + presence; every version labelled with its provenance (package metadata / read from a binary / unknown); every versioned component except presence findings and crypto assets goes to Grype |
+| `buildinfo` | for outputs this repository builds: the GNU ld map says which Debian static archives the linker took members from; `dpkg` names the source package and version (Debian 12, GNU ld 2.40 only). The record is written inside the build, so it is **self-reported and review-only**: it does not prove package or distro provenance, the map extent is not proof that the code is in the final file, and Grype matches on it are warnings that never change the gate. Attached to a shipped file only when the bytes are identical. A map that is truncated or names another output, a thin archive, or duplicate member names make the record `parse-ambiguous` (no component). Outputs listed in `BUILDINFO_EXPECT` are reported as `build record missing` when no record attaches, including when the Dockerfile has no `buildinfo` stage at all |
+| `presence` | static libraries inside ELF files that have no package record (binsbom), as CycloneDX components **with no version and no CVE**: binsbom's version results did not transfer to external builds (below). It runs on every ELF file, whether or not a build record exists (both findings are kept; a build record names the same library through a pre-registered source-package table), and it only knows the 12 libraries in its DB. A release read from a version string (library name or a registered alias and the release in one string, e.g. zlib's ` deflate 1.2.13 Copyright …`) is added as a property, never as the version: a distro build keeps the upstream string after backporting fixes (Debian's `1.2.13.dfsg-1+deb12u1` still says `1.2.13`), so matching CVEs on it would report fixed bugs |
+| `merge` | Syft SBOM + presence + build records; every version labelled with its provenance (package metadata / read from a binary / self-reported build record / unknown), always derived here: provenance labels already present in the input are dropped; every versioned component except presence findings and crypto assets goes to Grype |
 | `drift` | source SBOM vs shipped-image SBOM by exact PURL (version dropped only): static-linked, base OS, expected, artifact-only, source-only, version mismatch, unresolved. Never joins by name |
-| `gate` | Critical/High on package-metadata versions block, whatever the fix state; matches on versions read from a binary or of unknown provenance warn instead. Reports lookup coverage in tiers (not assessed / coverage unknown / no match / matched), so that zero matches is not read as "no vulnerabilities" |
+| `gate` | Critical/High on package-metadata versions block, whatever the fix state; matches on versions read from a binary, from a self-reported build record, or of unknown provenance warn instead (an explicit list; any other or missing provenance keeps blocking). Reports lookup coverage in tiers (not assessed / coverage unknown / no match / matched), so that zero matches is not read as "no vulnerabilities" |
 | `elf_hardening` | NX, PIE, RELRO, canary, FORTIFY as present / absent / **unknown** / n/a, reading PT_DYNAMIC so sstripped firmware binaries still work |
 | `firmware` | unblob → root file system → the steps above + certificates/keys + Gitleaks. Extraction runs in a container with no network and capped CPU, memory, disk and depth; the later analyzers only read the extracted files (Syft, Grype, Gitleaks in containers without network, the Python steps on the runner) and execute nothing from the image |
 | `crypto_inventory` | **experimental, not measured**: AES/DES/SHA-256 constant tables as CycloneDX `cryptographic-asset` |
@@ -39,6 +40,8 @@ recomputes the gate itself. A PR can still falsify its own scan; the trusted rec
 
 ```sh
 scripts/devsecops_pipeline.sh demo devsecops-demo:local out/ presence-db.json.gz     # source + image
+BUILDINFO_EXPECT=/usr/local/bin/helper \
+  scripts/devsecops_pipeline.sh examples/static-c static-c:local out/sc presence-db.json.gz  # with a build record
 scripts/firmware_pipeline.sh openwrt.img.gz out/fw presence-db.json.gz               # firmware image
 ```
 
@@ -53,7 +56,10 @@ crashed on rows without a truth version and changes no metric, is disclosed as A
 | cve-bin-tool 3.4 | 52/108 | 0 |
 | this pipeline (Syft + presence) | 88/108 | 0 |
 
-This is a post-hoc benchmark: the corpus is the one binsbom's pilot already used. Found libraries
+This is a post-hoc benchmark: the corpus is the one binsbom's pilot already used. The 11 target
+libraries of the 108 rows are all in the 12-name presence DB built beforehand (73/108 target
+releases are outside its fingerprinted releases). The presence step cannot find a library that is not
+in the DB; the control with a static liblzma was not found either. Found libraries
 carry no version, so Grype reports no CVE for them. A counterfactual (the true upstream version
 and a fixed CPE per library, one frozen Grype DB; not scanner output) illustrates the trade-off:
 version matching flags 35/38 affected (binary, CVE) pairs, and also 43/46 that Debian had
@@ -157,9 +163,23 @@ linker maps; [external/RESULTS.md](evaluations/binsbom/external/RESULTS.md)): wh
 | version right when that release is not in the DB | 0/73 | 30/73 |
 | fix function judged "linked" when it is | 0/336 | – |
 
-70 of the 88 detections came from read-only data tables, not code. So the per-CVE code-presence
+All 11 target libraries are in the DB; a library outside it is not detected at all. 70 of the 88 detections came from read-only data tables, not code. So the per-CVE code-presence
 verdicts above hold only for builds in the DB, and the DevSecOps pipeline uses binsbom for presence
 only: no version, no CVE.
+
+**Related work** (arXiv preprints, cited as design motivation, not as evidence for this code):
+RelicBOM ([2611.41599](https://arxiv.org/abs/2611.41599)) recovers components that are in no reference
+(language-model proposals from strings, then a deterministic acceptance step);
+[2606.28870](https://arxiv.org/abs/2606.28870) finds binary-similarity references built from real-world
+binaries work better than one's own builds, and a library-first two-stage search;
+PatchAlign ([2610.25071](https://arxiv.org/abs/2610.25071)) locates patch-relevant code before deciding
+patch presence; [2604.21278](https://arxiv.org/abs/2604.21278) shows hidden dependencies and component
+variants making scanners and VEX handling disagree.
+
+**Next** (not built): an optional, off-by-default pass in the style of RelicBOM for components outside the
+DB, only for artifacts we own (strings would leave the machine), with deterministic acceptance and
+no effect on the gate; promoting build records to blocking needs a protected builder, signed package
+provenance and section flags read from the archive members, none of which exists yet.
 
 ## Harness architecture
 

@@ -1,0 +1,15 @@
+{
+  "_note": "Debian 12 source package -> binsbom presence library name. Pre-registered; only these pairs corroborate each other. Never extended by name similarity.",
+  "zlib": "zlib",
+  "expat": "expat",
+  "mbedtls": "mbedtls",
+  "sqlite3": "sqlite",
+  "libzstd": "zstd",
+  "lz4": "lz4",
+  "pcre2": "pcre2",
+  "json-c": "json-c",
+  "c-ares": "c-ares",
+  "nghttp2": "nghttp2",
+  "libyaml": "libyaml",
+  "libmodbus": "libmodbus"
+}

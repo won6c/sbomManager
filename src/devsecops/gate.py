@@ -2,7 +2,8 @@
 
 Fails only on Critical/High matches for components whose version came from
 package metadata (package DB, lockfile, build metadata). Versions Syft read
-from version strings inside a binary are "binary-heuristic": their matches are
+from version strings inside a binary are "binary-heuristic", and self-reported
+build records (buildinfo.py) are "build-record-unverified": their matches are
 warnings. Grype never sees binsbom presence components (they
 are removed in merge.py); a match on a versionless or pkg:generic component
 is still refused here as a second line, reported as a warning instead.
@@ -21,6 +22,7 @@ import re
 from collections import Counter
 from datetime import date
 
+from .mdsafe import md
 from .merge import grype_eligible, is_presence
 
 # PURL types Grype matches by ecosystem advisories or distro data (Grype docs, 0.122). Anything else is
@@ -56,12 +58,18 @@ def provenance_index(sbom: dict | None) -> dict:
     return idx
 
 
+# Provenance values whose matches are warnings. Anything else (package-metadata, a value not listed here,
+# e.g. a typo, or no provenance at all) keeps blocking: the gate fails closed.
+WARN_ONLY_PROVENANCE = {"binary-heuristic", "unknown", "build-record-unverified"}
+
+
 def _not_trusted(idx: dict, row: dict) -> bool:
-    """Fail closed: warn only when every component this match could be has a non-package-metadata
-    version. Shared purls or names with a package-metadata component keep blocking."""
+    """Fail closed: warn only when every component this match could be carries a provenance listed in
+    WARN_ONLY_PROVENANCE. Shared purls or names with a package-metadata component keep blocking, and so
+    do missing SBOMs, failed lookups and unlisted values."""
     key = ("purl", row["purl"]) if row["purl"] else ("nv", row["package"], row["version"])
     provs = idx.get(key)
-    return bool(provs) and "package-metadata" not in provs
+    return bool(provs) and provs <= WARN_ONLY_PROVENANCE
 
 
 def evaluate(grype: dict, ignores: list[dict] | None = None, today: date | None = None,
@@ -88,7 +96,7 @@ def evaluate(grype: dict, ignores: list[dict] | None = None, today: date | None 
         elif not row["version"]:
             warn.append({**row, "why": "no version; not allowed to gate"})
         elif _not_trusted(prov, row):
-            warn.append({**row, "why": "version not from package metadata (read from a binary, or cataloger unknown)"})
+            warn.append({**row, "why": "version not from package metadata (read from a binary, a self-reported build record, or cataloger unknown)"})
         elif (row["severity"] or "").lower() in BLOCK:
             if only_fixed and not row["fixed_in"]:
                 warn.append({**row, "why": "no fixed version available"})
@@ -161,15 +169,17 @@ def markdown(r: dict) -> str:
              + (" · unfixed Critical/High counted as warn" if r.get("only_fixed") else "")]
     if r.get("fix_state_critical_high"):
         lines += ["", "Critical/High by fix state (data-source metadata, not a risk verdict; all block): "
-                  + " · ".join(f"{k} {n}" for k, n in r["fix_state_critical_high"].items())]
+                  + " · ".join(f"{md(k)} {n}" for k, n in r["fix_state_critical_high"].items())]
     cpe_only = [b for b in r["block"] if b.get("basis")]
     if cpe_only:
         lines += ["", f"{len(cpe_only)} of the blocking matches are upstream CPE matches on a distro without an "
                   "advisory feed: the distro may have backported the fix. They block (fail closed) until reviewed."]
     if r["block"]:
         lines += ["", "| CVE | severity | package | version | fix state | fixed in | source |", "|---|---|---|---|---|---|---|"]
-        lines += [f"| {b['id']} | {b['severity']} | {b['package']} | {b['version']} | {b['fix_state']} | "
-                  f"{', '.join(b['fixed_in']) or '-'} | {b.get('namespace') or '-'} |" for b in r["block"]]
+        lines += [f"| {md(b['id'])} | {md(b['severity'])} | {md(b['package'])} | {md(b['version'])} | {md(b['fix_state'])} | "
+                  f"{md(', '.join(map(str, b['fixed_in']))) or '-'} | {md(b.get('namespace')) or '-'} |" for b in r["block"][:100]]
+        if len(r["block"]) > 100:
+            lines.append(f"| … {len(r['block']) - 100} more in gate.json | | | | | | |")
     cov = r.get("coverage")
     if cov:
         lines += ["", "**Lookup coverage** (zero matches is not \"no vulnerabilities\")", "",
@@ -185,9 +195,9 @@ def markdown(r: dict) -> str:
             for why, items in groups.items():
                 names = [i.get("name") or i["component"] for i in items]
                 cpe_hits = sum("has CPE matches" in i.get("why", "") for i in items)
-                lines.append(f"\n_{tier.replace('_', ' ')}_ ({len(items)}): {why}"
+                lines.append(f"\n_{tier.replace('_', ' ')}_ ({len(items)}): {md(why)}"
                              + (f"; {cpe_hits} of them have NVD CPE matches" if cpe_hits else "")
-                             + " — e.g. " + ", ".join(names[:6]) + (" …" if len(names) > 6 else ""))
+                             + " — e.g. " + ", ".join(md(n, 60) for n in names[:6]) + (" …" if len(names) > 6 else ""))
     return "\n".join(lines) + "\n"
 
 

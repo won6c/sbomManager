@@ -73,6 +73,15 @@ jobs:
         run: |
           .trusted/scripts/devsecops_pipeline.sh target/demo devsecops-demo:ci out/pipeline "$RUNNER_TEMP/presence-db.json" || true
 
+      - name: build-record example (static C, self-reported record, review-only)
+        env:
+          CI_DIR: ${{ github.workspace }}/.trusted/ci
+          PYTHON: python
+          # trusted list of outputs that must carry a record (default branch, not the PR)
+          BUILDINFO_EXPECT: /usr/local/bin/helper
+        run: |
+          .trusted/scripts/devsecops_pipeline.sh target/examples/static-c static-c:ci out/static-c "$RUNNER_TEMP/presence-db.json" || true
+
       - name: run metadata
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}

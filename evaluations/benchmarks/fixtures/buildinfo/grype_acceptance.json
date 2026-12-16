@@ -1,0 +1,105 @@
+{
+ "_note": "Recorded output of the pinned Grype (ci/tools.lock.json, 0.122.1) with the frozen measurement DB (evaluations/devsecops/FREEZE.json grype_db) on grype_acceptance_sbom.json, 2026-12-16. Regenerate: see test_buildinfo.py::GRYPE_REGEN.",
+ "matches": [
+  {
+   "vulnerability": {
+    "id": "CVE-2026-85091",
+    "severity": "High",
+    "namespace": "debian:distro:debian:12",
+    "fix": {
+     "versions": [
+      "1:1.2.13.dfsg-1+deb12u1"
+     ],
+     "state": "fixed",
+     "available": [
+      {
+       "version": "1:1.2.13.dfsg-1+deb12u1",
+       "date": "2026-11-30",
+       "kind": "first-observed"
+      }
+     ]
+    }
+   },
+   "artifact": {
+    "name": "zlib",
+    "version": "1:1.2.13.dfsg-1",
+    "purl": "pkg:deb/debian/zlib@1%3A1.2.13.dfsg-1?arch=source&distro=debian-12"
+   }
+  },
+  {
+   "vulnerability": {
+    "id": "CVE-2026-85091",
+    "severity": "High",
+    "namespace": "debian:distro:debian:12",
+    "fix": {
+     "versions": [
+      "1:1.2.13.dfsg-1+deb12u1"
+     ],
+     "state": "fixed",
+     "available": [
+      {
+       "version": "1:1.2.13.dfsg-1+deb12u1",
+       "date": "2026-11-30",
+       "kind": "first-observed"
+      }
+     ]
+    }
+   },
+   "artifact": {
+    "name": "zlib",
+    "version": "1:1.2.13.dfsg-1",
+    "purl": "pkg:deb/debian/zlib@1:1.2.13.dfsg-1?arch=source&distro=debian-12"
+   }
+  },
+  {
+   "vulnerability": {
+    "id": "CVE-2026-27171",
+    "severity": "Medium",
+    "namespace": "debian:distro:debian:12",
+    "fix": {
+     "versions": [
+      "1:1.2.13.dfsg-1+deb12u1"
+     ],
+     "state": "fixed",
+     "available": [
+      {
+       "version": "1:1.2.13.dfsg-1+deb12u1",
+       "date": "2026-11-30",
+       "kind": "first-observed"
+      }
+     ]
+    }
+   },
+   "artifact": {
+    "name": "zlib",
+    "version": "1:1.2.13.dfsg-1",
+    "purl": "pkg:deb/debian/zlib@1:1.2.13.dfsg-1?arch=source&distro=debian-12"
+   }
+  },
+  {
+   "vulnerability": {
+    "id": "CVE-2026-27171",
+    "severity": "Medium",
+    "namespace": "debian:distro:debian:12",
+    "fix": {
+     "versions": [
+      "1:1.2.13.dfsg-1+deb12u1"
+     ],
+     "state": "fixed",
+     "available": [
+      {
+       "version": "1:1.2.13.dfsg-1+deb12u1",
+       "date": "2026-11-30",
+       "kind": "first-observed"
+      }
+     ]
+    }
+   },
+   "artifact": {
+    "name": "zlib",
+    "version": "1:1.2.13.dfsg-1",
+    "purl": "pkg:deb/debian/zlib@1%3A1.2.13.dfsg-1?arch=source&distro=debian-12"
+   }
+  }
+ ]
+}

@@ -61,6 +61,12 @@ jobs:
           ref: refs/heads/${{ github.event.workflow_run.head_branch }}
           sha: ${{ github.event.workflow_run.head_sha }}
 
+      - name: render PR-produced JSON with default-branch code (never post the artifact's own Markdown)
+        if: github.event.workflow_run.event == 'pull_request'
+        run: |
+          PYTHONPATH=.trusted/src python -m devsecops.drift render out/pipeline/drift.json --markdown out/drift.trusted.md
+          PYTHONPATH=.trusted/src python -m devsecops.buildinfo render out/static-c/buildinfo.json --markdown out/buildinfo.trusted.md
+
       - name: PR comment (gate + drift)
         if: github.event.workflow_run.event == 'pull_request'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9.0.0
@@ -73,12 +79,14 @@ jobs:
             if (!pr) { core.notice('no same-repository PR for this head SHA; not commenting'); return; }
             const read = f => fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : `_${f} not produced_\n`;
             const body = '<!-- devsecops -->\n_self-reported by the PR\'s scan run; gate recomputed on the default branch_\n\n'
-              + read('out/gate.md') + '\n' + read('out/pipeline/drift.md');
+              + read('out/gate.md') + '\n' + read('out/drift.trusted.md') + '\n' + read('out/buildinfo.trusted.md');
+            // GitHub's comment limit is 65536 characters
+            const capped = body.length > 60000 ? body.slice(0, 60000) + '\n\n_truncated; full results in the run artifact_\n' : body;
             const { owner, repo } = context.repo;
             const old = (await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: pr.number }))
               .find(c => c.user.type === 'Bot' && c.body.startsWith('<!-- devsecops -->'));
-            if (old) await github.rest.issues.updateComment({ owner, repo, comment_id: old.id, body });
-            else await github.rest.issues.createComment({ owner, repo, issue_number: pr.number, body });
+            if (old) await github.rest.issues.updateComment({ owner, repo, comment_id: old.id, body: capped });
+            else await github.rest.issues.createComment({ owner, repo, issue_number: pr.number, body: capped });
 
       - name: verdict
         run: |

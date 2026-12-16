@@ -4,12 +4,14 @@ Identity is the package URL without its version: type, namespace, name,
 qualifiers (sorted) and subpath must all be equal. Only the PURL spec's own
 normalisation is applied (type lowercased; pypi names lowercased with runs of
 -_. turned into -). Components without a purl are never joined by name: they
-are listed as unresolved. binsbom presence components are never joined to
-anything: each is its own static-linked entry.
+are listed as unresolved. binsbom presence components and build-record
+components are never joined to anything: each is its own static-linked entry.
 
 Classes
   artifact-only
-    static-linked     found by binsbom inside an ELF (version unknown)  -> review
+    static-linked     found by binsbom inside an ELF (version unknown),     -> review
+                      or a self-reported build record (Debian source package
+                      linked from a static archive; checked before base-os)
     base-os           OS package (apk / deb / rpm ...)                    -> expected
     expected          matches a trusted policy pattern                    -> expected
     artifact-only     anything else                                       -> review
@@ -26,9 +28,11 @@ from __future__ import annotations
 
 import fnmatch
 import json
+import os
 import re
 from collections import defaultdict
 
+from .mdsafe import md
 from .merge import is_presence, prop
 
 OS_PURL_TYPES = {"apk", "deb", "rpm", "alpm", "alpine", "opkg"}
@@ -67,8 +71,8 @@ def index(doc: dict) -> tuple[dict, list, list]:
         stack.extend(c.get("components", []))
         if c.get("type") in ("file", "operating-system"):
             continue
-        if is_presence(c):
-            presence.append(c)
+        if is_presence(c) or prop(c, "devsecops:origin") == "build-record":
+            presence.append(c)          # static-linked entries: never joined to anything
         elif c.get("purl"):
             by_key[identity(c["purl"])].append(c)
         else:
@@ -95,7 +99,8 @@ def compare(source: dict, artifact: dict, policy: dict | None = None) -> dict:
     exp_src = policy.get("source_only_expected", [])
     s_idx, s_unres, _ = index(source)
     a_idx, a_unres, a_pres = index(artifact)
-    out = [_entry(c["purl"], [c], "static-linked") for c in a_pres]
+    out = [_entry(identity(c["purl"]) if prop(c, "devsecops:origin") == "build-record" else c["purl"], [c], "static-linked")
+           for c in a_pres]
     for key, comps in a_idx.items():
         if key in s_idx:
             sv = {c.get("version") for c in s_idx[key] if c.get("version")}
@@ -135,23 +140,39 @@ def compare(source: dict, artifact: dict, policy: dict | None = None) -> dict:
 def markdown(result: dict, limit: int = 50) -> str:
     lines = ["### SBOM drift: source vs shipped artifact", "",
              "| class | count |", "|---|---|"]
-    lines += [f"| {k} | {v} |" for k, v in result["summary"].items()]
+    lines += [f"| {md(k)} | {md(v)} |" for k, v in list(result["summary"].items())[:20]]
     review = [e for e in result["entries"] if not e["expected"]]
     if review:
         lines += ["", f"**Needs review ({sum(e.get('count', 1) for e in review)})**", "", "| class | component | versions | where |", "|---|---|---|---|"]
         for e in review[:limit]:
-            where = ", ".join(e.get("locations", [])[:3])
-            n = f" ×{e['count']}" if e.get("count", 1) > 1 else ""
-            lines.append(f"| {e['class']} | {e.get('identity') or e.get('name')}{n} | {', '.join(e['versions'])} | {where} |")
+            where = md(", ".join(map(str, e.get("locations", [])[:3])), 200)
+            n = f" ×{md(e['count'])}" if e.get("count", 1) > 1 else ""
+            lines.append(f"| {md(e['class'])} | {md(e.get('identity') or e.get('name'))}{n} | "
+                         f"{md(', '.join(map(str, e['versions'][:5])))} | {where} |")
         if len(review) > limit:
             lines.append(f"| … | {len(review) - limit} more in drift.json | | |")
-    lines += ["", "_static-linked: found inside an ELF by binsbom; version unknown, so no CVE is attached._"]
+    lines += ["", "_static-linked: found inside an ELF by binsbom (version unknown, so no CVE is attached), or recorded "
+              "by a self-reported build record (review-only)._"]
     return "\n".join(lines) + "\n"
 
 
 def main(argv=None) -> int:
     import argparse
     ap = argparse.ArgumentParser(prog="devsecops.drift")
+    if (argv if argv is not None else __import__("sys").argv[1:])[:1] == ["render"]:
+        # trusted re-rendering of a (possibly PR-produced) drift.json
+        a = argparse.ArgumentParser(prog="devsecops.drift render")
+        a.add_argument("json"); a.add_argument("--markdown", required=True)
+        r = a.parse_args((argv if argv is not None else __import__("sys").argv[1:])[1:])
+        try:
+            if os.path.getsize(r.json) > 20 * 1024 * 1024:
+                raise ValueError("too large to render")
+            res = json.load(open(r.json))
+            text = markdown(res)
+        except Exception:                 # malformed input: say so, render nothing from it
+            text = "_drift.json missing or malformed; not rendered_\n"
+        open(r.markdown, "w").write(text)
+        return 0
     ap.add_argument("source"); ap.add_argument("artifact")
     ap.add_argument("--policy", help="trusted policy JSON (from the default branch)")
     ap.add_argument("--out", required=True); ap.add_argument("--markdown")

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run the static pipeline locally, the same steps CI runs.
 #   scripts/devsecops_pipeline.sh SRC_DIR IMAGE_TAG OUT_DIR PRESENCE_DB
+# BUILDINFO_EXPECT (trusted, space-separated paths in the image) lists outputs that must have a build record.
 # Tools run from images pinned in $CI_DIR/tools.lock.json (default ./ci). In CI, CI_DIR is a checkout of the
 # default branch, so a PR cannot change its own pins, drift policy or gate ignores.
 set -euo pipefail
@@ -18,7 +19,14 @@ docker run --rm --network none --user "$U" --tmpfs /tmp:rw,exec,mode=1777 -e HOM
   dir:/in -o cyclonedx-json=/out/source.cdx.json -q
 
 echo "[2/8] build image"
-docker build -q -t "$TAG" "$SRC" >/dev/null
+# the build-record wrapper comes from the trusted checkout as a named build context; a Dockerfile that
+# does not use it ignores it
+docker build -q --build-context buildinfo-wrap="$ROOT/scripts" -t "$TAG" "$SRC" >/dev/null
+# build records: a stage named "buildinfo", if the Dockerfile has one (same build, cached layers, so the
+# bundles describe the files in the image just built). Always a fresh directory: no stale bundles.
+rm -rf "$OUT/buildinfo"; mkdir -p "$OUT/buildinfo"
+docker build -q --build-context buildinfo-wrap="$ROOT/scripts" --target buildinfo \
+  --output "type=local,dest=$OUT/buildinfo" "$SRC" >/dev/null 2>&1 || echo "no buildinfo stage: no build records"
 
 echo "[3/8] artifact SBOM (Syft, image archive)"
 docker save "$TAG" -o "$OUT/image.tar"
@@ -26,11 +34,21 @@ docker run --rm --network none --user "$U" --tmpfs /tmp:rw,exec,mode=1777 -e HOM
   docker-archive:/out/image.tar -o cyclonedx-json=/out/syft.cdx.json 
 
 echo "[4/8] static libraries inside ELF files (binsbom, presence only)"
-CID=$(docker create "$TAG"); docker export "$CID" -o "$OUT/rootfs.tar"; docker rm "$CID" >/dev/null
+# never started: the command only lets images without CMD/ENTRYPOINT be created
+CID=$(docker create "$TAG" /nonexistent); docker export "$CID" -o "$OUT/rootfs.tar"; docker rm "$CID" >/dev/null
 $PY -m devsecops.presence "tar:$OUT/rootfs.tar" --db "$DB" -o "$OUT/presence.json"
 
+BUILD_ARG=()
+# runs whenever outputs are expected (so a missing or renamed stage still shows "build record missing")
+if [ -n "${BUILDINFO_EXPECT:-}" ] || [ -n "$(ls -A "$OUT/buildinfo")" ]; then
+  echo "[4b] build records (self-reported, review-only)"
+  EXPECT=(); for p in ${BUILDINFO_EXPECT:-}; do EXPECT+=(--expect "$p"); done
+  $PY -m devsecops.buildinfo "$OUT/buildinfo" "tar:$OUT/rootfs.tar" "${EXPECT[@]}" -o "$OUT/buildinfo.json" --markdown "$OUT/buildinfo.md"
+  BUILD_ARG=(--build "$OUT/buildinfo.json")
+fi
+
 echo "[5/8] merge"
-$PY -m devsecops.merge "$OUT/syft.cdx.json" "$OUT/presence.json" --out "$OUT/artifact.cdx.json" --grype-out "$OUT/artifact.grype.cdx.json"
+$PY -m devsecops.merge "$OUT/syft.cdx.json" "$OUT/presence.json" "${BUILD_ARG[@]}" --out "$OUT/artifact.cdx.json" --grype-out "$OUT/artifact.grype.cdx.json"
 
 echo "[6/8] drift"
 $PY -m devsecops.drift "$OUT/source.cdx.json" "$OUT/artifact.cdx.json" --policy "$CI_DIR/drift-policy.json" \

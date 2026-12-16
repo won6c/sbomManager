@@ -1,0 +1,17 @@
+archive	/tmp/libdup.a	/tmp/libdup.a	5eac76c6ff05436dd02f5a713e1e87db3bd8e432de3adc46e612bac6db7c74d9	0f8279d5d7c5cf3a56eeb0dee2e36843	regular
+members	/tmp/libdup.a	2	foo.o
+archive	/usr/lib/gcc/x86_64-linux-gnu/12/../../../x86_64-linux-gnu/libz.a	/usr/lib/x86_64-linux-gnu/libz.a	8cc69ac408a921bb0b8f5b47e06548ed09046049ed5fa89a52b5d69344a6576c	7edb4ec20aeed5767c3f51aa2098f759	regular
+members	/usr/lib/x86_64-linux-gnu/libz.a	15	
+dpkgS	/usr/lib/x86_64-linux-gnu/libz.a	zlib1g-dev:amd64: /usr/lib/x86_64-linux-gnu/libz.a
+query	/usr/lib/x86_64-linux-gnu/libz.a	zlib1g-dev:amd64	1:1.2.13.dfsg-1+deb12u1	zlib	1:1.2.13.dfsg-1+deb12u1
+md5sums	/usr/lib/x86_64-linux-gnu/libz.a	7edb4ec20aeed5767c3f51aa2098f759
+archive	/usr/lib/gcc/x86_64-linux-gnu/12/libgcc.a	/usr/lib/gcc/x86_64-linux-gnu/12/libgcc.a	525f1bab26ddfe18ab442e3e51723b57417265f2804a65ddf3cc87b34eea856b	8b456ce9185ce98999d9d2483894c7f5	regular
+members	/usr/lib/gcc/x86_64-linux-gnu/12/libgcc.a	251	
+dpkgS	/usr/lib/gcc/x86_64-linux-gnu/12/libgcc.a	libgcc-12-dev:amd64: /usr/lib/gcc/x86_64-linux-gnu/12/libgcc.a
+query	/usr/lib/gcc/x86_64-linux-gnu/12/libgcc.a	libgcc-12-dev:amd64	12.2.0-14+deb12u1	gcc-12	12.2.0-14+deb12u1
+md5sums	/usr/lib/gcc/x86_64-linux-gnu/12/libgcc.a	8b456ce9185ce98999d9d2483894c7f5
+archive	/usr/lib/x86_64-linux-gnu/libc_nonshared.a	/usr/lib/x86_64-linux-gnu/libc_nonshared.a	22a836e3aff767b559a703d42bde40fdb0e550297dbd99dd565f6a68b3ae8dda	1ccd872d677562f295554743c296c6dd	regular
+members	/usr/lib/x86_64-linux-gnu/libc_nonshared.a	4	
+dpkgS	/usr/lib/x86_64-linux-gnu/libc_nonshared.a	libc6-dev:amd64: /usr/lib/x86_64-linux-gnu/libc_nonshared.a
+query	/usr/lib/x86_64-linux-gnu/libc_nonshared.a	libc6-dev:amd64	2.36-9+deb12u15	glibc	2.36-9+deb12u15
+md5sums	/usr/lib/x86_64-linux-gnu/libc_nonshared.a	1ccd872d677562f295554743c296c6dd

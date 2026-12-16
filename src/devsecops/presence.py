@@ -7,6 +7,8 @@ What did not hold up is left out on purpose:
 
 - no version: outside the DB's own builds the candidate set never contained
   the true version (0/73). Candidates are kept only as a property, as a hint.
+  A version *string* hint (version_strings.json: name or registered alias +
+  release in one string) is added the same way: a property, never a version.
 - no CVE verdicts: the function-level verdict was 0/336 outside our builds.
 
 Every component carries `devsecops:origin = binsbom-presence`, so later steps
@@ -25,15 +27,17 @@ Two cases are not reported as components, only recorded:
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from binsbom import db as dbmod
 from binsbom.identify import identify_bytes
 from binsbom.source import open_source
 
-ORIGIN_PROP = "devsecops:origin"
-ORIGIN = "binsbom-presence"
+from .labels import ORIGIN, ORIGIN_PROP  # noqa: F401  (re-exported)
 
 
 @dataclass
@@ -46,6 +50,61 @@ class Finding:
     matched: list[str] = field(default_factory=list)   # function names (fingerprint matches)
     profile: str | None = None
     package_owned: bool = False
+    hint: dict = field(default_factory=lambda: {"status": "no hint"})
+
+
+VERSION_STRINGS = Path(__file__).with_name("version_strings.json")
+_PATTERNS: dict | None = None
+_RUN = re.compile(rb"[\x20-\x7e]{6,512}")
+
+
+def _patterns() -> dict:
+    global _PATTERNS
+    if _PATTERNS is None:
+        raw = json.loads(VERSION_STRINGS.read_text())
+        _PATTERNS = {lib: [re.compile(p["regex"]) for p in pats] for lib, pats in raw.items() if not lib.startswith("_")}
+    return _PATTERNS
+
+
+def _alloc_ranges(data: bytes) -> list[tuple[int, int, str]]:
+    """(start, end, name) of allocated, file-backed sections; PT_LOAD segments when there are no usable
+    section headers (sstripped firmware)."""
+    from io import BytesIO
+    from elftools.elf.elffile import ELFFile
+    try:
+        elf = ELFFile(BytesIO(data))
+        out = [(s["sh_offset"], s["sh_offset"] + s["sh_size"], s.name) for s in elf.iter_sections()
+               if s["sh_flags"] & 0x2 and s["sh_type"] != "SHT_NOBITS" and s["sh_size"]
+               and s["sh_offset"] + s["sh_size"] <= len(data)]
+        if out:
+            return out
+        return [(g["p_offset"], g["p_offset"] + g["p_filesz"], "PT_LOAD") for g in elf.iter_segments()
+                if g["p_type"] == "PT_LOAD" and g["p_filesz"]]
+    except Exception:
+        return []
+
+
+def version_hint(data: bytes, library: str) -> dict:
+    """Inventory-only hint: canonical name / registered alias + release in one printable run of an
+    allocated section. One release -> hint; several -> conflicting hints (no version); none -> no hint."""
+    pats = _patterns().get(library)
+    if not pats:
+        return {"status": "no hint"}
+    found: dict[str, dict] = {}
+    for start, end, sec in _alloc_ranges(data):
+        for m in _RUN.finditer(data, start, end):
+            run = m.group().decode("ascii")
+            for p in pats:
+                v = p.match(run)
+                if v and v.group(1) not in found:
+                    found[v.group(1)] = {"section": sec, "offset": m.start(), "excerpt": run.strip()[:80],
+                                         "run_sha256": hashlib.sha256(m.group()).hexdigest()}
+    if len(found) == 1:
+        (ver, ev), = found.items()
+        return {"status": "hint", "version": ver, "evidence": ev}
+    if found:
+        return {"status": "conflicting hints", "versions": sorted(found)}
+    return {"status": "no hint"}
 
 
 # file-name prefixes of each DB library's own shared object
@@ -102,9 +161,10 @@ def scan(source: str, entries) -> dict:
         out["elf_files_scanned"] += 1
         out["elf_files_package_owned"] += is_owned
         base = path.rsplit("/", 1)[-1]
-        for i in identify_bytes(f.read(), entries):
+        data = f.read()
+        for i in identify_bytes(data, entries):
             fd = Finding(i.library, path, f.sha256, i.method, list(i.versions),
-                         sorted(i.matched)[:20], i.profile, is_owned)
+                         sorted(i.matched)[:20], i.profile, is_owned, version_hint(data, i.library))
             if is_owned and base.startswith(OWN_FILES.get(i.library, ())):
                 out["covered_by_package"].append(fd)
             elif is_owned and i.method == "data":
@@ -134,6 +194,13 @@ def component(f: Finding) -> dict:
             {"name": "devsecops:file_package_owned", "value": str(f.package_owned).lower()},
             *([{"name": "devsecops:matched_functions", "value": ",".join(f.matched)}] if f.matched else []),
             {"name": "devsecops:version_status", "value": "unknown"},
+            # inventory only: upstream release read from a version string; not used for matching or the gate
+            {"name": "devsecops:version_hint_status", "value": f.hint["status"]},
+            *([{"name": "devsecops:version_hint", "value": f.hint["version"]},
+               {"name": "devsecops:version_hint_evidence", "value": json.dumps(f.hint["evidence"], sort_keys=True)}]
+              if f.hint["status"] == "hint" else []),
+            *([{"name": "devsecops:version_hint_conflicts", "value": ",".join(f.hint["versions"])}]
+              if f.hint["status"] == "conflicting hints" else []),
             # a hint for a human, never used for matching
             {"name": "devsecops:candidate_versions_unverified", "value": ",".join(f.candidates)},
         ],

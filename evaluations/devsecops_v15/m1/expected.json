@@ -1,0 +1,205 @@
+{
+  "_doc": "M1 oracle, fixed before the run. One entry per case = one scored unit. 'inputs' is the exact list of (archive basename, status, owner status) in the record; archives that the map loads without taking a member (libgcc.a, libc_nonshared.a in these dynamic-glibc links) do not appear and are not expected. 'components' is the exact list of component PURLs attached to /usr/local/bin/<case>. The zlib PURL carries the dpkg source version at the snapshot date 20261215T000000Z. 'inputs': null means no record exists. build_record_missing is the exact sorted list attach() returns (full paths). Comparison of every field is exact equality; inputs compared as sorted lists of [archive basename, status, owner status] (order-independent); components compared as sorted lists.",
+  "cases": {
+    "normal": {
+      "attach_state": "attached",
+      "status": "ok",
+      "parse_status": "ok",
+      "inputs": [
+        [
+          "libz.a",
+          "retained_in_map",
+          "dpkg"
+        ]
+      ],
+      "components": [
+        "pkg:deb/debian/zlib@1:1.2.13.dfsg-1%2Bdeb12u1?arch=source&distro=debian-12"
+      ]
+    },
+    "unused-l": {
+      "attach_state": "attached",
+      "status": "ok",
+      "parse_status": "ok",
+      "inputs": [],
+      "components": []
+    },
+    "gc": {
+      "attach_state": "attached",
+      "status": "ok",
+      "parse_status": "ok",
+      "inputs": [
+        [
+          "libz.a",
+          "extracted-but-discarded",
+          "dpkg"
+        ]
+      ],
+      "components": []
+    },
+    "lto": {
+      "attach_state": "attached",
+      "status": "ok",
+      "parse_status": "ok",
+      "inputs": [
+        [
+          "libz.a",
+          "lto-unresolved",
+          "dpkg"
+        ]
+      ],
+      "components": []
+    },
+    "stripped": {
+      "attach_state": "unlinked_build_record",
+      "status": "ok",
+      "parse_status": "ok",
+      "inputs": [
+        [
+          "libz.a",
+          "retained_in_map",
+          "dpkg"
+        ]
+      ],
+      "components": []
+    },
+    "two-a": {
+      "attach_state": "attached",
+      "status": "ok",
+      "parse_status": "ok",
+      "inputs": [
+        [
+          "libz.a",
+          "retained_in_map",
+          "dpkg"
+        ]
+      ],
+      "components": [
+        "pkg:deb/debian/zlib@1:1.2.13.dfsg-1%2Bdeb12u1?arch=source&distro=debian-12"
+      ]
+    },
+    "two-b": {
+      "attach_state": "attached",
+      "status": "ok",
+      "parse_status": "ok",
+      "inputs": [],
+      "components": []
+    },
+    "copied": {
+      "attach_state": "attached",
+      "status": "ok",
+      "parse_status": "ok",
+      "inputs": [
+        [
+          "libz.a",
+          "retained_in_map",
+          "unknown"
+        ]
+      ],
+      "components": []
+    },
+    "own-archive": {
+      "attach_state": "attached",
+      "status": "ok",
+      "parse_status": "ok",
+      "inputs": [
+        [
+          "libfoo.a",
+          "retained_in_map",
+          "unknown"
+        ]
+      ],
+      "components": []
+    },
+    "relative": {
+      "attach_state": "attached",
+      "status": "ok",
+      "parse_status": "ok",
+      "inputs": [
+        [
+          "libfoorel.a",
+          "retained_in_map",
+          "unknown"
+        ]
+      ],
+      "components": []
+    },
+    "thin": {
+      "attach_state": "parse-ambiguous",
+      "status": "parse-ambiguous",
+      "parse_status": "parse-ambiguous",
+      "components": [],
+      "inputs": []
+    },
+    "dup-members": {
+      "attach_state": "parse-ambiguous",
+      "status": "parse-ambiguous",
+      "parse_status": "parse-ambiguous",
+      "components": [],
+      "inputs": [
+        [
+          "libdup.a",
+          "parse-ambiguous",
+          "unknown"
+        ]
+      ]
+    },
+    "mixed": {
+      "attach_state": "parse-ambiguous",
+      "status": "parse-ambiguous",
+      "parse_status": "parse-ambiguous",
+      "components": [],
+      "inputs": [
+        [
+          "libdup.a",
+          "parse-ambiguous",
+          "unknown"
+        ],
+        [
+          "libz.a",
+          "retained_in_map",
+          "dpkg"
+        ]
+      ]
+    },
+    "space-path": {
+      "attach_state": "parse-ambiguous",
+      "status": "parse-ambiguous",
+      "parse_status": "parse-ambiguous",
+      "components": [],
+      "inputs": []
+    },
+    "broken-map": {
+      "attach_state": "parse-ambiguous",
+      "status": "parse-ambiguous",
+      "parse_status": "parse-ambiguous",
+      "components": [],
+      "inputs": []
+    },
+    "not-debian12": {
+      "attach_state": "not-assessed",
+      "status": "not-assessed",
+      "parse_status": null,
+      "reason_prefix": "build stage observed as ubuntu",
+      "components": [],
+      "inputs": []
+    },
+    "no-record": {
+      "attach_state": null,
+      "status": null,
+      "parse_status": null,
+      "components": [],
+      "inputs": null
+    }
+  },
+  "build_record_missing": [
+    "/usr/local/bin/broken-map",
+    "/usr/local/bin/dup-members",
+    "/usr/local/bin/mixed",
+    "/usr/local/bin/no-record",
+    "/usr/local/bin/not-debian12",
+    "/usr/local/bin/space-path",
+    "/usr/local/bin/stripped",
+    "/usr/local/bin/thin"
+  ],
+  "unique_output_sha256": true
+}

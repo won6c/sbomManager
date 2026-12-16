@@ -198,6 +198,8 @@ def grype_db_status() -> dict:
     r = subprocess.run(["docker", "run", "--rm", "--network", "none", "-v", f"{GRYPE_VOLUME}:/db:ro",
                         "-e", "GRYPE_DB_CACHE_DIR=/db", "-e", "GRYPE_CHECK_FOR_APP_UPDATE=false",
                         _img("grype"), "db", "status", "-o", "json"], capture_output=True, text=True)
+    if r.returncode == 125:
+        raise DockerDaemonError("grype db status")
     d = json.loads(r.stdout or "{}")
     q = up.parse_qs(up.urlparse(d.get("from", "")).query)
     return {"built": d.get("built"), "schemaVersion": d.get("schemaVersion"),
@@ -414,32 +416,39 @@ def run_q2(A: Path, fz: dict, log):
 
 
 def run():
-    """The attempt is allocated and logged before anything is opened; the freeze check is the first step
-    inside it, so a failed preflight is a failed, reported attempt."""
+    """The attempt is allocated and its start line written before anything else is opened (the ledger is the
+    only file read). Everything after that, including the freeze check, runs inside one try/finally that
+    always writes the manifest and the end line, so a failed preflight is a failed, reported attempt."""
     n, A = next_attempt()
-    fz_path = HERE / "FREEZE_debmatch.json"
-    _log_attempt({"event": "start", "attempt": n, "time": time.time(),
-                  "freeze_sha256": sha(fz_path) if fz_path.exists() else None, "argv": sys.argv})
-    A.mkdir(parents=True)
-    rc = 0
-    with open(A / "run.log", "w") as log:
-        try:
+    _log_attempt({"event": "start", "attempt": n, "time": time.time(), "argv": sys.argv})
+    rc, man_sha = 1, None
+    try:
+        A.mkdir(parents=True)
+        with open(A / "run.log", "w") as log:
             try:
-                fz = check_freeze()
-            except SystemExit as e:
-                raise RuntimeError(f"preflight: {e}") from None
-            print(json.dumps({"commit": fz["frozen_at_commit"]}), file=log, flush=True)
-            run_q1(A, log)
-            run_q2(A, fz, log)
-        except DockerDaemonError as e:
-            rc = 125
-            print("docker daemon error:", e, file=log)
-        except Exception as e:  # any other failure ends the measurement as failed
-            rc = 1
-            print("failed:", repr(e), file=log)
-    (A / "raw_manifest.json").write_text(json.dumps(raw_manifest(A), indent=2))
-    _log_attempt({"event": "end", "attempt": n, "time": time.time(), "exit": rc,
-                  "raw_manifest_sha256": sha(A / "raw_manifest.json")})
+                try:
+                    fz = check_freeze()
+                except SystemExit as e:
+                    raise RuntimeError(f"preflight: {e}") from None
+                print(json.dumps({"commit": fz["frozen_at_commit"],
+                                  "freeze_sha256": sha(HERE / "FREEZE_debmatch.json")}), file=log, flush=True)
+                run_q1(A, log)
+                run_q2(A, fz, log)
+                rc = 0
+            except DockerDaemonError as e:
+                rc = 125
+                print("docker daemon error:", e, file=log)
+            except Exception as e:  # any other failure ends the measurement as failed
+                rc = 1
+                print("failed:", repr(e), file=log)
+    finally:
+        try:
+            if A.is_dir():
+                (A / "raw_manifest.json").write_text(json.dumps(raw_manifest(A), indent=2))
+                man_sha = sha(A / "raw_manifest.json")
+        finally:
+            _log_attempt({"event": "end", "attempt": n, "time": time.time(), "exit": rc,
+                          "raw_manifest_sha256": man_sha})
     print("attempt", n, "exit", rc)
     return rc
 
@@ -525,6 +534,7 @@ DISCLOSURES = [
     "`ruby:3.3-slim-bookworm` and `php:8.3-cli-bookworm`. No other candidate was resolved or inspected.",
     "5. Dry runs of the Q2 mechanics used only the development image `debian@sha256:e67eeead…`.",
     "6. TEMP ids and the `linux` source were set apart after their size was known; the sensitivity table includes them.",
+    "Scope: no claim beyond Debian 12, these five images and this tracker / Grype DB snapshot pair.",
 ]
 
 
@@ -540,6 +550,8 @@ def _last_attempt():
         sys.exit("no finished attempt")
     e = ends[-1]
     A = RUN_ROOT / f"attempt-{e['attempt']}"
+    if e["raw_manifest_sha256"] is None and e["exit"] != 0:
+        return e["attempt"], A, e, {}
     if sha(A / "raw_manifest.json") != e["raw_manifest_sha256"]:
         sys.exit("refusing: raw_manifest.json differs from attempts.jsonl")
     man = load(A / "raw_manifest.json")
@@ -557,7 +569,6 @@ def _r(n, d):
 
 
 def score():
-    check_freeze()
     n, A, e, man = _last_attempt()
 
     def rd(rel):
@@ -571,6 +582,7 @@ def score():
         L.append(f"**Attempt {n} failed (exit {e['exit']}).** See attempt-{n}/run.log. Nothing below is scored.")
         (HERE / "RESULTS_debmatch.md").write_text("\n".join(L) + "\n")
         return
+    check_freeze()                     # a successful attempt is scored only against unchanged frozen inputs
     # Q1
     split = load(rd("q1/split.json"))
     orc = [l.split() for l in rd("q1/oracle.txt").read_text().splitlines()]

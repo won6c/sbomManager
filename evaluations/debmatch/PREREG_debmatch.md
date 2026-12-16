@@ -38,8 +38,12 @@ and `src/devsecops/versions.py` (`dpkg_compare`).
 
 - **One run root**, fixed now: `~/work/debmatch_run/` (outside the repository). The attempt is
   allocated and its start line written to `attempts.jsonl` (created atomically, O_EXCL) **before anything
-  is opened**; the freeze check is the first step inside the attempt, so a failed preflight is a failed,
-  reported attempt. One line per attempt start/end (time, FREEZE sha256, command, exit). Every attempt is kept and reported, failed ones
+  but the ledger is opened**; everything after that, the freeze check first, runs inside one
+  try/finally that always writes the raw manifest and the end line, so a failed preflight is a failed,
+  reported attempt (a Docker daemon error in the preflight counts as exit 125). One line per attempt
+  start/end (time, command, exit, manifest sha256; the FREEZE sha256 goes into the attempt's run.log).
+  A failed attempt is reported by the scorer without a freeze check; a successful one is scored only if
+  the freeze check passes. Every attempt is kept and reported, failed ones
   included. Each attempt writes `attempt-<n>/`; an existing one is refused. Only a Docker daemon error
   (exit 125) allows one more attempt; any other failure ends the measurement and is reported as failed.
 - When an attempt finishes, every raw output is hashed into `attempt-<n>/raw_manifest.json` and that
@@ -74,8 +78,8 @@ tracker snapshot, without whitespace, deduplicated, sorted (12,488 strings at pl
 epoch), `none` (no other tag).
 
 **Pairs** (`make_pairs`, seed 20270109): for each of the 21 unordered tag strata, up to 500 ordered pairs
-(a ≠ b) with one version in each tag. When the two tag pools give at most 2,000 candidate pairs, all
-candidates are enumerated and shuffled and the first 500 not already chosen are taken; otherwise 500
+(a ≠ b) with one version in each tag. When |pool 1| × |pool 2| ≤ 2,000 (counted before removing a = b),
+all candidate pairs with a ≠ b are enumerated and shuffled and the first 500 not already chosen are taken; otherwise 500
 random draws (at most 25,000 tries). Order of a/b random; then
 uniform random pairs from the whole pool until 20,000 unique pairs. Then the 1,225 edge pairs.
 
@@ -102,8 +106,10 @@ per attempt from the frozen DB file in place (volume mounted read-only) with the
 `vulnmatch.grype_records`; the DB file's sha256 and row count are recorded.
 
 **Unit**: (image, binary package name, version, vulnerability id), artifact type `deb`, namespace exactly
-`debian:distro:debian:12`, on both sides; every column counts unique keys (duplicate rows are counted
-once and their number reported). The scorer asserts ours = both + ours only + suppressed and
+`debian:distro:debian:12`, on both sides. The agreement columns (ours, Grype, both, ours only, Grype
+only, suppressed) count unique keys; "duplicate rows" is the number of active ours/Grype match rows beyond
+their unique keys. TEMP, undetermined and not assessed are raw row counts of our output, kernel headers
+the raw count of skipped (component, entry) pairs; linux (ours/Grype) counts unique keys. The scorer asserts ours = both + ours only + suppressed and
 Grype = both + Grype only; a broken identity stops scoring.
 
 **Set apart, never in the agreement counts**: matches whose searched source is `linux` (each side's

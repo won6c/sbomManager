@@ -87,3 +87,29 @@ def test_ledger_rules():
     assert R.ledger_ok([s(1), e(1, 125), s(2), e(2, 0)]) is None
     assert R.ledger_ok([s(1), e(1, 1), s(2)]).startswith("illegal start")
     assert R.ledger_ok([s(1)]) == "an attempt never ended"
+
+
+def _ledger(tmp_path, monkeypatch, preflight):
+    monkeypatch.setattr(R, "RUN_ROOT", tmp_path)
+    monkeypatch.setattr(R, "check_freeze", preflight)
+    return R.run()
+
+
+def test_failed_preflight_is_a_finished_reported_attempt(tmp_path, monkeypatch):
+    def bad():
+        raise SystemExit("refusing: differs")
+    assert _ledger(tmp_path, monkeypatch, bad) == 1
+    ev = R._attempts()
+    assert [e["event"] for e in ev] == ["start", "end"] and ev[1]["exit"] == 1 and R.ledger_ok(ev) is None
+    assert "preflight: refusing: differs" in (tmp_path / "attempt-1/run.log").read_text()
+    monkeypatch.setattr(R, "HERE", tmp_path)          # scoring a failed attempt needs no freeze check
+    R.score()
+    assert "Attempt 1 failed (exit 1)" in (tmp_path / "RESULTS_debmatch.md").read_text()
+
+
+def test_daemon_error_in_preflight_allows_one_retry(tmp_path, monkeypatch):
+    def daemon():
+        raise R.DockerDaemonError("grype db status")
+    assert _ledger(tmp_path, monkeypatch, daemon) == 125
+    n, _ = R.next_attempt()
+    assert n == 2

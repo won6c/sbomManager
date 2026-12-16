@@ -85,8 +85,9 @@ def test_bad_version_is_not_assessed_not_guessed(db):
     assert "CVE-A" not in ids(r) and any("not comparable" in n["why"] for n in r["not_assessed"])
 
 
-def _g(name, ver, vid, state="fixed", src=None, purl=""):
-    return {"vulnerability": {"id": vid, "namespace": "debian:distro:debian:12", "fix": {"state": state}},
+def _g(name, ver, vid, state="fixed", src=None, purl="", fixed=None):
+    return {"vulnerability": {"id": vid, "namespace": "debian:distro:debian:12",
+                              "fix": {"state": state, "versions": [fixed] if fixed else []}},
             "artifact": {"name": name, "version": ver, "type": "deb", "purl": purl},
             "matchDetails": [{"searchedBy": {"package": {"name": src or name, "version": ver}}}]}
 
@@ -103,3 +104,33 @@ def test_compare_causes():
     assert r["causes"] == {"grype-only:source-mapping": 1, "ours-only:data-coverage": 1,
                            "ours-only:grype-suppressed": 1}
     assert r["fix_state_pairs_on_agreement"] == {"fixed|fixed": 1, "wont-fix|not-fixed": 1}
+
+
+def test_compare_ours_only_causes_need_evidence():
+    # same record on both sides and still ours-only = a version comparison or rule differs: a person looks
+    ours = {"matches": [_g("a", "1", "CVE-SAME", fixed="2"), _g("a", "1", "CVE-VAL", fixed="2"),
+                        _g("a", "1", "CVE-UNAFF", fixed="2"), _g("abin", "1", "CVE-MAP", src="asrc", fixed="2")]}
+    recs = {("a", "CVE-SAME"): {"kind": "affected", "fixed": "2"},
+            ("a", "CVE-VAL"): {"kind": "affected", "fixed": "1"},
+            ("a", "CVE-UNAFF"): {"kind": "unaffected", "fixed": None},
+            ("abin", "CVE-MAP"): {"kind": "affected", "fixed": "2"}}      # Grype holds it under the binary name
+    causes = {r["id"]: r["cause"] for r in compare(ours, {"matches": []}, recs)["disagreements"]}
+    assert causes == {"CVE-SAME": "unexplained", "CVE-VAL": "data-value", "CVE-UNAFF": "data-value",
+                      "CVE-MAP": "source-mapping"}
+    assert {r["cause"] for r in compare(ours, {"matches": []})["disagreements"]} == {"unexplained"}
+
+
+def test_compare_grype_only_causes_use_our_db():
+    p = "pkg:deb/debian/{n}@1?distro=debian-12.15&upstream=zsrc"
+    grype = {"matches": [_g(n, "1", c, src="zsrc", purl=p.format(n=n), fixed=f) for n, c, f in (
+        ("z", "CVE-SAME", "2"), ("z", "CVE-VAL", "2"), ("z", "CVE-ZERO", "2"), ("z", "CVE-UND", None),
+        ("z", "CVE-NONE", "2"))]}
+    db = {"deb": {"bookworm": {"zsrc": {
+        "CVE-SAME": {"status": "resolved", "fixed_version": "2"},
+        "CVE-VAL": {"status": "resolved", "fixed_version": "3"},
+        "CVE-ZERO": {"status": "resolved", "fixed_version": "0"},
+        "CVE-UND": {"status": "undetermined", "fixed_version": None}}}}}
+    causes = {r["id"]: r["cause"] for r in compare({"matches": []}, grype, {}, db)["disagreements"]}
+    assert causes == {"CVE-SAME": "unexplained", "CVE-VAL": "data-value", "CVE-ZERO": "data-value",
+                      "CVE-UND": "interpretation", "CVE-NONE": "data-coverage"}
+    assert {r["cause"] for r in compare({"matches": []}, grype)["disagreements"]} == {"unexplained"}

@@ -80,7 +80,7 @@ if [ "${CROSSCHECK:-0}" = 1 ]; then
     || echo "secrets failed (report only)"
   if [ -n "${VULNMATCH_DB:-}" ]; then
     $PY -m devsecops.vulnmatch match "$OUT/syft.cdx.json" --db "$VULNMATCH_DB" -o "$OUT/crosscheck/vulnmatch.json" \
-      && $PY -m devsecops.vulnmatch compare "$OUT/crosscheck/vulnmatch.json" "$OUT/grype.json" \
+      && $PY -m devsecops.vulnmatch compare "$OUT/crosscheck/vulnmatch.json" "$OUT/grype.json" --db "$VULNMATCH_DB" \
            -o "$OUT/crosscheck/vulnmatch-vs-grype.json" || echo "vulnmatch failed (report only)"
   fi
 fi

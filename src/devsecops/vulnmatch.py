@@ -208,16 +208,76 @@ def _key(m: dict) -> tuple:
     return (a.get("name"), a.get("version"), m["vulnerability"]["id"])
 
 
-def compare(ours: dict, grype: dict, grype_records: dict | None = None) -> dict:
+def _searched(m: dict | None) -> dict:
+    return ((m or {}).get("matchDetails") or [{}])[0].get("searchedBy", {}).get("package", {})
+
+
+def _first_fix(m: dict | None):
+    return ((((m or {}).get("vulnerability") or {}).get("fix") or {}).get("versions") or [None])[0]
+
+
+def _our_entry(db: dict, m: dict, src: str, vid: str):
+    """Our own data for a row Grype reported: ("deb", tracker entry) / ("apk", fixed versions) / None."""
+    purl = m["artifact"].get("purl", "")
+    distro, ver = _distro_version(purl)
+    if purl_type(purl) == "deb":
+        rel = DEBIAN_CODENAMES.get(ver.split(".")[0]) if distro == "debian" else None
+        e = db.get("deb", {}).get(rel, {}).get(src, {}).get(vid) if rel else None
+        return ("deb", e) if e else None
+    fixes = db.get("apk", {}).get(".".join(ver.split(".")[:2]), {}).get(src, {}).get(vid)
+    return ("apk", fixes) if fixes else None
+
+
+def _cause(side, key, om, gm, ignored, recs, db) -> str:
+    """First rule that applies. A rule fires only on evidence; when both data sets hold the same record
+    and the two tools still disagree, the cause is a version comparison or a matching rule, i.e. exactly
+    where a bug would be, so it stays "unexplained" for a person instead of a benign-sounding label."""
+    vid = key[2]
+    if side == "ours-only":
+        if key in ignored:
+            return "grype-suppressed"
+        if recs is None:
+            return "unexplained"
+        src = _searched(om).get("name")
+        rec = recs.get((src, vid))
+        if rec is None:
+            return "source-mapping" if (key[0], vid) in recs and key[0] != src else "data-coverage"
+        if rec.get("kind") == "unaffected" or rec.get("fixed") != _first_fix(om):
+            return "data-value"
+        return "unexplained"
+    src = _searched(gm).get("name")
+    if src and src != _source(gm["artifact"].get("purl", ""), gm["artifact"]["name"], gm["artifact"]["version"])[0]:
+        return "source-mapping"
+    if db is None:
+        return "unexplained"
+    if gm["artifact"].get("type") == "deb" and src == "linux" and KERNEL_HEADERS.match(key[0] or ""):
+        return "interpretation"                       # our kernel-headers rule
+    ours = _our_entry(db, gm, src, vid)
+    if ours is None:
+        return "data-coverage"
+    kind, e = ours
+    if kind == "deb":
+        if e.get("status") == "undetermined":
+            return "interpretation"                   # we list undetermined apart
+        if e.get("status") == "resolved" and e.get("fixed_version") != _first_fix(gm):
+            return "data-value"                       # includes "0": our data says never affected
+        return "unexplained"
+    real = [f for f in e if f != "0"]
+    if not real:
+        return "data-value"
+    return "data-value" if min(real, key=sort_key("apk")) != _first_fix(gm) else "unexplained"
+
+
+def compare(ours: dict, grype: dict, grype_records: dict | None = None, db: dict | None = None) -> dict:
     """Agreement on (binary package, version, vulnerability id) for distro matches. Grype is not ground
-    truth: every disagreement gets a cause, first rule that applies:
-      grype-suppressed   Grype found it but hid it (ignoredMatches)
-      source-mapping     the two searched different source names/versions
-      data-coverage      the id is in one data set and not the other (grype_records: Grype DB rows)
-      data-value         both have the record but a different fixed version
-      interpretation     same record, different reading (e.g. end-of-life)
-      unexplained        none of the above: needs a person
-    """
+    truth: every disagreement gets a cause, first rule that applies (see _cause):
+      grype-suppressed   ours-only, and Grype hid it (ignoredMatches)
+      source-mapping     the two searched different source names
+      data-coverage      the id is not in the other tool's data (grype_records: Grype DB rows; db: ours)
+      data-value         both hold the record with a different fixed version, or one says never affected
+      interpretation     grype-only, ours deliberately not counted (undetermined, kernel headers)
+      unexplained        no evidence for any of the above, including "same record, different verdict"
+    Without grype_records (ours-only) or db (grype-only) the data rules cannot fire."""
     def distro_rows(doc, key="matches"):
         return {_key(m): m for m in doc.get(key, []) if (m.get("artifact", {}).get("type") in ("deb", "apk"))
                 and str(m["vulnerability"].get("namespace", "")).split(":")[1:2] == ["distro"]}
@@ -228,24 +288,8 @@ def compare(ours: dict, grype: dict, grype_records: dict | None = None) -> dict:
     for side, keys in (("ours-only", sorted(set(o) - set(g))), ("grype-only", sorted(set(g) - set(o)))):
         for k in keys:
             m = o.get(k) or g.get(k)
-            om, gm = o.get(k), g.get(k)
-            sb = lambda x: (x or {}).get("matchDetails", [{}])[0].get("searchedBy", {}).get("package", {})  # noqa: E731
-            cause = "unexplained"
-            if side == "ours-only" and k in ign:
-                cause = "grype-suppressed"
-            elif side == "grype-only" and gm and sb(gm).get("name") and sb(gm).get("name") != _source(
-                    gm["artifact"].get("purl", ""), gm["artifact"]["name"], gm["artifact"]["version"])[0]:
-                cause = "source-mapping"
-            elif grype_records is not None:
-                src = (sb(om) or sb(gm)).get("name")
-                rec = grype_records.get((src, k[2]))
-                if rec is None and side == "ours-only":
-                    cause = "data-coverage"
-                elif side == "grype-only" and om is None and rec is not None:
-                    cause = "data-value" if rec.get("fixed") else "interpretation"
-                elif rec is not None and om is not None and rec.get("fixed") != (om["vulnerability"]["fix"]["versions"] or [None])[0]:
-                    cause = "data-value"
-            rows.append({"side": side, "package": k[0], "version": k[1], "id": k[2], "cause": cause,
+            rows.append({"side": side, "package": k[0], "version": k[1], "id": k[2],
+                         "cause": _cause(side, k, o.get(k), g.get(k), ign, grype_records, db),
                          "namespace": m["vulnerability"].get("namespace")})
     fix_agree = _count(f"{o[k]['vulnerability']['fix']['state']}|{g[k]['vulnerability'].get('fix', {}).get('state')}"
                        for k in both)
@@ -305,6 +349,7 @@ def main(argv=None) -> int:
     c.add_argument("--grype-db", help="Grype v6 vulnerability.db (SQLite) used for the Grype run")
     c.add_argument("--distro", default="debian:12", help="distro:version for --grype-db (default debian:12)")
     c.add_argument("--grype-records", help="JSONL dump of Grype DB rows instead of --grype-db")
+    c.add_argument("--db", help="our DB (fetch/build output): lets grype-only rows get a data cause")
     a = ap.parse_args(argv)
     if a.cmd == "fetch":
         db = fetch(a.alpine, a.out)
@@ -329,7 +374,7 @@ def main(argv=None) -> int:
             recs = grype_records(a.grype_db, d, v)
         elif a.grype_records:
             recs = records_from_jsonl(a.grype_records)
-        r = compare(read_json(a.ours), read_json(a.grype), recs)
+        r = compare(read_json(a.ours), read_json(a.grype), recs, read_json(a.db) if a.db else None)
         write_json(a.out, r)
         print(json.dumps({k: r[k] for k in ("both", "ours_only", "grype_only", "causes")}))
     return 0

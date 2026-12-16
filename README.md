@@ -70,6 +70,24 @@ differences classified as labelled, 0 unlabelled review items, controls clean (a
 outside the DB is not seen; a package-owned dynamic zlib is not flagged). A conformance test, not an
 accuracy estimate.
 
+**Measured, v1.5** (one attempt, pre-registered and frozen first;
+[PREREG_v15](evaluations/devsecops_v15/PREREG_v15.md), [RESULTS_v15](evaluations/devsecops_v15/RESULTS_v15.md)):
+- Build records, conformance on 17 purpose-built cases for the Debian 12 scope (normal, unused `-l`, `--gc-sections`,
+  LTO, stripped after link, two outputs, copied and own archives, relative path, thin and duplicate-member
+  archives, a mix, a path with a space, a truncated map, an out-of-scope Ubuntu 23.04 control, an output with no record):
+  17/17 as fixed beforehand, including which outputs are listed as `build record missing`. The gate's
+  verdict and its 53 blocking findings were identical with and without build records. No Grype match
+  landed on a build-record component in this run (the recorded zlib is Debian's backport-fixed
+  revision), so the "matches only warn" rule is covered by the unit test on a recorded Grype run, not
+  by this measurement.
+- Version hints on measurement A's 116 stripped binaries (post-hoc: the corpus, its truth and the
+  cve-bin-tool results were all known when the patterns were written; patterns exist for 3 of the 12
+  libraries). Of the 108 target binary-library rows: 26 with a hint, all 26 equal to the true upstream
+  release (zlib 12/12, expat 12/12, mbedtls 2/12), 62 found by presence without a hint, 20 not found;
+  0 hints on libraries not linked. cve-bin-tool's checkers on the same 108 rows: 50 exact, 2 wrong,
+  56 not detected. Coverage differs, so 26/108 vs. 50/108 is a count, not an accuracy comparison. The
+  hint is a property for review; it is not used as a version or for CVE matching.
+
 **Demo image** ([demo/](demo/): Flask + a C helper statically linked against zlib), built on each base and scanned by Grype, 2026-12-15:
 
 | runtime base | matches | Critical/High | Critical/High with a fix |

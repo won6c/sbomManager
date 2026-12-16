@@ -81,6 +81,9 @@ jobs:
           BUILDINFO_EXPECT: /usr/local/bin/helper
         run: |
           .trusted/scripts/devsecops_pipeline.sh target/examples/static-c static-c:ci out/static-c "$RUNNER_TEMP/presence-db.json" || true
+          # code scanning takes one SARIF run per tool and category: the demo image's Grype SARIF is the one
+          # uploaded; the example's findings stay in its JSON/Markdown (review-only)
+          rm -f out/static-c/*.sarif
 
       - name: run metadata
         env:

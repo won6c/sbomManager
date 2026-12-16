@@ -37,6 +37,8 @@ from binsbom import db as dbmod
 from binsbom.identify import identify_bytes
 from binsbom.source import open_source
 
+from . import labels as L
+from .jsonio import write_json
 from .labels import ORIGIN, ORIGIN_PROP  # noqa: F401  (re-exported)
 
 
@@ -188,7 +190,7 @@ def component(f: Finding) -> dict:
             "occurrences": [{"location": f.path}],
         },
         "properties": [
-            {"name": ORIGIN_PROP, "value": ORIGIN},
+            {"name": L.P_ORIGIN, "value": L.ORIGIN_PRESENCE},
             {"name": "devsecops:file_sha256", "value": f.sha256},
             {"name": "devsecops:match_method", "value": f.method},
             {"name": "devsecops:file_package_owned", "value": str(f.package_owned).lower()},
@@ -219,12 +221,11 @@ def main(argv=None) -> int:
     ap.add_argument("-o", "--out", required=True, help="JSON: components + what was recorded but not reported")
     a = ap.parse_args(argv)
     r = scan(a.source, load_db(a.db))
-    json.dump({"source": a.source, "elf_files_scanned": r["elf_files_scanned"],
+    write_json(a.out, {"source": a.source, "elf_files_scanned": r["elf_files_scanned"],
                "elf_files_package_owned": r["elf_files_package_owned"],
                "components": [component(f) for f in r["report"]],
                "covered_by_package": [_brief(f) for f in r["covered_by_package"]],
-               "suppressed_data_only_in_package_file": [_brief(f) for f in r["suppressed"]]},
-              open(a.out, "w"), indent=2)
+               "suppressed_data_only_in_package_file": [_brief(f) for f in r["suppressed"]]})
     return 0
 
 

@@ -19,10 +19,12 @@ What this cannot see, by construction:
 """
 from __future__ import annotations
 
-import json
 import os
 import struct
 from pathlib import Path
+
+from . import labels as L
+from .jsonio import write_json
 
 
 def _aes_sboxes() -> tuple[bytes, bytes]:
@@ -148,9 +150,9 @@ def components(rows: list[dict]) -> list[dict]:
                                                          else "hash"}},
             "evidence": {"occurrences": [{"location": r["path"], "offset": r["offset"],
                                           "additionalContext": r["table"]} for r in rs]},
-            "properties": [{"name": "devsecops:origin", "value": "crypto-constants"},
-                           {"name": "devsecops:claim", "value": "constant table present; use, key length and mode not determined"},
-                           {"name": "devsecops:status", "value": "experimental"}],
+            "properties": [{"name": L.P_ORIGIN, "value": L.ORIGIN_CRYPTO},
+                           {"name": L.NS + "claim", "value": "constant table present; use, key length and mode not determined"},
+                           {"name": L.NS + "status", "value": "experimental"}],
         })
     return out
 
@@ -166,7 +168,7 @@ def main(argv=None) -> int:
            "metadata": {"tools": {"components": [{"type": "application", "name": "devsecops-crypto-inventory",
                                                   "version": "0-experimental"}]}},
            "components": components(rows)}
-    json.dump(bom, open(a.out, "w"), indent=2)
+    write_json(a.out, bom)
     for c in bom["components"]:
         files = sorted({o["location"] for o in c["evidence"]["occurrences"]})
         print(f"{c['name']}: {len(files)} files — " + ", ".join(files[:6]) + (" …" if len(files) > 6 else ""))

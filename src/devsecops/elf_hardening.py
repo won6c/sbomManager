@@ -23,7 +23,6 @@ answer is unknown or n/a, never absent:
 from __future__ import annotations
 
 import io
-import json
 import os
 from pathlib import Path
 
@@ -31,6 +30,8 @@ from elftools.common.exceptions import ELFError
 from elftools.elf.constants import P_FLAGS
 from elftools.elf.elffile import ELFFile
 from elftools.elf.sections import SymbolTableSection
+
+from .jsonio import write_json, write_text
 
 ITEMS = ("nx", "pie", "relro", "canary", "fortify")
 CANARY_SYMS = {"__stack_chk_fail", "__stack_chk_fail_local", "__stack_chk_guard"}
@@ -290,10 +291,10 @@ def main(argv=None) -> int:
     ap.add_argument("--json", required=True); ap.add_argument("--sarif", required=True); ap.add_argument("--markdown")
     a = ap.parse_args(argv)
     rows = scan_dir(a.root)
-    json.dump(rows, open(a.json, "w"), indent=2)
-    json.dump(sarif(rows), open(a.sarif, "w"), indent=2)
+    write_json(a.json, rows)
+    write_json(a.sarif, sarif(rows))
     if a.markdown:
-        open(a.markdown, "w").write(summary(rows))
+        write_text(a.markdown, summary(rows))
     print(summary(rows))
     return 0
 

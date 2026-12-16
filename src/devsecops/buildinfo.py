@@ -33,11 +33,14 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import labels as L
+from .jsonio import RENDER_MAX_BYTES, render, write_json, write_text  # noqa: F401  (RENDER_MAX_BYTES re-exported)
 from .mdsafe import md
 
-ORIGIN_PROP = "devsecops:origin"
-ORIGIN = "build-record"
-PROVENANCE = "build-record-unverified"
+ORIGIN_PROP = L.P_ORIGIN
+ORIGIN = L.ORIGIN_BUILD_RECORD
+PROVENANCE = L.PROV_BUILD_RECORD
+BUILD_NS = L.NS + "build:"
 SUPPORTED_LD = re.compile(r"^GNU ld .* 2\.40(\D|$)")
 SUPPORTED_OS = {("debian", "12")}
 
@@ -272,19 +275,19 @@ def components_for(rec: dict, location: str) -> list[dict]:
         p = purl(ow["source_package"], ow["source_version"], vid)
         retained = [m["member"] for m in inp["members"] if m["retained_map_extent"] > 0]
         props = {
-            ORIGIN_PROP: ORIGIN,
-            "devsecops:version_provenance": PROVENANCE,
-            "devsecops:self_reported": "true",
-            "devsecops:build:invocation": rec["invocation_id"],
-            "devsecops:build:binary_package": f"{ow['binary_package']}:{ow['arch']}" if ow["arch"] else ow["binary_package"],
-            "devsecops:build:binary_version": ow["binary_version"],
-            "devsecops:build:source": f"{ow['source_package']} {ow['source_version']}",
-            "devsecops:build:archive": inp["realpath"] or inp["archive_path"],
-            "devsecops:build:archive_sha256": inp["archive_sha256"] or "",
-            "devsecops:build:retained_members": ",".join(retained[:50]),
-            "devsecops:build:retained_map_extent": str(inp["retained_map_extent"]),
-            "devsecops:build:payload_consistency": ow["payload_consistency"],
-            "devsecops:build:os_release_observed": f"{rec['os_release_observed'].get('ID')} {vid}",
+            L.P_ORIGIN: L.ORIGIN_BUILD_RECORD,
+            L.P_PROVENANCE: L.PROV_BUILD_RECORD,
+            L.NS + "self_reported": "true",
+            BUILD_NS + "invocation": rec["invocation_id"],
+            BUILD_NS + "binary_package": f"{ow['binary_package']}:{ow['arch']}" if ow["arch"] else ow["binary_package"],
+            BUILD_NS + "binary_version": ow["binary_version"],
+            BUILD_NS + "source": f"{ow['source_package']} {ow['source_version']}",
+            BUILD_NS + "archive": inp["realpath"] or inp["archive_path"],
+            BUILD_NS + "archive_sha256": inp["archive_sha256"] or "",
+            BUILD_NS + "retained_members": ",".join(retained[:50]),
+            BUILD_NS + "retained_map_extent": str(inp["retained_map_extent"]),
+            BUILD_NS + "payload_consistency": ow["payload_consistency"],
+            BUILD_NS + "os_release_observed": f"{rec['os_release_observed'].get('ID')} {vid}",
         }
         out.append({
             "type": "library",
@@ -302,8 +305,8 @@ def _merge_same_ref(comps: list[dict]) -> list[dict]:
     """Several archives of one source package in one output (libgcc.a + libgcc_eh.a -> gcc-12) give the
     same bom-ref; CycloneDX needs it unique. Keep one component and list every archive."""
     out: dict[str, dict] = {}
-    multi = ("devsecops:build:archive", "devsecops:build:archive_sha256", "devsecops:build:retained_members",
-             "devsecops:build:retained_map_extent", "devsecops:build:payload_consistency")
+    multi = tuple(BUILD_NS + k for k in ("archive", "archive_sha256", "retained_members", "retained_map_extent",
+                                  "payload_consistency"))
     for c in comps:
         ref = c["bom-ref"]
         if ref not in out:
@@ -343,7 +346,6 @@ def scan_files(source: str) -> dict[str, str]:
     return {f.location.path: f.sha256 for f in open_source(source).elf_files()}
 
 
-RENDER_MAX_BYTES = 20 * 1024 * 1024     # a PR-produced JSON larger than this is not rendered
 
 
 def _num(v) -> str:
@@ -399,18 +401,7 @@ def main(argv=None) -> int:
         ap = argparse.ArgumentParser(prog="devsecops.buildinfo render")
         ap.add_argument("json"); ap.add_argument("--markdown", required=True)
         a = ap.parse_args(argv[1:])
-        bad = "_buildinfo.json missing, too large or malformed; not rendered_\n"
-        try:
-            if os.path.getsize(a.json) > RENDER_MAX_BYTES:
-                raise ValueError("too large")
-            res = json.load(open(a.json))
-            if not isinstance(res, dict):
-                raise ValueError("not an object")
-            text = markdown(res)
-        except Exception:                 # say so, render nothing from it
-            text = bad
-        open(a.markdown, "w").write(text)
-        return 0
+        return render(a.json, a.markdown, markdown, "buildinfo.json")
     ap = argparse.ArgumentParser(prog="devsecops.buildinfo")
     ap.add_argument("bundles", help="directory with buildinfo_wrap.sh bundles (may be empty)")
     ap.add_argument("source", help="artifact: dir:PATH | tar:PATH | file:PATH")
@@ -419,9 +410,9 @@ def main(argv=None) -> int:
     ap.add_argument("--markdown")
     a = ap.parse_args(argv)
     res = attach(load_records(a.bundles) if Path(a.bundles).is_dir() else [], scan_files(a.source), a.expect)
-    json.dump(res, open(a.out, "w"), indent=2)
+    write_json(a.out, res)
     if a.markdown:
-        open(a.markdown, "w").write(markdown(res))
+        write_text(a.markdown, markdown(res))
     print(json.dumps({"components": len(res["components"]), "records": len(res["records"]),
                       "missing": len(res["build_record_missing"])}))
     return 0

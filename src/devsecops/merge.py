@@ -17,39 +17,29 @@ import uuid
 from copy import deepcopy
 from pathlib import Path
 
-from .labels import ORIGIN, ORIGIN_PROP
-
-
-def prop(c: dict, name: str) -> str | None:
-    return next((p.get("value") for p in c.get("properties", []) if p.get("name") == name), None)
-
-
-def locations(c: dict) -> set[str]:
-    """Paths Syft (or binsbom) recorded for a component."""
-    out = {o.get("location") for o in c.get("evidence", {}).get("occurrences", []) if o.get("location")}
-    out |= {p["value"] for p in c.get("properties", [])
-            if p.get("name", "").startswith("syft:location:") and p["name"].endswith(":path")}
-    return out
+from . import labels as L
+from .cdx import locations, prop, walk  # noqa: F401  (prop, locations re-exported)
+from .jsonio import read_json, write_json
 
 
 def is_presence(c: dict) -> bool:
-    return prop(c, ORIGIN_PROP) == ORIGIN
+    return prop(c, L.P_ORIGIN) == L.ORIGIN_PRESENCE
 
 
 # Syft catalogers whose version is read from bytes of a binary (version strings),
 # not from package metadata, a lockfile or build metadata. Grype may still match
 # them, but the gate does not block on them (see gate.py).
 HEURISTIC_CATALOGERS = {"binary-classifier-cataloger"}
-PROVENANCE_PROP = "devsecops:version_provenance"
+PROVENANCE_PROP = L.P_PROVENANCE
 
 
 def provenance(c: dict) -> str:
     if is_presence(c):
-        return "none"
+        return L.PROV_NONE
     raw = prop(c, "syft:package:foundBy")
     if not raw:
-        return "unknown"            # no cataloger recorded: not trusted to gate
-    return "binary-heuristic" if set(raw.split(",")) & HEURISTIC_CATALOGERS else "package-metadata"
+        return L.PROV_UNKNOWN            # no cataloger recorded: not trusted to gate
+    return L.PROV_BINARY_HEURISTIC if set(raw.split(",")) & HEURISTIC_CATALOGERS else L.PROV_PACKAGE_METADATA
 
 
 def grype_eligible(c: dict) -> bool:
@@ -67,7 +57,7 @@ def corroborate(comps: list[dict], table: dict) -> int:
     both components stay, the presence one only gets a property."""
     by_loc: dict = {}
     for c in comps:
-        if prop(c, ORIGIN_PROP) == "build-record":
+        if prop(c, L.P_ORIGIN) == L.ORIGIN_BUILD_RECORD:
             lib = table.get(c.get("name"))
             for loc in locations(c):
                 if lib:
@@ -77,7 +67,7 @@ def corroborate(comps: list[dict], table: dict) -> int:
         if is_presence(c):
             refs = sorted({r for loc in locations(c) for r in by_loc.get((c.get("name"), loc), [])})
             if refs:
-                c.setdefault("properties", []).append({"name": "devsecops:corroborated_by", "value": ",".join(refs)})
+                c.setdefault("properties", []).append({"name": L.P_CORROBORATED_BY, "value": ",".join(refs)})
                 n += 1
     return n
 
@@ -86,12 +76,9 @@ def _strip_own_properties(comps: list[dict]) -> int:
     """Syft's document must not carry this pipeline's labels (provenance, origin, ...): they are derived
     here, never trusted from input. Returns how many were dropped."""
     n = 0
-    stack = list(comps)
-    while stack:
-        c = stack.pop()
-        stack.extend(c.get("components", []))
+    for c in walk(comps):
         props = c.get("properties", [])
-        keep = [p for p in props if not str(p.get("name", "")).startswith("devsecops:")]
+        keep = [p for p in props if not str(p.get("name", "")).startswith(L.NS)]
         n += len(props) - len(keep)
         if props:
             c["properties"] = keep
@@ -101,10 +88,10 @@ def _strip_own_properties(comps: list[dict]) -> int:
 def _build_component(bc: dict) -> dict:
     """A build-record component as made by buildinfo.py, with origin and provenance set here (not taken from
     the input file): it can only ever be review-only."""
-    from .buildinfo import ORIGIN as B_ORIGIN, PROVENANCE as B_PROV
     c = deepcopy(bc)
-    props = [p for p in c.get("properties", []) if p.get("name") not in (ORIGIN_PROP, PROVENANCE_PROP)]
-    c["properties"] = [{"name": ORIGIN_PROP, "value": B_ORIGIN}, {"name": PROVENANCE_PROP, "value": B_PROV}, *props]
+    props = [p for p in c.get("properties", []) if p.get("name") not in (L.P_ORIGIN, L.P_PROVENANCE)]
+    c["properties"] = [{"name": L.P_ORIGIN, "value": L.ORIGIN_BUILD_RECORD},
+                       {"name": L.P_PROVENANCE, "value": L.PROV_BUILD_RECORD}, *props]
     return c
 
 
@@ -115,7 +102,7 @@ def merge(syft_doc: dict, presence: dict, build: dict | None = None) -> tuple[di
     known = {(c.get("name", "").lower(), loc) for c in comps for loc in locations(c)}
     for c in comps:
         if c.get("version") and not is_presence(c):
-            c.setdefault("properties", []).append({"name": PROVENANCE_PROP, "value": provenance(c)})
+            c.setdefault("properties", []).append({"name": L.P_PROVENANCE, "value": provenance(c)})
     added = skipped = 0
     for pc in presence.get("components", []):
         loc = pc["evidence"]["occurrences"][0]["location"]
@@ -155,10 +142,9 @@ def main(argv=None) -> int:
     ap.add_argument("--build", help="buildinfo.py output (self-reported build records, review-only)")
     ap.add_argument("--out", required=True); ap.add_argument("--grype-out", required=True)
     a = ap.parse_args(argv)
-    doc, grype, stats = merge(json.load(open(a.syft)), json.load(open(a.presence)),
-                              json.load(open(a.build)) if a.build else None)
-    json.dump(doc, open(a.out, "w"), indent=2)
-    json.dump(grype, open(a.grype_out, "w"), indent=2)
+    doc, grype, stats = merge(read_json(a.syft), read_json(a.presence), read_json(a.build) if a.build else None)
+    write_json(a.out, doc)
+    write_json(a.grype_out, grype)
     print(json.dumps(stats))
     return 0
 

@@ -21,6 +21,10 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import labels as L
+from .cdx import prop
+from .jsonio import write_json, write_text
+
 ROOT_DIRS = ("bin", "sbin", "etc", "lib", "usr", "var", "dev", "proc", "sys", "tmp", "root", "www")
 
 
@@ -172,7 +176,7 @@ def summary(out_dir: str) -> str:
     sb = load("artifact.cdx.json")
     if sb:
         comps = sb.get("components", [])
-        presence = [c for c in comps if any(p.get("value") == "binsbom-presence" for p in c.get("properties", []))]
+        presence = [c for c in comps if prop(c, L.P_ORIGIN) == L.ORIGIN_PRESENCE]
         lines += ["", f"**Inventory:** {len(comps)} components ({len(presence)} static libraries found only "
                   "inside ELF files, no version)"]
         for c in presence:
@@ -224,17 +228,17 @@ def main(argv=None) -> int:
         r = find_rootfs(a.extract_dir)
         if r["status"] == "ok":
             r.update(clean_copy(r["rootfs"], a.clean_to))
-        json.dump(r, open(a.out, "w"), indent=2)
+        write_json(a.out, r)
         print(json.dumps({k: r[k] for k in ("status", "rootfs", "ambiguous") if k in r}))
         return 0 if r["status"] == "ok" else 1
     if a.cmd == "certs":
         r = certs(a.root)
-        json.dump(r, open(a.out, "w"), indent=2)
+        write_json(a.out, r)
         print(f"certificates {len(r['certificates'])}, private keys {len(r['private_keys'])}, "
               f"public keys {len(r['public_keys'])}")
         return 0
     md = summary(a.out_dir)
-    open(a.markdown, "w").write(md)
+    write_text(a.markdown, md)
     print(md)
     return 0
 

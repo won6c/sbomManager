@@ -28,10 +28,12 @@ from __future__ import annotations
 
 import fnmatch
 import json
-import os
 import re
 from collections import defaultdict
 
+from . import labels as L
+from .cdx import SKIP_TYPES, purl_type, walk
+from .jsonio import read_json, render, write_json, write_text
 from .mdsafe import md
 from .merge import is_presence, prop
 
@@ -59,19 +61,18 @@ def identity(purl: str) -> str:
 
 
 def _purl_type(key: str) -> str:
-    return key.split(":", 1)[1].split("/", 1)[0] if key.startswith("pkg:") else ""
+    return purl_type(key) or ""
+
+
+def _is_build_record(c: dict) -> bool:
+    return prop(c, L.P_ORIGIN) == L.ORIGIN_BUILD_RECORD
 
 
 def index(doc: dict) -> tuple[dict, list, list]:
     by_key: dict[str, list] = defaultdict(list)
     unresolved, presence = [], []
-    stack = list(doc.get("components", []))
-    while stack:
-        c = stack.pop()
-        stack.extend(c.get("components", []))
-        if c.get("type") in ("file", "operating-system"):
-            continue
-        if is_presence(c) or prop(c, "devsecops:origin") == "build-record":
+    for c in walk(doc.get("components", []), SKIP_TYPES):
+        if is_presence(c) or _is_build_record(c):
             presence.append(c)          # static-linked entries: never joined to anything
         elif c.get("purl"):
             by_key[identity(c["purl"])].append(c)
@@ -89,7 +90,7 @@ def _entry(key, comps, cls):
             "versions": sorted({c.get("version") or "?" for c in comps}),
             "locations": sorted({o.get("location") for c in comps
                                  for o in c.get("evidence", {}).get("occurrences", []) if o.get("location")}),
-            "found_by": sorted({prop(c, "syft:package:foundBy") or prop(c, "devsecops:origin") or "?"
+            "found_by": sorted({prop(c, "syft:package:foundBy") or prop(c, L.P_ORIGIN) or "?"
                                 for c in comps})}
 
 
@@ -99,7 +100,7 @@ def compare(source: dict, artifact: dict, policy: dict | None = None) -> dict:
     exp_src = policy.get("source_only_expected", [])
     s_idx, s_unres, _ = index(source)
     a_idx, a_unres, a_pres = index(artifact)
-    out = [_entry(identity(c["purl"]) if prop(c, "devsecops:origin") == "build-record" else c["purl"], [c], "static-linked")
+    out = [_entry(identity(c["purl"]) if _is_build_record(c) else c["purl"], [c], "static-linked")
            for c in a_pres]
     for key, comps in a_idx.items():
         if key in s_idx:
@@ -158,30 +159,23 @@ def markdown(result: dict, limit: int = 50) -> str:
 
 def main(argv=None) -> int:
     import argparse
+    import sys
+    argv = sys.argv[1:] if argv is None else argv
     ap = argparse.ArgumentParser(prog="devsecops.drift")
-    if (argv if argv is not None else __import__("sys").argv[1:])[:1] == ["render"]:
+    if argv[:1] == ["render"]:
         # trusted re-rendering of a (possibly PR-produced) drift.json
         a = argparse.ArgumentParser(prog="devsecops.drift render")
         a.add_argument("json"); a.add_argument("--markdown", required=True)
-        r = a.parse_args((argv if argv is not None else __import__("sys").argv[1:])[1:])
-        try:
-            if os.path.getsize(r.json) > 20 * 1024 * 1024:
-                raise ValueError("too large to render")
-            res = json.load(open(r.json))
-            text = markdown(res)
-        except Exception:                 # malformed input: say so, render nothing from it
-            text = "_drift.json missing or malformed; not rendered_\n"
-        open(r.markdown, "w").write(text)
-        return 0
+        r = a.parse_args(argv[1:])
+        return render(r.json, r.markdown, markdown, "drift.json")
     ap.add_argument("source"); ap.add_argument("artifact")
     ap.add_argument("--policy", help="trusted policy JSON (from the default branch)")
     ap.add_argument("--out", required=True); ap.add_argument("--markdown")
     a = ap.parse_args(argv)
-    res = compare(json.load(open(a.source)), json.load(open(a.artifact)),
-                  json.load(open(a.policy)) if a.policy else None)
-    json.dump(res, open(a.out, "w"), indent=2)
+    res = compare(read_json(a.source), read_json(a.artifact), read_json(a.policy) if a.policy else None)
+    write_json(a.out, res)
     if a.markdown:
-        open(a.markdown, "w").write(markdown(res))
+        write_text(a.markdown, markdown(res))
     print(json.dumps(res["summary"]))
     return 0
 

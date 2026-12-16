@@ -17,11 +17,12 @@ expiry date; expired ignores stop applying.
 """
 from __future__ import annotations
 
-import json
-import re
 from collections import Counter
 from datetime import date
 
+from . import labels as L
+from .cdx import SKIP_TYPES, prop, purl_distro as _distro, purl_type as _purl_type, walk
+from .jsonio import read_json, write_json, write_text
 from .mdsafe import md
 from .merge import grype_eligible, is_presence
 
@@ -44,12 +45,8 @@ def provenance_index(sbom: dict | None) -> dict:
     idx: dict = {}
     if not sbom:
         return idx
-    stack = list(sbom.get("components", []))
-    while stack:
-        c = stack.pop()
-        stack.extend(c.get("components", []))
-        prov = next((p.get("value") for p in c.get("properties", [])
-                     if p.get("name") == "devsecops:version_provenance"), None)
+    for c in walk(sbom.get("components", [])):
+        prov = prop(c, L.P_PROVENANCE)
         if prov is None:
             continue
         for key in (("purl", c.get("purl")), ("nv", c.get("name"), c.get("version"))):
@@ -60,7 +57,7 @@ def provenance_index(sbom: dict | None) -> dict:
 
 # Provenance values whose matches are warnings. Anything else (package-metadata, a value not listed here,
 # e.g. a typo, or no provenance at all) keeps blocking: the gate fails closed.
-WARN_ONLY_PROVENANCE = {"binary-heuristic", "unknown", "build-record-unverified"}
+WARN_ONLY_PROVENANCE = L.WARN_ONLY_PROVENANCE
 
 
 def _not_trusted(idx: dict, row: dict) -> bool:
@@ -111,24 +108,7 @@ def evaluate(grype: dict, ignores: list[dict] | None = None, today: date | None 
 
 
 def _components(sbom: dict):
-    stack = list(sbom.get("components", []))
-    while stack:
-        c = stack.pop()
-        stack.extend(c.get("components", []))
-        if c.get("type") not in ("file", "operating-system"):
-            yield c
-
-
-def _purl_type(purl: str | None) -> str | None:
-    return purl.split(":", 1)[1].split("/", 1)[0].lower() if purl and purl.startswith("pkg:") else None
-
-
-def _distro(purl: str | None) -> str | None:
-    if not purl or "distro=" not in purl:
-        return None
-    from urllib.parse import unquote
-    d = unquote(purl.split("distro=", 1)[1].split("&", 1)[0]).lower()
-    return re.split(r"[-:@]?\d", d, maxsplit=1)[0].rstrip("-") or d
+    return walk(sbom.get("components", []), SKIP_TYPES)
 
 
 def coverage(sbom: dict, grype: dict) -> dict:
@@ -210,12 +190,12 @@ def main(argv=None) -> int:
     ap.add_argument("--sbom", help="artifact.cdx.json from merge.py, for version provenance")
     ap.add_argument("--out"); ap.add_argument("--markdown")
     a = ap.parse_args(argv)
-    r = evaluate(json.load(open(a.grype_json)), json.load(open(a.ignores)) if a.ignores else None,
-                 only_fixed=a.only_fixed, sbom=json.load(open(a.sbom)) if a.sbom else None)
+    r = evaluate(read_json(a.grype_json), read_json(a.ignores) if a.ignores else None,
+                 only_fixed=a.only_fixed, sbom=read_json(a.sbom) if a.sbom else None)
     if a.out:
-        json.dump(r, open(a.out, "w"), indent=2)
+        write_json(a.out, r)
     if a.markdown:
-        open(a.markdown, "w").write(markdown(r))
+        write_text(a.markdown, markdown(r))
     print(markdown(r))
     return 0 if r["pass"] else 1
 

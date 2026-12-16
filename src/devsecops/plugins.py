@@ -26,6 +26,8 @@ import time
 from functools import lru_cache
 from pathlib import Path
 
+from .jsonio import read_json
+
 INPUTS = {"source", "image", "apk", "firmware", "iac"}
 EVENTS = {"pr", "nightly", "manual"}
 
@@ -87,7 +89,7 @@ CHECKS = {"sarif": check_sarif, "cyclonedx": check_cyclonedx}
 # ---------------------------------------------------------------- config
 
 def load_config(path: str) -> list[dict]:
-    plugins = json.load(open(path))["plugins"]
+    plugins = read_json(path)["plugins"]
     for p in plugins:
         problems = []
         if p.get("input") not in INPUTS:

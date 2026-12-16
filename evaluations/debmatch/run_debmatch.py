@@ -195,7 +195,7 @@ def pip_freeze() -> list[str]:
 
 def grype_db_status() -> dict:
     import urllib.parse as up
-    r = subprocess.run(["docker", "run", "--rm", "--network", "none", "-v", f"{GRYPE_VOLUME}:/db",
+    r = subprocess.run(["docker", "run", "--rm", "--network", "none", "-v", f"{GRYPE_VOLUME}:/db:ro",
                         "-e", "GRYPE_DB_CACHE_DIR=/db", "-e", "GRYPE_CHECK_FOR_APP_UPDATE=false",
                         _img("grype"), "db", "status", "-o", "json"], capture_output=True, text=True)
     d = json.loads(r.stdout or "{}")
@@ -383,7 +383,7 @@ def run_q2(A: Path, fz: dict, log):
                   "docker-archive:/out/image.tar", "-o", "cyclonedx-json=/out/syft.cdx.json"], log)
         finally:
             (D / "image.tar").unlink(missing_ok=True)
-        _run(["docker", "run", "--rm", "--network", "none", "-v", f"{GRYPE_VOLUME}:/db", "-e", "GRYPE_DB_CACHE_DIR=/db",
+        _run(["docker", "run", "--rm", "--network", "none", "-v", f"{GRYPE_VOLUME}:/db:ro", "-e", "GRYPE_DB_CACHE_DIR=/db",
               "-e", "GRYPE_DB_AUTO_UPDATE=false", "-e", "GRYPE_CHECK_FOR_APP_UPDATE=false",
               "-e", "GRYPE_INCLUDE_MATCHER_SUPPRESSIONS=true", "-v", f"{D}:/in",
               _img("grype"), "sbom:/in/syft.cdx.json", "-o", "json", "--file", "/in/grype.json"], log)

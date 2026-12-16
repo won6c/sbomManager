@@ -233,3 +233,22 @@ def test_dpkg_glob_star_crosses_slash():
     /usr/share/doc/t/sub/copyright, so '*' matches '/' (fnmatch without FNM_PATHNAME)."""
     import fnmatch
     assert fnmatch.fnmatchcase("/usr/share/doc/t/sub/copyright", "/usr/share/doc/*/copyright")
+
+
+def test_replaced_library_is_named_by_its_version_string(alpine):
+    """A packaged zlib whose .so was swapped for another build: the integrity check says modified,
+    and the version string inside the new file says which release it is now."""
+    from devsecops.catalog import _upstream
+    assert _upstream("1:1.2.13.dfsg-1+deb12u1") == "1.2.13" and _upstream("1.3.1-r1") == "1.3.1"
+    import subprocess, shutil
+    if not shutil.which("gcc"):
+        pytest.skip("needs gcc")
+    src = 'const char deflate_copyright[] = " deflate 1.2.8 Copyright 1995-2013 Jean-loup Gailly and Mark Adler ";\n' \
+          'const char *f(void){return deflate_copyright;}'
+    out = alpine / "lib/libz.so.1.3.1"
+    subprocess.run(["gcc", "-x", "c", "-", "-shared", "-fPIC", "-o", str(out)], input=src.encode(), check=True)
+    bom, s = catalog(f"dir:{alpine}", do_verify=True)
+    z = next(c for c in bom["components"] if c["name"] == "zlib")
+    assert _props(z)["devsecops:integrity"] == "modified"
+    says = s["modified"][0]["file_says"][0]
+    assert (says["library"], says["file_says"], says["package_upstream"], says["differs"]) == ("zlib", "1.2.8", "1.3.1", True)

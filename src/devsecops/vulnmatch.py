@@ -163,7 +163,7 @@ def _match_apk(c, db, out):
     if distro != "alpine" or branch not in db["apk"]:
         out["not_assessed"].append({"purl": c["purl"], "why": f"no secdb for {distro}-{ver}"})
         return
-    src = purl_qualifiers(c["purl"]).get("upstream") or c["name"]
+    src = _source(c["purl"], c["name"], c["version"])[0]      # origin name; a version after @ is ignored
     for vid, fixes in sorted(db["apk"][branch].get(src, {}).items()):
         real = [f for f in fixes if f != "0"]
         if not real:

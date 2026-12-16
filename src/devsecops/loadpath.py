@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import io
 import shlex
+import struct
 from collections import deque
 
 from elftools.common.exceptions import ELFError
@@ -59,7 +60,8 @@ def _ld_so_conf(res, path="/etc/ld.so.conf", depth=0) -> list[str]:
             import fnmatch
             pat = line.split(None, 1)[1]
             pat = pat if pat.startswith("/") else "/etc/" + pat
-            for f in sorted({x.location.path for x in res}):
+            prefix = pat.rsplit("/", 1)[0] + "/"             # only files in the include's directory
+            for f in sorted(x.location.path for x in res if x.location.path.startswith(prefix)):
                 if fnmatch.fnmatchcase(f, pat):
                     out += _ld_so_conf(res, f, depth + 1)
         else:
@@ -95,8 +97,8 @@ def _dyn(raw: bytes) -> dict | None:
                     elif t.entry.d_tag == "DT_RUNPATH":
                         info["runpath"] += t.runpath.split(":")
         return info
-    except (ELFError, ValueError, KeyError, IndexError, AttributeError):
-        return None
+    except (ELFError, ValueError, KeyError, IndexError, AttributeError, struct.error, EOFError):
+        return None                                  # malformed ELF: treated as not dynamic
 
 
 def _program(res, config: dict) -> tuple[str | None, list[str], list[str]]:
@@ -108,7 +110,11 @@ def _program(res, config: dict) -> tuple[str | None, list[str], list[str]]:
         return None, ["image config has no Entrypoint or Cmd"], chain
     base = argv[0].rsplit("/", 1)[-1]
     if base in SHELLS and len(argv) >= 3 and argv[1] == "-c":
-        words = shlex.split(argv[2], posix=True) if argv[2].strip() else []
+        try:
+            words = shlex.split(argv[2], posix=True) if argv[2].strip() else []
+        except ValueError:                           # unbalanced quotes: not followed
+            words = []
+            notes.append("shell command could not be parsed; only the shell itself is followed")
         words = [w for w in words if "=" not in w.split("/")[0]][:1]      # skip VAR=value prefixes
         notes.append("shell command (sh -c): followed its first word only, best effort")
         sh = _which(res, argv[0], env.get("PATH", DEFAULT_PATH))
@@ -163,13 +169,19 @@ def closure(res, config: dict) -> dict:
         else:
             unresolved.append({"name": interp, "needed_by": prog, "kind": "interpreter"})
     ld_lib = [d for d in env.get("LD_LIBRARY_PATH", "").split(":") if d]
-    queue = deque([(prog, root)])
+
+    def sub(ds, obj):
+        origin = obj.rsplit("/", 1)[0] or "/"
+        return [d.replace("$ORIGIN", origin).replace("${ORIGIN}", origin) for d in ds if d]
+    # glibc: an object without DT_RUNPATH searches its own DT_RPATH, then the DT_RPATH of the objects
+    # that loaded it up to the executable; DT_RUNPATH applies to the object's own DT_NEEDED only
+    queue = deque([(prog, root, [])])
     seen = {prog}
     while queue:
-        path, info = queue.popleft()
-        origin = path.rsplit("/", 1)[0] or "/"
-        sub = lambda ds: [d.replace("$ORIGIN", origin).replace("${ORIGIN}", origin) for d in ds if d]  # noqa: E731
-        dirs = (sub(info["rpath"]) if not info["runpath"] else []) + ld_lib + sub(info["runpath"]) + sys_dirs
+        path, info, inherited = queue.popleft()
+        own_rpath = sub(info["rpath"], path)
+        dirs = ((own_rpath + inherited) if not info["runpath"] else []) + ld_lib + sub(info["runpath"], path) + sys_dirs
+        chain_rpath = own_rpath + inherited
         for name in info["needed"]:
             hit = res.resolve(name) if "/" in name else next(
                 (r for d in dirs for r in [res.resolve(f"{d.rstrip('/')}/{name}")] if r), None)
@@ -181,7 +193,7 @@ def closure(res, config: dict) -> dict:
                 seen.add(hit)
                 sub_info = _dyn(res.by_path(hit).read())
                 if sub_info:
-                    queue.append((hit, sub_info))
+                    queue.append((hit, sub_info, chain_rpath))
     return {"program": prog, "interpreter": interp, "loaded": loaded, "unresolved": unresolved, "notes": notes}
 
 

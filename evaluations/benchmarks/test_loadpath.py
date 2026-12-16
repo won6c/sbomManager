@@ -74,3 +74,23 @@ def test_missing_program_and_config_shapes(rootfs):
     assert closure(res, {})["notes"] == ["image config has no Entrypoint or Cmd"]
     assert image_config([{"Config": {"Cmd": ["x"]}}]) == {"Cmd": ["x"]}
     assert image_config({"config": {"Cmd": ["y"]}}) == {"Cmd": ["y"]}
+
+
+def test_rpath_is_inherited_and_bad_inputs_do_not_crash(tmp_path):
+    r = tmp_path / "rp"
+    for d in ("opt/lib", "opt/bin", "usr/lib"):
+        (r / d).mkdir(parents=True)
+    _cc(r / "opt/lib/libdeep.so", "int d(void){return 4;}", "-shared", "-fPIC", "-Wl,-soname,libdeep.so")
+    _cc(r / "usr/lib/libmid.so", "int d(void); int m(void){return d();}", "-shared", "-fPIC",
+        "-Wl,-soname,libmid.so", f"-L{r}/opt/lib", "-ldeep")
+    # DT_RPATH (old tags) on the executable only: libmid finds libdeep through it, as glibc does
+    _cc(r / "opt/bin/app", "int m(void); int main(void){return m();}", f"-L{r}/usr/lib", "-lmid",
+        "-Wl,-rpath,/opt/lib", "-Wl,--disable-new-dtags", f"-Wl,-rpath-link,{r}/opt/lib")
+    (r / "usr/lib/libbroken.so").write_bytes(b"\x7fELF\x02\x01\x01" + b"\x00" * 20)
+    res = open_source(f"dir:{r}")
+    cl = closure(res, {"Entrypoint": ["/opt/bin/app"]})
+    assert "/opt/lib/libdeep.so" in cl["loaded"]
+    bad = closure(res, {"Entrypoint": ["sh", "-c", "echo 'unbalanced"]})
+    assert any("could not be parsed" in n for n in bad["notes"])
+    from devsecops.loadpath import _dyn
+    assert _dyn((r / "usr/lib/libbroken.so").read_bytes()) is None

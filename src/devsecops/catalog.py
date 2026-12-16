@@ -275,6 +275,38 @@ def _actual(res, path: str, algo: str) -> str | None:
     return h(res.by_path(real).read()).hexdigest() if real else None
 
 
+def _upstream(version: str) -> str:
+    """1:1.2.13.dfsg-1+deb12u1 -> 1.2.13 (epoch, revision and repack suffixes dropped); apk 1.3.1-r0 -> 1.3.1."""
+    v = version.split(":", 1)[-1].rsplit("-", 1)[0]
+    return re.split(r"[+~]|\.dfsg|\.ds|_", v, maxsplit=1)[0]
+
+
+def _replaced_with(res, path: str, p: Pkg) -> list[dict]:
+    """For a modified ELF file: which library release its version strings name now (presence's hint
+    patterns: zlib, expat, mbedtls). "differs": the package's own library (pre-registered table) now names
+    another release; None when the string belongs to a different library linked into the file."""
+    import json
+    from pathlib import Path
+
+    from .presence import _patterns, version_hint
+    table = json.loads((Path(__file__).with_name("source_to_presence.json")).read_text())
+    own = table.get(p.source or p.name) or (p.source or p.name)      # the package's own library, if any
+    real = res.resolve(path)
+    data = res.by_path(real).read() if real else b""
+    if not data.startswith(b"\x7fELF"):
+        return []
+    out = []
+    for lib in _patterns():
+        h = version_hint(data, lib)
+        if h["status"] == "hint":
+            pkg_up = _upstream(p.source_version or p.version)
+            same = lib == own                                    # compare only with the package's own library
+            out.append({"path": path, "library": lib, "file_says": h["version"], "package_upstream": pkg_up,
+                        "differs": (not (pkg_up == h["version"] or pkg_up.startswith(h["version"] + ".")))
+                        if same else None})
+    return out
+
+
 def verify(res, pkgs: list[Pkg]) -> None:
     exc, inc = _dpkg_cfg(res)
     div = _diversions(res)
@@ -303,6 +335,7 @@ def verify(res, pkgs: list[Pkg]) -> None:
                 r["config_changed"].append(path)   # apk keeps no conffile list: /etc is editable by design
             else:
                 r["modified"].append(path)
+        r["replaced_with"] = [x for path in r["modified"] for x in _replaced_with(res, path, p)]
         if not p.checksums or (r["verified"] + len(r["modified"]) + len(r["config_changed"]) == 0
                                and not r["missing"]):
             r["state"] = "not-checked"           # no checksums, or every listed file was skipped
@@ -353,6 +386,9 @@ def component(p: Pkg, osr: dict) -> dict:
                       f"missing={len(i['missing'])} "
                       f"excluded={i['excluded']} conffiles_skipped={i['skipped_conffiles']} runtime={i['runtime']}"})
         props += [{"name": L.NS + "integrity:modified", "value": x} for x in i["modified"][:20]]
+        props += [{"name": L.NS + "integrity:file_says",
+                   "value": f"{x['path']}: {x['library']} {x['file_says']} (package {x['package_upstream']})"}
+                  for x in i.get("replaced_with", [])[:20]]
     c = {"type": "library", "bom-ref": u, "name": p.name, "version": p.version, "purl": u,
          "evidence": {"occurrences": [{"location": p.db_path}]}, "properties": props}
     if p.licenses:
@@ -384,7 +420,8 @@ def catalog(source: str, do_verify: bool = False) -> tuple[dict, dict]:
         for p in pkgs:
             states[p.integrity["state"]] = states.get(p.integrity["state"], 0) + 1
         summary["integrity"] = dict(sorted(states.items()))
-        summary["modified"] = [{"package": p.name, "version": p.version, "files": p.integrity["modified"][:20]}
+        summary["modified"] = [{"package": p.name, "version": p.version, "files": p.integrity["modified"][:20],
+                                "file_says": p.integrity["replaced_with"][:20]}
                                for p in pkgs if p.integrity["modified"]]
     bom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
            "metadata": {"tools": {"components": [{"type": "application", "name": "devsecops-catalog"}]},

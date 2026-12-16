@@ -102,7 +102,10 @@ Disagreement causes (first rule that applies, PREREG §Q2):
   in between is an inference, not shown by these two snapshots.
 - The 5 rows suppressed by Grype are one CVE, CVE-2023-45853 in `zlib` (one per image), tracker `open`
   with `nodsa`; Grype's matcher hides it (it appears only with `GRYPE_INCLUDE_MATCHER_SUPPRESSIONS=true`).
-- The 23,635 kernel-header skips are in `php:8.3-cli-bookworm`, which installs `linux-libc-dev`: one
-  component against every bookworm entry of source `linux`, skipped as Grype does by default.
+- The 23,635 kernel-header skips are in `php:8.3-cli-bookworm`, which installs `linux-libc-dev`: our
+  raw count before any version check, one component times every bookworm entry of source `linux`,
+  under the registered emulation of Grype's default kernel-header rule. Grype itself lists 2,451 such
+  matches in `ignoredMatches` for this image (those that also satisfy the version constraint).
+  (Wording corrected 2026-12-16 after Codex's results review; numbers unchanged.)
 - The end-of-life pairing registered in advance (wont-fix ours, not-fixed Grype) did not occur on
   these images.

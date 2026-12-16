@@ -53,9 +53,10 @@ class FileRef:
 class Resolver:
     """All regular files of a source, looked up by path or basename."""
 
-    def __init__(self, files: list[FileRef], description: str):
+    def __init__(self, files: list[FileRef], description: str, links: dict[str, str] | None = None):
         self.files = files
         self.description = description
+        self.links = links or {}            # symlink path -> target as stored (absolute or relative)
         self._by_path = {f.location.path: f for f in files}
 
     def __iter__(self) -> Iterator[FileRef]:
@@ -70,13 +71,44 @@ class Resolver:
     def by_basename(self, name: str) -> list[FileRef]:
         return [f for f in self.files if f.location.path.rsplit("/", 1)[-1] == name]
 
+    def resolve(self, path: str, max_hops: int = 40, follow_last: bool = True) -> str | None:
+        """Follow symlinks inside the source, component by component (e.g. /bin -> usr/bin on a
+        merged-/usr system). Returns the path of a regular file, or None. Never leaves the source.
+        follow_last=False: when the last component is itself a symlink, return that link's path."""
+        parts = [p for p in path.split("/") if p and p != "."]
+        done: list[str] = []
+        hops = 0
+        while parts:
+            name = parts.pop(0)
+            if name == "..":
+                if done:
+                    done.pop()
+                continue
+            cur = "/" + "/".join(done + [name])
+            target = self.links.get(cur)
+            if target is not None and not parts and not follow_last:
+                return cur
+            if target is None:
+                done.append(name)
+                continue
+            hops += 1
+            if hops > max_hops:
+                return None
+            if target.startswith("/"):
+                done = []
+            parts = [p for p in target.split("/") if p and p != "."] + parts
+        full = "/" + "/".join(done)
+        return full if full in self._by_path else None
+
 
 def _disk_file(real: Path, inside: str) -> FileRef:
     return FileRef(Location(inside), real.stat().st_size, lambda: real.read_bytes())
 
 
-def open_source(spec: str) -> Resolver:
-    """'dir:PATH', 'file:PATH', 'tar:PATH', or a bare path (type inferred)."""
+def open_source(spec: str, hardlinks: bool = False) -> Resolver:
+    """'dir:PATH', 'file:PATH', 'tar:PATH', or a bare path (type inferred).
+    hardlinks=True also lists tar hard-link members as files (package checks need every listed path;
+    off by default so that existing scans see the same file set as before)."""
     kind, _, path = spec.partition(":") if spec.split(":", 1)[0] in ("dir", "file", "tar") \
         else ("", "", spec)
     p = Path(path)
@@ -85,23 +117,28 @@ def open_source(spec: str) -> Resolver:
     if kind == "file":
         return Resolver([_disk_file(p, "/" + p.name)], f"file:{p.name}")
     if kind == "dir":
-        files = []
-        for root, _, names in os.walk(p):
-            for n in names:
+        files, links = [], {}
+        for root, dirs, names in os.walk(p):
+            for n in names + [d for d in dirs if (Path(root) / d).is_symlink()]:
                 real = Path(root) / n
                 st = real.lstat()
-                if stat.S_ISREG(st.st_mode) and st.st_size <= MAX_FILE:
-                    files.append(_disk_file(real, "/" + str(real.relative_to(p))))
+                inside = "/" + str(real.relative_to(p))
+                if stat.S_ISLNK(st.st_mode):
+                    links[inside] = os.readlink(real)
+                elif stat.S_ISREG(st.st_mode) and st.st_size <= MAX_FILE:
+                    files.append(_disk_file(real, inside))
         files.sort(key=lambda f: f.location.path)
-        return Resolver(files, f"dir:{p.name}")
+        return Resolver(files, f"dir:{p.name}", links)
     if kind == "tar":
         tf = tarfile.open(p)
-        files = []
+        files, links = [], {}
         for m in tf.getmembers():
-            if m.isreg() and m.size <= MAX_FILE:
-                inside = "/" + m.name.lstrip("./").lstrip("/")
+            inside = "/" + m.name.lstrip("./").lstrip("/")
+            if m.issym():
+                links[inside.rstrip("/")] = m.linkname
+            elif (m.isreg() or (hardlinks and m.islnk())) and m.size <= MAX_FILE:
                 files.append(FileRef(Location(inside), m.size,
                                      (lambda m=m: tf.extractfile(m).read())))
         files.sort(key=lambda f: f.location.path)
-        return Resolver(files, f"tar:{p.name}")
+        return Resolver(files, f"tar:{p.name}", links)
     raise ValueError(f"unknown source type {kind}")

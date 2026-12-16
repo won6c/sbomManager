@@ -8,6 +8,7 @@ import importlib
 import sys
 
 STEPS = {
+    "catalog": "packages from dpkg/apk/python databases, without Syft (+ --verify file integrity)",
     "presence": "static libraries inside ELF files (binsbom presence DB)",
     "buildinfo": "self-reported build records (linker map + dpkg), review-only",
     "merge": "Syft SBOM + presence + build records -> artifact SBOM and the scanner's input",

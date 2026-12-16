@@ -15,8 +15,8 @@ evaluations/debmatch notes):
   open                            affected, not-fixed
   undetermined                    listed apart, never counted as affected
   TEMP-* ids                      listed apart (no CVE id; Grype drops them)
-  kernel headers (linux-libc-dev, linux-headers-*) against source linux: not matched, as Grype's
-                                  default match-upstream-kernel-headers: false
+  kernel headers: not matched, with Grype 0.122.1's own rules for its default
+                                  match-upstream-kernel-headers: false (KERNEL_HEADER_RULES)
 Alpine: affected when the package version < a secfixes version (apk order). secdb lists fixes only:
 an unfixed Alpine vulnerability is not in it, so "no match" is not "not vulnerable".
 
@@ -38,7 +38,16 @@ from .versions import apk_compare, dpkg_compare, sort_key
 DEBIAN_CODENAMES = {"10": "buster", "11": "bullseye", "12": "bookworm", "13": "trixie", "14": "forky"}
 URGENCY_SEVERITY = {"unimportant": "Negligible", "low": "Low", "low**": "Low", "medium": "Medium",
                     "medium**": "Medium", "high": "High", "high**": "High"}
-KERNEL_HEADERS = re.compile(r"^(linux-libc-dev|linux-headers-.*|linux-kbuild-.*)$")
+# Grype 0.122.1 ignoreLinuxKernelHeaders (cmd/grype/cli/commands/root.go), deb rules: (binary name, upstream
+# name), both full regex matches, applied to indirect (upstream) matches only.
+KERNEL_HEADER_RULES = [(re.compile(r"linux(-.*)?-headers-.*"), re.compile(r"linux.*")),
+                       (re.compile(r"linux-libc-dev"), re.compile(r"linux")),
+                       (re.compile(r"linux-kbuild-.*"), re.compile(r"linux.*"))]
+
+
+def kernel_header(name: str, src: str) -> bool:
+    return bool(name and src and name != src and any(
+        n.fullmatch(name) and u.fullmatch(src) for n, u in KERNEL_HEADER_RULES))
 TRACKER_URL = "https://security-tracker.debian.org/tracker/data/json"
 SECDB_URL = "https://secdb.alpinelinux.org/v{branch}/{repo}.json"
 
@@ -128,7 +137,7 @@ def _match_deb(c, db, out):
     src, srcver = _source(c["purl"], c["name"], c["version"])
     ns = f"debian:distro:debian:{ver.split('.')[0]}"
     for cve, e in sorted(db["deb"][rel].get(src, {}).items()):
-        if src == "linux" and KERNEL_HEADERS.match(c["name"]):
+        if kernel_header(c["name"], src):
             out["kernel_headers"] += 1
             continue
         st, fv = e["status"], e["fixed_version"]
@@ -250,7 +259,7 @@ def _cause(side, key, om, gm, ignored, recs, db) -> str:
         return "source-mapping"
     if db is None:
         return "unexplained"
-    if gm["artifact"].get("type") == "deb" and src == "linux" and KERNEL_HEADERS.match(key[0] or ""):
+    if gm["artifact"].get("type") == "deb" and kernel_header(key[0], src):
         return "interpretation"                       # our kernel-headers rule
     ours = _our_entry(db, gm, src, vid)
     if ours is None:

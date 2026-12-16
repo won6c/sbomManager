@@ -240,6 +240,9 @@ def freeze():
     snap = freeze_snapshot(images)
     if {k: snap["grype_db"][k] for k in GRYPE_DB_WANT} != GRYPE_DB_WANT:
         sys.exit(f"refusing: Grype DB in {GRYPE_VOLUME} is {snap['grype_db']}")
+    snap["grype_db_file"] = grype_db_file_stats()
+    if snap["grype_db_file"]["rows"] != snap["grype_db_file"]["raw_rows"]:
+        sys.exit(f"refusing: duplicate (package, id) rows in the Grype DB: {snap['grype_db_file']}")
     snap["frozen_at_commit"] = subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"],
                                               capture_output=True, text=True).stdout.strip()
     f.write_text(json.dumps(snap, indent=2) + "\n")
@@ -344,32 +347,52 @@ with open("/db/6/vulnerability.db", "rb") as f:
     for b in iter(lambda: f.read(1 << 20), b""):
         h.update(b)
 recs = grype_records("/db/6/vulnerability.db", "debian", "12")
+import sqlite3
+con = sqlite3.connect("file:/db/6/vulnerability.db?mode=ro&immutable=1", uri=True)
+raw = 0
+for t in ("affected_package_handles", "unaffected_package_handles"):
+    raw += con.execute(f"select count(*) from {t} where operating_system_id in "
+                       "(select id from operating_systems where name='debian' and major_version='12')").fetchone()[0]
+if sys.argv[3] == "stats":
+    print(json.dumps({"sha256": h.hexdigest(), "rows": len(recs), "raw_rows": raw}))
+    sys.exit(0)
 with open("/out/grype_records.jsonl", "w") as f:
     for (pkg, vid), r in sorted(recs.items()):
         f.write(json.dumps({"pkg": pkg, "id": vid, **r}) + "\n")
 with open("/out/grype_db_file.json", "w") as f:
-    json.dump({"sha256": h.hexdigest(), "rows": len(recs)}, f)
+    json.dump({"sha256": h.hexdigest(), "rows": len(recs), "raw_rows": raw}, f)
 import os
 for n in ("grype_records.jsonl", "grype_db_file.json"):
     os.chown("/out/" + n, int(sys.argv[1]), int(sys.argv[2]))
 """
 
 
-def dump_grype_records(A: Path, log):
+def grype_db_file_stats() -> dict:
+    """sha256 of the SQLite file and its Debian 12 row counts (unique keys and raw rows), read in place."""
+    r = subprocess.run(["docker", "run", "--rm", "--network", "none", "-v", f"{GRYPE_VOLUME}:/db:ro",
+                        "-v", f"{REPO / 'src'}:/src:ro", PY_IMAGE, "python", "-I", "-c", DUMP_PY, "0", "0", "stats"],
+                       capture_output=True, text=True, check=True)
+    return json.loads(r.stdout)
+
+
+def dump_grype_records(A: Path, fz: dict, log):
     """Read the Debian 12 rows of the frozen DB in place (volume mounted read-only), with the frozen
     vulnmatch.grype_records, in a pinned Python container: the 3.8 GB file is never copied."""
     # root inside the container: the volume's db directory is root-only (mounted read-only); outputs are
     # handed back to the calling user
     _run(["docker", "run", "--rm", "--network", "none", "-v", f"{GRYPE_VOLUME}:/db:ro",
           "-v", f"{REPO / 'src'}:/src:ro", "-v", f"{A}:/out", PY_IMAGE, "python", "-I", "-c", DUMP_PY,
-          str(os.getuid()), str(os.getgid())], log)
+          str(os.getuid()), str(os.getgid()), "dump"], log)
+    got = load(A / "grype_db_file.json")
+    if got != fz["grype_db_file"]:
+        raise RuntimeError(f"Grype DB file differs from the freeze: {got} vs {fz['grype_db_file']}")
 
 
 def run_q2(A: Path, fz: dict, log):
     from devsecops.vulnmatch import build_db, match
     db = build_db(load(TRACKER), None, ("bookworm",), [{"file": str(TRACKER), "sha256": fz["tracker_sha256"]}])
     (A / "ourdb.json").write_text(json.dumps(db))
-    dump_grype_records(A, log)
+    dump_grype_records(A, fz, log)
     U = f"{os.getuid()}:{os.getgid()}"
     for i, ref in enumerate(IMAGES):
         D = A / "q2" / f"img{i}"
@@ -391,14 +414,21 @@ def run_q2(A: Path, fz: dict, log):
 
 
 def run():
-    fz = check_freeze()
+    """The attempt is allocated and logged before anything is opened; the freeze check is the first step
+    inside it, so a failed preflight is a failed, reported attempt."""
     n, A = next_attempt()
-    _log_attempt({"event": "start", "attempt": n, "time": time.time(), "commit": fz["frozen_at_commit"],
-                  "freeze_sha256": sha(HERE / "FREEZE_debmatch.json"), "argv": sys.argv})
+    fz_path = HERE / "FREEZE_debmatch.json"
+    _log_attempt({"event": "start", "attempt": n, "time": time.time(),
+                  "freeze_sha256": sha(fz_path) if fz_path.exists() else None, "argv": sys.argv})
     A.mkdir(parents=True)
     rc = 0
     with open(A / "run.log", "w") as log:
         try:
+            try:
+                fz = check_freeze()
+            except SystemExit as e:
+                raise RuntimeError(f"preflight: {e}") from None
+            print(json.dumps({"commit": fz["frozen_at_commit"]}), file=log, flush=True)
             run_q1(A, log)
             run_q2(A, fz, log)
         except DockerDaemonError as e:
@@ -436,36 +466,66 @@ def _searched(m: dict) -> str | None:
     return ((m.get("matchDetails") or [{}])[0].get("searchedBy") or {}).get("package", {}).get("name")
 
 
-def split_linux(doc: dict) -> tuple[dict, int]:
-    """Matches whose searched source is `linux` are reported apart (PREREG); returns (doc without them, count)."""
-    keep, n = [], 0
-    for m in doc.get("matches", []):
-        if _searched(m) == "linux":
-            n += 1
-        else:
-            keep.append(m)
-    return {**doc, "matches": keep}, n
+NS = "debian:distro:debian:12"
 
 
-def deb12(doc: dict) -> int:
-    return sum(1 for m in doc.get("matches", []) if m.get("artifact", {}).get("type") == "deb"
-               and m["vulnerability"].get("namespace") == "debian:distro:debian:12")
+def unit(matches: list) -> list:
+    """The registered unit: artifact type deb, namespace exactly debian:distro:debian:12."""
+    return [m for m in matches or [] if m.get("artifact", {}).get("type") == "deb"
+            and m.get("vulnerability", {}).get("namespace") == NS]
 
 
-def q2_image(ours: dict, grype: dict, recs: dict, db: dict) -> dict:
+def _keys(ms: list) -> set:
+    return {(m["artifact"].get("name"), m["artifact"].get("version"), m["vulnerability"]["id"]) for m in ms}
+
+
+def split_linux(ms: list) -> tuple[list, int]:
+    """Matches whose searched source is `linux` are reported apart (PREREG); returns (the rest, unique keys apart)."""
+    keep = [m for m in ms if _searched(m) != "linux"]
+    return keep, len(_keys([m for m in ms if _searched(m) == "linux"]))
+
+
+def q2_image(ours: dict, grype: dict, recs: dict, db: dict, inclusive: bool = False) -> dict:
+    """Registered table (inclusive=False): TEMP ids and the linux source set apart. Sensitivity table
+    (inclusive=True): our TEMP rows and linux matches included on both sides. Every column counts unique
+    keys; the identities ours = both + ours-only + suppressed and grype = both + grype-only are asserted."""
     from devsecops.vulnmatch import compare
-    o, ol = split_linux(ours)
-    g, gl = split_linux(grype)
-    gi, _ = split_linux({"matches": grype.get("ignoredMatches", [])})
-    c = compare(o, {**g, "ignoredMatches": gi["matches"]}, recs, db)
+    o = unit(ours.get("matches")) + (unit(ours.get("temp")) if inclusive else [])
+    g, gi = unit(grype.get("matches")), unit(grype.get("ignoredMatches"))
+    ol = gl = 0
+    if not inclusive:
+        o, ol = split_linux(o)
+        g, gl = split_linux(g)
+        gi, _ = split_linux(gi)
+    c = compare({"matches": o}, {"matches": g, "ignoredMatches": gi}, recs, db)
     sup = sum(1 for r in c["disagreements"] if r["cause"] == "grype-suppressed")
-    return {"ours_matches": len(o["matches"]), "grype_deb12": deb12(g), "both": c["both"],
-            "ours_only": c["ours_only"] - sup, "suppressed": sup, "grype_only": c["grype_only"],
+    no, ng = len(_keys(o)), len(_keys(g))
+    if no != c["both"] + c["ours_only"] or ng != c["both"] + c["grype_only"]:
+        raise ValueError(f"count identity broken: ours {no}, grype {ng}, {c['both']}/{c['ours_only']}/{c['grype_only']}")
+    return {"ours": no, "grype": ng, "both": c["both"], "ours_only": c["ours_only"] - sup, "suppressed": sup,
+            "grype_only": c["grype_only"], "dup_rows": (len(o) - no) + (len(g) - ng),
             "causes": {k: v for k, v in c["causes"].items() if k != "ours-only:grype-suppressed"},
             "fix_pairs": c["fix_state_pairs_on_agreement"], "linux_ours": ol, "linux_grype": gl,
             "temp": len(ours.get("temp", [])), "undetermined": len(ours.get("undetermined", [])),
             "not_assessed": len(ours.get("not_assessed", [])), "kernel_headers": ours.get("kernel_headers", 0),
             "unexplained": [r for r in c["disagreements"] if r["cause"] == "unexplained"]}
+
+
+DISCLOSURES = [
+    "1. The matching rules were fixed after comparing every Debian 12 record of the same frozen Grype DB with the "
+    "tracker snapshot; the five images only select package/version combinations from that inspected record set. "
+    "Q2 is a locked descriptive agreement study on images not used in development, not an independent validation "
+    "of the rules, and not an accuracy figure. Grype is not ground truth.",
+    "2. The first 300 sampled Q1 pairs were compared in a pre-freeze dry run (all agreed).",
+    "3. The 1,225 edge pairs were written and used during development (reported apart). The 3,000-pair "
+    "`dpkg_random.txt` check (seeded generator, not tracker versions) runs in the unit tests and passed; it did "
+    "not lead to any change of the dpkg code.",
+    "4. Image set amended from the plan before any measurement pull: `debian:12-slim` (same tag as the development "
+    "image) and `python:3.12-slim-bookworm` (used in a development cross-check) were replaced by "
+    "`ruby:3.3-slim-bookworm` and `php:8.3-cli-bookworm`. No other candidate was resolved or inspected.",
+    "5. Dry runs of the Q2 mechanics used only the development image `debian@sha256:e67eeead…`.",
+    "6. TEMP ids and the `linux` source were set apart after their size was known; the sensitivity table includes them.",
+]
 
 
 # ------------------------------------------------------------------ score
@@ -505,10 +565,8 @@ def score():
             sys.exit(f"refusing: {rel} is not in raw_manifest.json")
         return A / rel
     L = ["# Results: Debian matcher", "",
-         "Pre-registered in PREREG_debmatch.md; inputs frozen in FREEZE_debmatch.json. The matching rules were fixed "
-         "after comparing every Debian 12 record of the same frozen Grype DB with the tracker; Q2 is an agreement "
-         "analysis on five images not used in development, not an accuracy figure. Grype is not ground truth.", "",
-         f"Attempts: {json.dumps(_attempts())}", ""]
+         "Pre-registered in PREREG_debmatch.md; inputs frozen in FREEZE_debmatch.json. Disclosures (fixed before the run):",
+         "", *DISCLOSURES, "", f"Attempts: {json.dumps(_attempts())}", ""]
     if e["exit"] != 0:
         L.append(f"**Attempt {n} failed (exit {e['exit']}).** See attempt-{n}/run.log. Nothing below is scored.")
         (HERE / "RESULTS_debmatch.md").write_text("\n".join(L) + "\n")
@@ -524,7 +582,8 @@ def score():
     t = q1_table([(p[0], p[1], o[2], u[2]) for p, o, u in zip(pairs, orc, ours)], split["sampled"])
     L += ["## Q1. dpkg version ordering (truth: `dpkg --compare-versions`, "
           f"dpkg {rd('q1/dpkg_version.txt').read_text().strip()} in {ORACLE_IMAGE[:19]}…)", "",
-          f"- Sampled pairs (not seen in development): agree {_r(t['sampled']['agree'], t['sampled']['n'])}; "
+          f"- Sampled pairs (tracker versions; the first {PEEKED} were compared in a dry run): agree "
+          f"{_r(t['sampled']['agree'], t['sampled']['n'])}; "
           f"dpkg relations {t['sampled']['oracle']}",
           f"- The same without the first {PEEKED} pairs (compared in a pre-freeze dry run): agree "
           f"{_r(t['unpeeked']['agree'], t['unpeeked']['n'])}",
@@ -540,33 +599,37 @@ def score():
     for l in rd("grype_records.jsonl").read_text().splitlines():
         r = json.loads(l)
         recs[(r["pkg"], r["id"])] = r
-    L += ["", "## Q2. Agreement with Grype (unit: image, binary package, version, vulnerability id)", "",
-          "| image | ours | Grype (debian:12) | both | ours only | Grype only | suppressed by Grype | linux src ours/Grype | TEMP | undetermined | not assessed | kernel headers |",
-          "|---|---|---|---|---|---|---|---|---|---|---|---|"]
-    tot: Counter = Counter()
-    causes: Counter = Counter()
-    fix: Counter = Counter()
-    unexpl = []
-    for i, ref in enumerate(IMAGES):
-        q = q2_image(load(rd(f"q2/img{i}/ours.json")), load(rd(f"q2/img{i}/grype.json")), recs, db)
-        dig = load(rd(f"q2/img{i}/image.json"))["digest"]
-        L.append(f"| {ref} (`{dig.split('@')[-1][:19]}…`) | {q['ours_matches']} | {q['grype_deb12']} | {q['both']} | "
-                 f"{q['ours_only']} | {q['grype_only']} | {q['suppressed']} | {q['linux_ours']}/{q['linux_grype']} | "
-                 f"{q['temp']} | {q['undetermined']} | {q['not_assessed']} | {q['kernel_headers']} |")
-        for k in ("ours_matches", "grype_deb12", "both", "ours_only", "grype_only", "suppressed"):
-            tot[k] += q[k]
-        causes.update(q["causes"])
-        fix.update(q["fix_pairs"])
-        unexpl += [{"image": ref, **r} for r in q["unexplained"]]
-    L.append(f"| **total** | {tot['ours_matches']} | {tot['grype_deb12']} | {tot['both']} | {tot['ours_only']} | "
-             f"{tot['grype_only']} | {tot['suppressed']} | | | | | |")
-    L += ["", "Disagreement causes (first rule that applies, PREREG §Q2):", "", "| side:cause | count |", "|---|---|"]
-    L += [f"| {k} | {v} |" for k, v in sorted(causes.items())] or ["| none | 0 |"]
-    L += ["", "Fix state on agreed matches (ours | Grype):", "", "| pair | count |", "|---|---|"]
-    L += [f"| {k} | {v} |" for k, v in sorted(fix.items())]
-    L += ["", "Unexplained rows (each needs a written judgement from the tracker entry and the Grype record; "
-          "judgements are added below this list in a separate, dated section, not edited into it):", ""]
-    L += [f"- {r['image']}: {r['side']} {r['package']} {r['version']} {r['id']}" for r in unexpl] or ["- none"]
+    COLS = ["ours", "grype", "both", "ours_only", "grype_only", "suppressed", "dup_rows", "linux_ours", "linux_grype",
+            "temp", "undetermined", "not_assessed", "kernel_headers"]
+    docs = [(ref, load(rd(f"q2/img{i}/ours.json")), load(rd(f"q2/img{i}/grype.json")),
+             load(rd(f"q2/img{i}/image.json"))["digest"]) for i, ref in enumerate(IMAGES)]
+    for inclusive in (False, True):
+        title = ("## Q2. Agreement with Grype (registered table; unit: image, binary package, version, id; "
+                 "namespace debian:distro:debian:12)") if not inclusive else \
+                "## Q2 sensitivity: TEMP ids and the linux source included"
+        cols = COLS if not inclusive else ["ours", "grype", "both", "ours_only", "grype_only", "suppressed"]
+        L += ["", title, "", "| image | " + " | ".join(cols) + " |", "|---" * (len(cols) + 1) + "|"]
+        tot: Counter = Counter()
+        causes: Counter = Counter()
+        fix: Counter = Counter()
+        unexpl = []
+        for ref, o, g, dig in docs:
+            q = q2_image(o, g, recs, db, inclusive)
+            L.append(f"| {ref} (`{dig.split('@')[-1][:19]}…`) | " + " | ".join(str(q[k]) for k in cols) + " |")
+            tot.update({k: q[k] for k in cols})
+            causes.update(q["causes"])
+            fix.update(q["fix_pairs"])
+            unexpl += [{"image": ref, **r} for r in q["unexplained"]]
+        L.append("| **total** | " + " | ".join(str(tot[k]) for k in cols) + " |")
+        L += ["", "Disagreement causes (first rule that applies, PREREG §Q2):", "", "| side:cause | count |", "|---|---|"]
+        L += [f"| {k} | {v} |" for k, v in sorted(causes.items())] or ["| none | 0 |"]
+        if inclusive:
+            continue
+        L += ["", "Fix state on agreed matches (ours | Grype):", "", "| pair | count |", "|---|---|"]
+        L += [f"| {k} | {v} |" for k, v in sorted(fix.items())]
+        L += ["", "Unexplained rows (each needs a written judgement from the tracker entry and the Grype record; "
+              "judgements are added below this list in a separate, dated section, not edited into it):", ""]
+        L += [f"- {r['image']}: {r['side']} {r['package']} {r['version']} {r['id']}" for r in unexpl] or ["- none"]
     (HERE / "RESULTS_debmatch.md").write_text("\n".join(L) + "\n")
     print("\n".join(L[:12]))
 

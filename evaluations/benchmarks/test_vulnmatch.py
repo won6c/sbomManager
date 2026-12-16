@@ -134,3 +134,14 @@ def test_compare_grype_only_causes_use_our_db():
     assert causes == {"CVE-SAME": "unexplained", "CVE-VAL": "data-value", "CVE-ZERO": "data-value",
                       "CVE-UND": "interpretation", "CVE-NONE": "data-coverage"}
     assert {r["cause"] for r in compare({"matches": []}, grype)["disagreements"]} == {"unexplained"}
+
+
+def test_kernel_header_rules_follow_grype():
+    from devsecops.vulnmatch import kernel_header
+    assert kernel_header("linux-libc-dev", "linux") and not kernel_header("linux-libc-dev", "linux-signed-amd64")
+    assert kernel_header("linux-headers-6.1.0-28-amd64", "linux")
+    assert kernel_header("linux-headers-6.1.0-28-common", "linux-signed-amd64")
+    assert kernel_header("linux-kbuild-6.1", "linux")
+    assert kernel_header("linux-rt-headers-6.1", "linux")             # linux(-.*)?-headers-.*
+    assert not kernel_header("linux-image-6.1.0-28-amd64", "linux")
+    assert not kernel_header("linux-headers-x", "linux-headers-x")     # direct match: Grype does not ignore it

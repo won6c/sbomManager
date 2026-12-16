@@ -1,7 +1,8 @@
 # Pre-registration: Debian 12 matcher (vulnmatch) — version ordering and agreement with Grype
 
 Status: **draft, not frozen, not run.** Plan: `plan_debian_matcher_v1.md` rev3 (outside the repository),
-reviewed by an auditor (rev1), re-checked against the full frozen Grype DB (rev2) and by a critic (rev3).
+reviewed by an auditor (rev1), re-checked against the full frozen Grype DB (rev2), by a critic (rev3),
+and this package by a critic (Go) and Codex (No-go → all findings applied, rev4; see the plan §10).
 Implementation under test: `src/devsecops/vulnmatch.py` (Debian path `_match_deb`, `compare`, `_cause`)
 and `src/devsecops/versions.py` (`dpkg_compare`).
 
@@ -15,23 +16,30 @@ and `src/devsecops/versions.py` (`dpkg_compare`).
 ## Disclosures (fixed now; RESULTS repeats them)
 
 1. The matching rules were fixed **after** comparing every Debian 12 record of the same frozen Grype DB
-   (77,700 rows) with the tracker snapshot (78,724 bookworm entries). Agreement at the data level is
-   therefore not claimed; Q2 measures match-level agreement on images not used in development.
+   (77,700 rows) with the tracker snapshot (78,724 bookworm entries). The five images only select
+   package/version combinations from that already-inspected record set, so Q2 is a locked descriptive
+   agreement study on images not used in development: not an independent validation of the rules, and
+   data-level agreement is not claimed.
 2. A pre-freeze dry run of the Q1 oracle compared the **first 300 sampled pairs** (all agreed) to check
    the container mechanics. RESULTS gives sampled-pair agreement with and without those 300.
 3. The edge pairs (`evaluations/benchmarks/fixtures/versions/dpkg_edge.txt`, 1,225) were written and
    used during development; the apk ordering was corrected against them. They are reported apart.
+   The 3,000-pair `dpkg_random.txt` check (seeded generator, not tracker versions) runs in the unit tests
+   and passed; it did not lead to any change of the dpkg code.
 4. **Image set amended from the plan**: the plan listed `debian:12-slim` and `python:3.12-slim-bookworm`.
    The first is the same tag as the development image (`e67eeead…`), the second was used for a
    development cross-check. Both are replaced by `ruby:3.3-slim-bookworm` and `php:8.3-cli-bookworm`
-   before anything was pulled for measurement.
+   before anything was pulled for measurement. No other candidate image was resolved or inspected.
 5. Dry runs of the Q2 mechanics used only the development image `debian@sha256:e67eeead…`.
+6. TEMP ids and the `linux` source are set apart in the registered table after their size was known
+   (879 TEMP entries; 23,635 `linux` entries). A sensitivity table that includes both is registered too.
 
 ## Run rules
 
-- **One run root**, fixed now: `~/work/debmatch_run/` (outside the repository). `attempts.jsonl` is
-  created atomically (O_EXCL) before any measured input is opened; one line per attempt start/end
-  (time, code commit, FREEZE sha256, command, exit). Every attempt is kept and reported, failed ones
+- **One run root**, fixed now: `~/work/debmatch_run/` (outside the repository). The attempt is
+  allocated and its start line written to `attempts.jsonl` (created atomically, O_EXCL) **before anything
+  is opened**; the freeze check is the first step inside the attempt, so a failed preflight is a failed,
+  reported attempt. One line per attempt start/end (time, FREEZE sha256, command, exit). Every attempt is kept and reported, failed ones
   included. Each attempt writes `attempt-<n>/`; an existing one is refused. Only a Docker daemon error
   (exit 125) allows one more attempt; any other failure ends the measurement and is reported as failed.
 - When an attempt finishes, every raw output is hashed into `attempt-<n>/raw_manifest.json` and that
@@ -45,7 +53,9 @@ and `src/devsecops/versions.py` (`dpkg_compare`).
   the oracle image `debian@sha256:e67eeead…ce0e`; the query image `python@sha256:44cf1793…`; the five
   measured image digests (pulled once at freeze, nothing scanned then); the seed and the sha256 of the
   generated pair list; the Grype DB (`grype-db-measure`, built 2026-12-15T06:25:18Z, schema v6.1.10,
-  archive checksum as recorded).
+  archive checksum as recorded) **and the SQLite file itself**: its sha256 and its Debian 12 row counts
+  (unique (package, id) keys and raw rows, which must be equal) are frozen and re-checked when the
+  attempt reads it.
 - All tool containers run with `--network none`; Grype with `GRYPE_DB_AUTO_UPDATE=false`.
 - **A change to the matcher, the ordering code, the causes or the scorer after any attempt is not an
   amendment:** it is a new, separately numbered pre-registration and freeze, reported next to this one.
@@ -64,7 +74,9 @@ tracker snapshot, without whitespace, deduplicated, sorted (12,488 strings at pl
 epoch), `none` (no other tag).
 
 **Pairs** (`make_pairs`, seed 20270109): for each of the 21 unordered tag strata, up to 500 ordered pairs
-(a ≠ b) with one version in each tag (all of them when at most 2,000 exist), order of a/b random; then
+(a ≠ b) with one version in each tag. When the two tag pools give at most 2,000 candidate pairs, all
+candidates are enumerated and shuffled and the first 500 not already chosen are taken; otherwise 500
+random draws (at most 25,000 tries). Order of a/b random; then
 uniform random pairs from the whole pool until 20,000 unique pairs. Then the 1,225 edge pairs.
 
 **Truth**: in the oracle container, `dpkg --compare-versions a lt b` (exit 0 → `<`; exit other than 0/1
@@ -89,8 +101,10 @@ built by `build_db` from the frozen tracker snapshot (bookworm). Grype's Debian 
 per attempt from the frozen DB file in place (volume mounted read-only) with the frozen
 `vulnmatch.grype_records`; the DB file's sha256 and row count are recorded.
 
-**Unit**: (image, binary package name, version, vulnerability id); distro matches only (namespace
-`<distro>:distro:…`, artifact type deb). The Grype column also reports how many are `debian:distro:debian:12`.
+**Unit**: (image, binary package name, version, vulnerability id), artifact type `deb`, namespace exactly
+`debian:distro:debian:12`, on both sides; every column counts unique keys (duplicate rows are counted
+once and their number reported). The scorer asserts ours = both + ours only + suppressed and
+Grype = both + Grype only; a broken identity stops scoring.
 
 **Set apart, never in the agreement counts**: matches whose searched source is `linux` (each side's
 count shown); our `TEMP-` ids, `undetermined` entries, `not assessed` components and kernel-header
@@ -103,19 +117,25 @@ only on evidence; when both data sets hold the same record and the tools still d
 - ours-only: `source-mapping` (Grype DB has the id under the binary name, not under our source name) →
   `data-coverage` (no Grype DB row for (our source, id)) → `data-value` (the Grype row is unaffected or
   its fixed version differs from ours) → `unexplained`.
-- grype-only: `source-mapping` (Grype's searched name ≠ our source name) → `interpretation` (our rule
-  deliberately does not count it: tracker `undetermined`, kernel headers) → `data-coverage` (no entry in
-  our tracker snapshot for (source, id)) → `data-value` (tracker `fixed_version` is `0` or differs from
+- grype-only: `source-mapping` (Grype's searched name ≠ our source name) → `interpretation`, kernel
+  header → `data-coverage` (no entry in our tracker snapshot for (source, id)) → `interpretation`,
+  tracker `undetermined` → `data-value` (tracker `fixed_version` is `0` or differs from
   Grype's) → `unexplained`.
 - Expected and listed now: open + `end-of-life` entries are reported by both (wont-fix ours, not-fixed
   Grype; 569 such records in the DB) and appear in the fix-state table, not as disagreements.
 
-**Report**: per image and total: ours, Grype (debian:12), both, ours only, Grype only, suppressed by
-Grype, linux (ours/Grype), TEMP, undetermined, not assessed, kernel headers; causes by side; fix-state
+**Kernel headers** follow Grype 0.122.1's own ignore rules for its default
+`match-upstream-kernel-headers: false` (`cmd/grype/cli/commands/root.go`, `ignoreLinuxKernelHeaders`):
+binary name `linux(-.*)?-headers-.*` or `linux-kbuild-.*` with upstream `linux.*`, or `linux-libc-dev`
+with upstream `linux`, full matches, indirect (upstream) matches only (`vulnmatch.kernel_header`).
+
+**Report**: per image and total: ours, Grype, both, ours only, Grype only, suppressed by Grype,
+duplicate rows, linux (ours/Grype), TEMP, undetermined, not assessed, kernel headers; causes by side; fix-state
 pairs on agreed matches; the list of `unexplained` rows. A written judgement per unexplained row (from
 the tracker entry and the Grype record) goes in a separate dated section below that list, never edited
-into it.
+into it. **Sensitivity table** (registered): the same with our TEMP rows and the `linux` source included
+on both sides (ours, Grype, both, ours only, Grype only, suppressed; causes).
 
-**Wording in RESULTS**: first lines repeat disclosure 1 and "Grype is not ground truth; this is an
+**Wording in RESULTS**: the first lines repeat all six disclosures, including "Grype is not ground truth; this is an
 agreement analysis, not an accuracy figure." No claim beyond Debian 12, these five images and this
 tracker / DB snapshot pair.

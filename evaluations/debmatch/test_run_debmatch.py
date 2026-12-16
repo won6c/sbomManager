@@ -52,21 +52,32 @@ def _m(name, ver, vid, src, state="fixed", ns="debian:distro:debian:12"):
             "matchDetails": [{"searchedBy": {"package": {"name": src, "version": ver}}}]}
 
 
-def test_q2_image_separates_linux_and_suppressed():
+def _fixture():
     ours = {"matches": [_m("a", "1", "CVE-1", "asrc"), _m("a", "1", "CVE-2", "asrc"), _m("a", "1", "CVE-3", "asrc"),
-                        _m("linux-libc-dev", "6", "CVE-K", "linux")],
-            "temp": [{}], "undetermined": [{}, {}], "not_assessed": [], "kernel_headers": 4}
+                        _m("a", "1", "CVE-3", "asrc"),                       # duplicate row: counted once
+                        _m("linux-image", "6", "CVE-K", "linux"), _m("z", "1", "CVE-Z", "z", ns="debian:distro:debian:11")],
+            "temp": [_m("a", "1", "TEMP-0000000-AB", "asrc")], "undetermined": [{}, {}], "not_assessed": [],
+            "kernel_headers": 4}
     grype = {"matches": [_m("a", "1", "CVE-1", "asrc"), _m("b", "1", "CVE-9", "bsrc"),
-                         _m("a", "1", "CVE-N", "asrc", ns="nvd:cpe")],
+                         _m("a", "1", "CVE-N", "asrc", ns="nvd:cpe"), _m("linux-image", "6", "CVE-K", "linux")],
              "ignoredMatches": [_m("a", "1", "CVE-2", "asrc")]}
     recs = {("asrc", "CVE-1"): {"kind": "affected", "fixed": None}}
     db = {"deb": {"bookworm": {"bsrc": {"CVE-9": {"status": "undetermined", "fixed_version": None}}}}}
-    q = R.q2_image(ours, grype, recs, db)
-    assert (q["ours_matches"], q["grype_deb12"], q["both"]) == (3, 2, 1)
-    assert (q["ours_only"], q["suppressed"], q["grype_only"]) == (1, 1, 1)
+    return ours, grype, recs, db
+
+
+def test_q2_image_registered_table():
+    q = R.q2_image(*_fixture())
+    assert (q["ours"], q["grype"], q["both"]) == (3, 2, 1)            # unit filter: no debian:11, no nvd:cpe, no linux
+    assert (q["ours_only"], q["suppressed"], q["grype_only"], q["dup_rows"]) == (1, 1, 1, 1)
     assert q["causes"] == {"ours-only:data-coverage": 1, "grype-only:interpretation": 1}
-    assert (q["linux_ours"], q["linux_grype"], q["temp"], q["undetermined"], q["kernel_headers"]) == (1, 0, 1, 2, 4)
+    assert (q["linux_ours"], q["linux_grype"], q["temp"], q["undetermined"], q["kernel_headers"]) == (1, 1, 1, 2, 4)
     assert q["unexplained"] == []
+
+
+def test_q2_image_sensitivity_includes_temp_and_linux():
+    q = R.q2_image(*_fixture(), inclusive=True)
+    assert (q["ours"], q["grype"], q["both"], q["ours_only"], q["suppressed"], q["grype_only"]) == (5, 3, 2, 2, 1, 1)
 
 
 def test_ledger_rules():

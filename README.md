@@ -45,6 +45,46 @@ BUILDINFO_EXPECT=/usr/local/bin/helper \
 scripts/firmware_pipeline.sh openwrt.img.gz out/fw presence-db.json.gz               # firmware image
 ```
 
+### Own implementations of what the third-party tools do (cross-checks, not the main path)
+
+Written from the formats' and tools' reference behaviour, standard library plus pyelftools only. They
+run next to the pinned tools and report where the two disagree; the gate still decides on Syft + Grype.
+`python -m devsecops <step>` lists every step; `CROSSCHECK=1 scripts/devsecops_pipeline.sh ...` adds them
+to a pipeline run as reports under `crosscheck/` (never fatal, never part of the gate; `VULNMATCH_DB` points
+at a `vulnmatch fetch` file). Distros other than Debian and Alpine (e.g. the demo's Wolfi base) are
+reported as not assessed.
+
+| step | stands in for | what it does | checked so far |
+|---|---|---|---|
+| `versions` | dpkg / apk-tools ordering | `dpkg --compare-versions` and `apk version -t` orderings (epochs, `~`, revisions; apk suffixes, `-rN`, leading zeros) | against the real tools: hand-written boundary pairs, then 3000 seeded random pairs each, generated after the last fix and never used to change the code: all agree ([fixtures](evaluations/benchmarks/fixtures/versions/README.md)) |
+| `catalog` | Syft (OS + Python catalogers) | dpkg `status` / distroless `status.d`, apk `installed`, Python `dist-info`; Syft's PURL form incl. `upstream=` and `distro=` | development check on three local images (Debian 12 slim, Alpine 3.20, the demo image): the same PURL set as Syft 1.57.2 (106, 14, 48). Not a measurement |
+| `vulnmatch` | Grype (distro matching) | Debian Security Tracker and Alpine secdb, matched on the source package with the orderings above; `compare` gives every disagreement with Grype a cause (suppressed by Grype, source mapping, data coverage, data value, interpretation, unexplained), reading Grype's own DB rows from its SQLite file | rules fixed after comparing every Debian 12 record of a frozen Grype DB with the tracker (77,700 rows). Development check on the Debian image: 380 matches in common, 0 Grype-only, 29 ours-only, all with a cause (28 newer tracker data, 1 suppressed by Grype). No NVD CPE fallback: Grype's `nvd:cpe` matches are out of its scope. A pre-registered agreement measurement is planned, not run |
+| `secrets` | Gitleaks | issuer token formats + one generic high-entropy rule; never outputs a secret (fingerprint + 4 characters); SARIF; allowlist | on this repository: nothing found, as Gitleaks 8.30.1 |
+
+Two checks no standard scanner here makes:
+
+- **`catalog --verify`: does the package database tell the truth?** Syft, Trivy and Grype take the
+  dpkg/apk database's word for what is installed. This compares each file the database lists with a
+  checksum (dpkg `md5sums`, apk `Z:`, Python `RECORD`) against the bytes on disk. A package whose
+  library was replaced after installation (a patched or backdoored `.so`, a vendored rebuild copied over
+  the packaged one) keeps its version in every SBOM; here it is `modified`, so its version claim is
+  marked as not supported by its files. When the modified file is an ELF, presence's version-string
+  patterns say what it is now (zlib, expat, mbedtls), and whether that differs from the release the
+  package shipped: "package zlib 1.3.1, the file says 1.2.8" instead of a silent downgrade. Conffiles, `dpkg-divert`, merged-`/usr` symlinks, slim-image
+  `path-exclude` (dpkg was observed to apply these globs with `*` crossing `/`), container-runtime files
+  and apk symlink checksums are handled so that an untouched image comes out clean (the three local
+  images: Debian 106/106 verified; Alpine all verified except `/etc/shadow`, changed at image build and
+  reported as `config-changed`). Report only.
+- **`loadpath`: what does the entry point actually load?** From the image's Entrypoint/Cmd, the ELF
+  closure as `ld.so` would search it (PT_INTERP, DT_NEEDED, RPATH/RUNPATH, `$ORIGIN`, `ld.so.conf`,
+  musl's path file), mapped back to packages: `loaded` or `not-seen`. For ordering work only: `dlopen`,
+  later `exec` and interpreter imports are invisible, so on a Python image it sees little beyond libc;
+  it is most useful for native services.
+
+Not reimplemented: Semgrep (a multi-language parser and rule engine), unblob (dozens of container
+formats, safe extraction) and Trivy's IaC rules. Each is a product of its own; rewriting them would
+not test anything this repository is about.
+
 **Measured** (pre-registered and frozen before the run; one post-run fix to the scorer, which
 crashed on rows without a truth version and changes no metric, is disclosed as Amendment 1;
 [PREREG](evaluations/devsecops/PREREG.md), [RESULTS](evaluations/devsecops/RESULTS.md)):

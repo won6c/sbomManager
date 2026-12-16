@@ -2,6 +2,7 @@
 # Run the static pipeline locally, the same steps CI runs.
 #   scripts/devsecops_pipeline.sh SRC_DIR IMAGE_TAG OUT_DIR PRESENCE_DB
 # BUILDINFO_EXPECT (trusted, space-separated paths in the image) lists outputs that must have a build record.
+# CROSSCHECK=1 adds the own implementations as reports (VULNMATCH_DB: a `vulnmatch fetch` DB file).
 # Tools run from images pinned in $CI_DIR/tools.lock.json (default ./ci). In CI, CI_DIR is a checkout of the
 # default branch, so a PR cannot change its own pins, drift policy or gate ignores.
 set -euo pipefail
@@ -65,6 +66,24 @@ docker run --rm --network none -v grype-db:/db -e GRYPE_DB_CACHE_DIR=/db -e GRYP
   sbom:/out/artifact.grype.cdx.json -o json --file /out/grype.json 
 docker run --rm --network none -v grype-db:/db -e GRYPE_DB_CACHE_DIR=/db -e GRYPE_DB_AUTO_UPDATE=false -e GRYPE_CHECK_FOR_APP_UPDATE=false -v "$OUT:/out" "$(img grype)" \
   sbom:/out/artifact.grype.cdx.json -o sarif --file /out/grype.sarif 
+
+if [ "${CROSSCHECK:-0}" = 1 ]; then
+  # own implementations next to the pinned tools: reports only, never part of the gate, never fatal
+  echo "[7b] cross-checks (own catalog + integrity, entry-point load path, secrets; vulnmatch if VULNMATCH_DB)"
+  mkdir -p "$OUT/crosscheck"
+  $PY -m devsecops.catalog "tar:$OUT/rootfs.tar" --verify -o "$OUT/crosscheck/catalog.cdx.json" \
+    --summary "$OUT/crosscheck/integrity.json" || echo "catalog failed (report only)"
+  docker image inspect "$TAG" > "$OUT/crosscheck/image-inspect.json" \
+    && $PY -m devsecops.loadpath "tar:$OUT/rootfs.tar" --config "$OUT/crosscheck/image-inspect.json" \
+         -o "$OUT/crosscheck/loadpath.json" || echo "loadpath failed (report only)"
+  $PY -m devsecops.secrets "$SRC" --json "$OUT/crosscheck/secrets.json" --sarif "$OUT/crosscheck/secrets.sarif" \
+    || echo "secrets failed (report only)"
+  if [ -n "${VULNMATCH_DB:-}" ]; then
+    $PY -m devsecops.vulnmatch match "$OUT/syft.cdx.json" --db "$VULNMATCH_DB" -o "$OUT/crosscheck/vulnmatch.json" \
+      && $PY -m devsecops.vulnmatch compare "$OUT/crosscheck/vulnmatch.json" "$OUT/grype.json" \
+           -o "$OUT/crosscheck/vulnmatch-vs-grype.json" || echo "vulnmatch failed (report only)"
+  fi
+fi
 
 echo "[8/8] gate"
 rm -f "$OUT/image.tar" "$OUT/rootfs.tar"

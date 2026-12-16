@@ -10,6 +10,7 @@ import sys
 STEPS = {
     "catalog": "packages from dpkg/apk/python databases, without Syft (+ --verify file integrity)",
     "vulnmatch": "Debian tracker / Alpine secdb matching without Grype, and a cross-check with Grype",
+    "secrets": "secret scanning without Gitleaks (issuer token formats + generic high-entropy rule)",
     "presence": "static libraries inside ELF files (binsbom presence DB)",
     "buildinfo": "self-reported build records (linker map + dpkg), review-only",
     "merge": "Syft SBOM + presence + build records -> artifact SBOM and the scanner's input",

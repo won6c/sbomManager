@@ -140,3 +140,21 @@ def test_manifest_failure_is_never_recorded_as_success(tmp_path, monkeypatch):
     end = R._attempts()[-1]
     assert end["exit"] == 1 and end["raw_manifest_sha256"] is None
     assert '"commit": "x"' in (tmp_path / "attempt-1/run.log").read_text()    # the measurement itself succeeded
+
+
+def test_daemon_error_plus_manifest_failure_does_not_allow_retry(tmp_path, monkeypatch):
+    def daemon(A, log):
+        raise R.DockerDaemonError("docker save")
+    monkeypatch.setattr(R, "run_q1", daemon)
+
+    def boom(d):
+        raise OSError("disk full")
+    monkeypatch.setattr(R, "raw_manifest", boom)
+    monkeypatch.setattr(R, "HERE", tmp_path / "pkg")
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg/FREEZE_debmatch.json").write_text("{}")
+    assert _ledger(tmp_path, monkeypatch, lambda: {"frozen_at_commit": "x"}) == 1
+    assert "docker daemon error" in (tmp_path / "attempt-1/run.log").read_text()
+    import pytest
+    with pytest.raises(SystemExit):
+        R.next_attempt()

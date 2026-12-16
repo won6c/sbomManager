@@ -449,8 +449,8 @@ def run():
         except Exception:
             man_sha = None
         finally:
-            if man_sha is None and rc == 0:
-                rc = 1                         # no manifest, nothing scorable: a failed attempt
+            if man_sha is None:
+                rc = 1                         # no manifest: a failed attempt, never success, never a 125 retry
             _log_attempt({"event": "end", "attempt": n, "time": time.time(), "exit": rc,
                           "raw_manifest_sha256": man_sha})
     print("attempt", n, "exit", rc)

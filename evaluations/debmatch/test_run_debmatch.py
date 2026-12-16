@@ -113,3 +113,30 @@ def test_daemon_error_in_preflight_allows_one_retry(tmp_path, monkeypatch):
     assert _ledger(tmp_path, monkeypatch, daemon) == 125
     n, _ = R.next_attempt()
     assert n == 2
+
+
+def test_grype_db_status_turns_docker_125_into_daemon_error(monkeypatch):
+    import subprocess
+    import pytest
+
+    class P:
+        returncode, stdout, stderr = 125, "", "daemon"
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: P())
+    with pytest.raises(R.DockerDaemonError):
+        R.grype_db_status()
+
+
+def test_manifest_failure_is_never_recorded_as_success(tmp_path, monkeypatch):
+    monkeypatch.setattr(R, "run_q1", lambda A, log: None)
+    monkeypatch.setattr(R, "run_q2", lambda A, fz, log: None)
+
+    def boom(d):
+        raise OSError("disk full")
+    monkeypatch.setattr(R, "raw_manifest", boom)
+    monkeypatch.setattr(R, "HERE", tmp_path / "pkg")
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg/FREEZE_debmatch.json").write_text("{}")
+    assert _ledger(tmp_path, monkeypatch, lambda: {"frozen_at_commit": "x"}) == 1
+    end = R._attempts()[-1]
+    assert end["exit"] == 1 and end["raw_manifest_sha256"] is None
+    assert '"commit": "x"' in (tmp_path / "attempt-1/run.log").read_text()    # the measurement itself succeeded

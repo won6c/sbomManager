@@ -446,7 +446,11 @@ def run():
             if A.is_dir():
                 (A / "raw_manifest.json").write_text(json.dumps(raw_manifest(A), indent=2))
                 man_sha = sha(A / "raw_manifest.json")
+        except Exception:
+            man_sha = None
         finally:
+            if man_sha is None and rc == 0:
+                rc = 1                         # no manifest, nothing scorable: a failed attempt
             _log_attempt({"event": "end", "attempt": n, "time": time.time(), "exit": rc,
                           "raw_manifest_sha256": man_sha})
     print("attempt", n, "exit", rc)
@@ -496,8 +500,9 @@ def split_linux(ms: list) -> tuple[list, int]:
 
 def q2_image(ours: dict, grype: dict, recs: dict, db: dict, inclusive: bool = False) -> dict:
     """Registered table (inclusive=False): TEMP ids and the linux source set apart. Sensitivity table
-    (inclusive=True): our TEMP rows and linux matches included on both sides. Every column counts unique
-    keys; the identities ours = both + ours-only + suppressed and grype = both + grype-only are asserted."""
+    (inclusive=True): our TEMP rows and linux matches included on both sides. The agreement columns and linux
+    count unique keys; temp / undetermined / not_assessed / kernel_headers are raw counts (PREREG). The
+    identities ours = both + ours-only + suppressed and grype = both + grype-only are asserted."""
     from devsecops.vulnmatch import compare
     o = unit(ours.get("matches")) + (unit(ours.get("temp")) if inclusive else [])
     g, gi = unit(grype.get("matches")), unit(grype.get("ignoredMatches"))

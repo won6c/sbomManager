@@ -1,0 +1,8 @@
+{
+ "manifest.json": "3d56783061ecbe3c4db53d36614ff0e23f2c8b8714ec509949a4a151eac157f5",
+ "truth_dev.json": "0a873e71e3fa13b54976740d2a9f79acb7ea280b88a838e05a785f8b8efd365c",
+ "truth_test.json": "15ac5c478374e115e96056bfe70b10e5251567fafba7cc5cdb6303f3f3204ecf",
+ "paths.json": "e696ca7856b0c02b57953544219f76655f0d15dd6598b30b80c14017f88d3254",
+ "status.jsonl": "c473d5b51495fbe5a4d8e6fefd25cd060551f7adcb86ff536271db2811230ba5",
+ "examined": 2537
+}

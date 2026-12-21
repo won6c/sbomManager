@@ -1,0 +1,41 @@
+{
+  "_what": "presence4 stage-1 freeze (evaluations/presence4/PLAN.md rev2): decided before any fresh file is read. Snapshot, keyring, fold, seed, ordering, pick rule, background df and generic table are presence2/presence3's (unchanged).",
+  "title": "Open-world identification v3 vs v2: producer-source attribution of Debian ELF files, same-snapshot condition, fresh files",
+  "inherits": ["evaluations/presence2/stage1.json", "evaluations/presence3/stage1.json"],
+  "v2": {"D": 5, "k": 5, "theta": "8", "G": 10, "N": 10, "tie": "weight", "literals": "v1 provider (C/C++), cache literals/", "why": "presence3's frozen selection"},
+  "v3": {"proposals": "propose3: loader self-names (selfname2.loader_tokens) as tier 1, then v2's tiers", "literals": "UpstreamLiterals3 (lexer3: C/C++ + .xs + Cython + Haskell), cache literals3/", "fixed": "D, k, theta, G, N as v2"},
+  "v3_selfnames_ablation": "v3 proposals and top-1 rule at the selected point with the v1 literal provider",
+  "sample": {
+    "presence3_status_sha256": "c473d5b51495fbe5a4d8e6fefd25cd060551f7adcb86ff536271db2811230ba5",
+    "prior_manifests": ["~/work/presence2_work/sample/manifest.json", "~/work/presence3_work/sample/manifest.json"],
+    "procedure": "copy presence3 sample/status.jsonl, run presence2's sampling loop (population, pick, eligibility) unchanged with eligible_count 1500; items 1-1000 must equal presence2 dev+test then presence3 dev+test",
+    "eligible_count": 1500,
+    "skip": 1000,
+    "dev": 100,
+    "test": 400
+  },
+  "grid": {
+    "tie": ["weight", "tier", "ratio"],
+    "veto": [false, true],
+    "objective": "number of dev3 items whose v3 (b) top-1 equals the truth",
+    "ties": "tie=weight first, then veto off, then tier, then ratio",
+    "null": "the selected point goes to test3 whatever dev3 shows; the design is not iterated on dev3"
+  },
+  "metrics": {
+    "primary": "accuracy of v3 (b) minus accuracy of v2 (b) on test3, paired row bootstrap 95% CI (2000 replicates, presence3's score_paired with seed 'presence2-2026-12-21|presence4')",
+    "co_secondary": "precision and coverage of v2 (b), v3 (a), v3 (b), presence2's bootstrap with the same seed",
+    "ablations": "v3-selfnames minus v2; v3 minus v3-selfnames (paired, same procedure)",
+    "diagnostic": "dev3 accuracy of the selected point next to its test3 accuracy",
+    "secondary": "right (b) per ecosystem (harness4.ecosystem, fixed); v3 top-1 by proposing rule; abstain reasons; wrong answers listed"
+  },
+  "baselines": "not re-run this round (0-4 of 400 right in presence2 and presence3)",
+  "disk": "stop when /mnt/c or / has less than 15 GiB free",
+  "code_files": [
+    "src/binsbom/openworld/selfname2.py",
+    "src/binsbom/openworld/lexer3.py",
+    "src/binsbom/openworld/propose3.py",
+    "evaluations/presence4/harness4.py",
+    "evaluations/presence3/STAGE1_FREEZE.json",
+    "evaluations/presence3/FREEZE_presence3.json"
+  ]
+}

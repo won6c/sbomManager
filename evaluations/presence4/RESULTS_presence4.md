@@ -12,6 +12,8 @@ raw numbers are in `results/score_test3.json`. Pre-registration: `PREREG_presenc
 | v3-selfnames − v2 (ablation) | +2.25 pt | [+1.00, +3.75] |
 | v3 − v3-selfnames (ablation) | +6.50 pt | [+4.25, +9.25] |
 
+CIs are rounded outward to two decimals.
+
 The two ablations split the gain: loader self-names alone add 2.25 pt; the wider literal provider
 (Perl XS, Cython, Haskell + module names), given those names as candidates, adds 6.50 pt.
 
@@ -19,8 +21,8 @@ The two ablations split the gain: loader self-names alone add 2.25 pt; the wider
 
 | system | named (b) | right (b) | accuracy (b) | precision (b) | coverage (b) | accuracy (a) |
 |---|---|---|---|---|---|---|
-| v2 (presence3 frozen) | 172 | 155 | 38.75% [33.75, 43.50] | 90.12% [85.55, 94.38] | 43.00% [38.25, 47.75] | 39.50% |
-| **v3** (tie=weight, veto=off) | 204 | 190 | **47.50% [42.50, 52.50]** | **93.14% [89.52, 96.48]** | 51.00% [46.00, 55.75] | 52.50% |
+| v2 (presence3 frozen) | 172 | 155 | 38.75% [33.75, 43.50] | 90.12% [85.54, 94.38] | 43.00% [38.25, 47.75] | 39.50% |
+| **v3** (tie=weight, veto=off) | 204 | 190 | **47.50% [42.50, 52.50]** | **93.14% [89.52, 96.49]** | 51.00% [46.00, 55.75] | 52.50% |
 | v3-selfnames | 180 | 164 | 41.00% [36.25, 45.75] | 91.11% [86.93, 95.11] | 45.00% [40.00, 49.75] | 52.50% |
 
 - Cross-tab v2 / v3 (b): both right 155, only v3 right 35, **only v2 right 0**, neither 210.

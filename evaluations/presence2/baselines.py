@@ -71,10 +71,14 @@ def run_cbt(work: Path, ids: list[str]) -> list[dict]:
                             "-v", f"{d}:/in:ro", CBT_IMAGE], capture_output=True, text=True)
     finally:
         shutil.rmtree(d)
-    rows, meta = [], {}
+    rows, meta = [], {"unparsed_brace_lines": 0}
     for line in r.stdout.splitlines():
         if line.startswith("{"):
-            obj = json.loads(line)
+            try:
+                obj = json.loads(line)
+            except json.JSONDecodeError:            # a log line that happens to start with '{'
+                meta["unparsed_brace_lines"] += 1
+                continue
             if "id" in obj:
                 rows.append({"id": obj["id"], "names": sorted({p[1] for p in obj["products"]}),
                              "raw": obj["products"], "error": obj["error"]})
@@ -150,7 +154,8 @@ def score(work: Path, keyring: Path) -> dict:
         if not p.exists():
             continue
         res = [json.loads(l) for l in p.read_text().splitlines()]
-        assert [r["id"] for r in res] == test_ids(work)[:len(res)], tool
+        if [r["id"] for r in res] != test_ids(work):
+            raise SystemExit(f"{tool}: baseline rows do not cover the test manifest in order")
         rows = []
         for r in res:
             mapped = set().union(*(ctx.sources.map_token(n) for n in r["names"])) if r["names"] else set()

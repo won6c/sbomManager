@@ -55,19 +55,22 @@ def record(work: Path, keyring: Path, db: Path | None) -> dict:
         "inrelease_sha256": H.sha256_file(next((work / "cache").glob("InRelease.*"))),
         "keyring_sha256": H.sha256_file(keyring),
         "python_env_sha256": H.hashlib.sha256(_pip_freeze().encode()).hexdigest(),
-        "images": {"cve-bin-tool": B._image_id(B.CBT_IMAGE), "syft": B.SYFT_IMAGE},
+        "images": {"cve-bin-tool": B._image_id(B.CBT_IMAGE),
+                   "syft": B.SYFT_IMAGE, "syft_local_id": B._image_id(B.SYFT_IMAGE)},   # present locally
         "presence_db_sha256": H.sha256_file(db) if db else None,
     }
     return rec
 
 
-def check(work: Path, keyring: Path, db: Path | None) -> dict:
+def check(work: Path, keyring: Path, db: Path | None, need_db: bool = True) -> dict:
     fz = json.loads(FREEZE.read_text())
-    now = record(work, keyring, db or None)
-    if db is None:
-        now["presence_db_sha256"] = fz["presence_db_sha256"]
+    now = record(work, keyring, db)
     stage1 = json.loads((HERE / "STAGE1_FREEZE.json").read_text())
-    bad = [k for k in fz if k not in ("frozen_at", "git") and fz[k] != now.get(k)]
+    bad = [k for k in fz if k not in ("frozen_at", "git", "presence_db_sha256") and fz[k] != now.get(k)]
+    if need_db and db is None:
+        bad.append("presence_db_sha256 (--db required)")
+    elif db is not None and now["presence_db_sha256"] != fz["presence_db_sha256"]:
+        bad.append("presence_db_sha256")
     if now["stage1"] != stage1:
         bad.append("stage1 vs STAGE1_FREEZE.json")
     if bad:
@@ -90,7 +93,7 @@ def main(argv=None) -> int:
         FREEZE.write_text(json.dumps(rec, indent=1) + "\n")
         print(f"wrote {FREEZE}")
         return 0
-    fz = check(a.work, a.keyring, a.db)
+    fz = check(a.work, a.keyring, a.db, need_db=a.command in ("run", "check"))
     print("freeze check passed")
     if a.command == "run":
         sel = a.work / "freeze_params.json"

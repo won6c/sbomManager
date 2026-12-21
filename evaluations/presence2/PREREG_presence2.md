@@ -1,6 +1,6 @@
 # Pre-registration: open-world producer-source attribution (presence2)
 
-Status: **measurement package, not yet frozen, test run not started.**
+Status: **frozen (FREEZE_presence2.json), test run not started; it starts only after the learner approves.**
 Plan: `plan_presence_v2.md` rev3 (outside the repository; three review rounds, last Go-with-fixes, all applied).
 Stage 1 (every rule, constant and code file decided before any sample was drawn) is frozen in
 `STAGE1_FREEZE.json` (commit 4fbe581), reviewed by an independent auditor (Go-with-fixes; the one
@@ -88,7 +88,7 @@ reported. Bootstrap CI with seed sha256(seed|'bootstrap-baseline|'+tool).
    archive path with a 302 to its own content-addressed store (`/file/<sha1>/<name>`, same host); only that
    exact shape is followed, sha256 still gates parsing (decided during implementation, before any sample).
 2. **Reviewer.** Codex could not be used on 2026-12-21 (the configured model was refused for the account);
-   an independent auditor sub-agent reviewed stage 1 and this package instead.
+   an independent auditor sub-agent reviewed stage 1 and this package instead (package: Go-with-fixes; the two Medium findings — an unguarded parse of cve-bin-tool output and a freeze check that passed without `--db` — and two Low ones were fixed before the freeze).
 3. **Pre-freeze smoke checks** used background-fold packages only (libexpat1, curl, libcurl4, zlib1g),
    without a df table; no rule was changed after them.
 4. **Operator exposure.** The sampling log printed each examined source name, so the operator saw which

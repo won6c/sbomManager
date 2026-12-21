@@ -1,9 +1,11 @@
 """Open-world presence: name what built each ELF file without a fingerprint DB.
 
 binsbom's fingerprint DB only finds the libraries it was built from (closed world).
-This step proposes a name from the file's own strings (source paths, banners,
-copyright lines, error prefixes, user agents), maps it to a Debian source package by
-rule, then checks that the upstream source of that package contains other literals
+This step proposes a name from the file itself — engine 2 (default): the DT_SONAME of a shared
+library, then the five v1 rules (source paths, banners, copyright lines, error prefixes, user
+agents), then any word of its strings that names a Debian source package, minus words common in
+a background of 2,000 popular packages; engine 1: the five rules only — maps it to a Debian
+source package by rule, then checks that the upstream source of that package contains other literals
 found in the file — never the strings that named it. See src/binsbom/openworld/.
 
 Output components follow presence.py: `devsecops:origin = binsbom-presence` (kept away
@@ -28,6 +30,7 @@ from binsbom.openworld.corroborate import Params
 from binsbom.openworld.debian import Sources
 from binsbom.openworld.engine import UpstreamLiterals, identify_bytes
 from binsbom.openworld.fetch import Archive, FetchError
+from binsbom.openworld.propose2 import Settings, identify_bytes_v2
 from binsbom.source import open_source
 
 from . import labels as L
@@ -36,6 +39,19 @@ from .jsonio import write_json
 # The setting presence2 selected on its dev split by the frozen rule and then measured once on the
 # test split (evaluations/presence2/RESULTS_presence2.md). Measured only under that condition.
 DEFAULT = Params(5, 5, Fraction(8))
+# Engine 2's proposal setting, selected on presence3's dev2 and measured once on its test2
+# (evaluations/presence3/RESULTS_presence3.md), with the generic table built for that snapshot.
+DEFAULT_V2 = Settings(DEFAULT, G=10, N=10, tie="weight")
+GENERIC = Path(__file__).resolve().parents[1] / "binsbom" / "openworld" / "data" / \
+    "generic_words.bookworm-20261220T204557Z.tsv"
+
+
+def load_generic(path: Path) -> dict[str, int]:
+    out = {}
+    for line in path.read_text().splitlines():
+        w, c = line.split("\t")
+        out[w] = int(c)
+    return out
 
 
 class _Offline:
@@ -67,6 +83,12 @@ class DfFile(Mapping):
         return len(self._k)
 
 
+def _why(c) -> str:
+    if getattr(c, "string", None):
+        return c.string.decode("ascii", "replace")[:80]
+    return c.token
+
+
 def component(path: str, sha256: str, d) -> dict:
     check = next(c for c in d.checks if c.candidate.source == d.top_b)
     ev = [s.decode("ascii", "replace") for s in d.evidence[:10]]
@@ -78,7 +100,7 @@ def component(path: str, sha256: str, d) -> dict:
         "evidence": {
             "identity": [{"field": "name", "methods": [{
                 "technique": "binary-analysis", "confidence": 0.5,
-                "value": f"proposed by {check.candidate.rule} ({check.candidate.string.decode('ascii', 'replace')[:80]!r}); "
+                "value": f"proposed by {check.candidate.rule} ({_why(check.candidate)!r}); "
                          f"{len(check.matched)} upstream literals found in the file"}]}],
             "occurrences": [{"location": path}],
         },
@@ -97,12 +119,16 @@ def component(path: str, sha256: str, d) -> dict:
     }
 
 
-def scan(source: str, sources: Sources, literals_for, df: Mapping, params: Params) -> dict:
+def scan(source: str, sources: Sources, literals_for, df: Mapping, params: Params,
+         v2: Settings | None = None, generic: Mapping[str, int] | None = None) -> dict:
+    """Engine 1 when `v2` is None, else engine 2 with `v2` (its params replace `params`)."""
     res = open_source(source)
     out = {"components": [], "abstained": [], "elf_files_scanned": 0}
     for f in res.elf_files():
         out["elf_files_scanned"] += 1
-        d = identify_bytes(f.read(), sources, literals_for, df, params)
+        data = f.read()
+        d = identify_bytes(data, sources, literals_for, df, params) if v2 is None else \
+            identify_bytes_v2(data, sources, literals_for, df, generic or {}, v2)
         if d.top_b:
             out["components"].append(component(f.location.path, f.sha256, d))
         else:
@@ -124,15 +150,23 @@ def main(argv=None) -> int:
     ap.add_argument("-D", type=int, default=DEFAULT.D)
     ap.add_argument("-k", type=int, default=DEFAULT.k)
     ap.add_argument("--theta", default=str(DEFAULT.theta))
+    ap.add_argument("--engine", type=int, choices=[1, 2], default=2)
+    ap.add_argument("--generic", type=Path, default=GENERIC, help="engine 2's generic-word table")
+    ap.add_argument("-G", type=int, default=DEFAULT_V2.G)
+    ap.add_argument("-N", type=int, default=DEFAULT_V2.N)
+    ap.add_argument("--tie", choices=["weight", "tier"], default=DEFAULT_V2.tie)
     a = ap.parse_args(argv)
     kw = {} if a.fetch else {"opener": _Offline(), "retries": 0}
     archive = Archive(a.snapshot, a.suite, a.keyring, a.cache / "archive", **kw)
     sources = Sources(archive.index("main/source/Sources.xz"))
     up = UpstreamLiterals(archive, sources, cache_dir=a.cache / "literals")
     df = DfFile(a.df) if a.df else {}
-    r = scan(a.source, sources, up, df, Params(a.D, a.k, Fraction(a.theta)))
-    write_json(a.out, {"source": a.source, "snapshot": a.snapshot, "suite": a.suite,
-                       "params": {"D": a.D, "k": a.k, "theta": a.theta}, **r})
+    p = Params(a.D, a.k, Fraction(a.theta))
+    v2 = Settings(p, a.G, a.N, a.tie) if a.engine == 2 else None
+    r = scan(a.source, sources, up, df, p, v2, load_generic(a.generic) if v2 else None)
+    params = {"engine": a.engine, "D": a.D, "k": a.k, "theta": a.theta,
+              **({"G": a.G, "N": a.N, "tie": a.tie} if v2 else {})}
+    write_json(a.out, {"source": a.source, "snapshot": a.snapshot, "suite": a.suite, "params": params, **r})
     return 0
 
 

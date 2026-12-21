@@ -24,7 +24,7 @@ is around them, for the artifact that actually ships rather than the source tree
 |---|---|
 | `buildinfo` | for outputs this repository builds: the GNU ld map says which Debian static archives the linker took members from; `dpkg` names the source package and version (Debian 12, GNU ld 2.40 only). The record is written inside the build, so it is **self-reported and review-only**: it does not prove package or distro provenance, the map extent is not proof that the code is in the final file, and Grype matches on it are warnings that never change the gate. Attached to a shipped file only when the bytes are identical. A map that is truncated or names another output, a thin archive, or duplicate member names make the record `parse-ambiguous` (no component). Outputs listed in `BUILDINFO_EXPECT` are reported as `build record missing` when no record attaches, including when the Dockerfile has no `buildinfo` stage at all |
 | `presence` | static libraries inside ELF files that have no package record (binsbom), as CycloneDX components **with no version and no CVE**: binsbom's version results did not transfer to external builds (below). It runs on every ELF file, whether or not a build record exists (both findings are kept; a build record names the same library through a pre-registered source-package table), and it only knows the 12 libraries in its DB. A release read from a version string (library name or a registered alias and the release in one string, e.g. zlib's ` deflate 1.2.13 Copyright …`) is added as a property, never as the version: a distro build keeps the upstream string after backporting fixes (Debian's `1.2.13.dfsg-1+deb12u1` still says `1.2.13`), so matching CVEs on it would report fixed bugs |
-| `openworld_presence` | **no DB**: names what built an ELF file from its own strings (source paths, banners, copyright lines, error prefixes, user agents), maps the name to a Debian source package by rule only, and accepts it only when the upstream source of that package contains other literals found in the file — never the strings that proposed the name. Same contract as `presence` (no version, kept away from Grype). Offline unless `--fetch` (HTTPS to Debian only, signed indexes, sha256-checked). Pre-registered measurement: [evaluations/presence2](evaluations/presence2/PREREG_presence2.md) |
+| `openworld_presence` | **no DB**: names what built an ELF file from what it says about itself (DT_SONAME, source paths, banners, copyright lines, error prefixes, user agents, words naming a Debian package), maps the name to a Debian source package by rule only, and accepts it only when the upstream source of that package contains other literals found in the file — never the strings that proposed the name. Same contract as `presence` (no version, kept away from Grype). Offline unless `--fetch` (HTTPS to Debian only, signed indexes, sha256-checked). Pre-registered measurements: [presence2](evaluations/presence2/RESULTS_presence2.md), [presence3](evaluations/presence3/RESULTS_presence3.md) |
 | `merge` | Syft SBOM + presence + build records; every version labelled with its provenance (package metadata / read from a binary / self-reported build record / unknown), always derived here: provenance labels already present in the input are dropped; every versioned component except presence findings and crypto assets goes to Grype |
 | `drift` | source SBOM vs shipped-image SBOM by exact PURL (version dropped only): static-linked, base OS, expected, artifact-only, source-only, version mismatch, unresolved. Never joins by name |
 | `gate` | Critical/High on package-metadata versions block, whatever the fix state; matches on versions read from a binary, from a self-reported build record, or of unknown provenance warn instead (an explicit list; any other or missing provenance keeps blocking). Reports lookup coverage in tiers (not assessed / coverage unknown / no match / matched), so that zero matches is not read as "no vulnerabilities" |
@@ -239,23 +239,31 @@ variants making scanners and VEX handling disagree.
 
 **Outside the DB** (built): `openworld_presence` addresses the closed-world limit above without a language
 model and without sending strings anywhere — only a source package name and version are requested from
-Debian. Proposals come from five fixed rules; acceptance is a deterministic overlap with the upstream
-source that excludes the proposing strings. It is prior art-adjacent to RelicBOM, not a claim of being
-better. Pre-registered, one run on 400 Debian 12 amd64 ELF files with upstream sources from the same snapshot
-([RESULTS](evaluations/presence2/RESULTS_presence2.md)):
+Debian. A name is proposed from the file itself (engine 2: DT_SONAME, then five fixed rules, then any word
+of its strings that names a Debian source package, minus words common in 2,000 background packages) and
+accepted only by a deterministic overlap with that package's upstream source that excludes the proposing
+strings. It is prior art-adjacent to RelicBOM, not a claim of being better.
 
-| on the same 400 files | named | right | precision |
-|---|---|---|---|
-| proposal only | 92 | 41 | 44.6% |
-| **proposal + corroboration** (the step) | 46 | 41 | **89.1%** [79.17, 97.62] |
-| cve-bin-tool 3.4 (lenient: any reported name) | 18 | 4 | – |
-| Syft (lenient) | 8 | 0 | – |
-| fingerprint-DB presence (lenient) | 4 | 1 | – |
+Two pre-registered runs, each once, on fresh Debian 12 amd64 ELF files with upstream sources from the same
+snapshot (same-snapshot condition; [presence2](evaluations/presence2/RESULTS_presence2.md),
+[presence3](evaluations/presence3/RESULTS_presence3.md)):
 
-Corroboration halves the names given and removes 46 of the 51 wrong ones without losing hits (accuracy 10.25% either way, difference 0.0 pt
-[−1.25, +1.25]); 308 of 400 files never reach a candidate, so coverage is limited by the name proposal, not by
-acceptance. The other tools target known products and libraries, so their rows show the gap, not a ranking.
-The setting (D = 5, k = 5, θ = 8) was chosen on a separate dev split by a frozen rule.
+| | files | named | right | accuracy | precision |
+|---|---|---|---|---|---|
+| engine 1, proposal only (presence2) | 400 | 92 | 41 | 10.25% | 44.6% |
+| engine 1 (presence2) | 400 | 46 | 41 | 10.25% | 89.1% |
+| engine 1 (presence3 test2) | 400 | 56 | 49 | 12.25% | 87.5% |
+| **engine 2** (presence3 test2) | 400 | 174 | 150 | **37.50%** [32.75, 42.00] | **86.2%** |
+| cve-bin-tool 3.4, lenient any-of (presence3 test2) | 400 | 28 | 3 | – | – |
+| Syft, lenient (presence3 test2) | 400 | 15 | 0 | – | – |
+| fingerprint-DB presence, lenient (presence3 test2) | 400 | 3 | 0 | – | – |
+
+- Corroboration keeps the hits and removes most wrong names (engine 1: 51 wrong → 5 in presence2).
+- Engine 2 vs engine 1 on the same 400 files: **+25.25 pt accuracy [+21.00, +29.50]** at the same precision;
+  it was designed after presence2 and its settings were chosen on a separate dev split (42% there).
+- What is left: 226 of 400 files get no name (105 rejected by corroboration, 67 unmapped, 45 no proposal);
+  most of the 24 wrong names are a runtime or framework the program is built with (Rcpp, Cython, GHC, OCaml, glibc).
+- The other tools target known products and libraries, so their rows show the gap, not a ranking.
 
 **Not addressed, as for SBOM tools in general**: backported fixes under an upstream version, reachability,
 header-only and copied code without strings, lineage confusion between forks, deliberate evasion
@@ -295,7 +303,8 @@ User -> Frontend -> API -> Core Harness / SystemCollector
 ├── evaluations/
 │   ├── benchmarks/            # Unit, integration, and verification tests
 │   ├── binsbom/               # Docker corpus + rootfs, evaluate.py, compare_syft.py, results
-│   └── presence2/             # pre-registered open-world measurement: stage-1 freeze, harness, baselines
+│   ├── presence2/             # pre-registered open-world measurement: stage-1 freeze, harness, baselines
+│   └── presence3/             # engine 2 vs engine 1 on fresh files (same procedure)
 ├── memory/data/               # Local cache, scan history, test fixtures
 └── src/                       # Runnable source code
     ├── main.py                # FastAPI entrypoint

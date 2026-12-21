@@ -52,3 +52,24 @@ def test_df_file_matches_harness_format(tmp_path):
     (tmp_path / "df.bin").write_bytes(array.array("Q", keys).tobytes() + array.array("I", [3, 7]).tobytes())
     t = OP.DfFile(tmp_path / "df.bin")
     assert len(t) == 2 and t.get(keys[0].to_bytes(8, "big")) == 3 and t.get(b"\0" * 8) is None
+
+
+def test_scan_engine2_uses_word_tier_and_shipped_generic_table(tmp_path):
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "w").write_bytes(_elf(b"\0built with expat parser support\0plain literal one\0"
+                                              b"plain literal two\0"))
+    lits = {"expat": {b"plain literal one", b"plain literal two"}}
+
+    def provider(src):
+        if src not in lits:
+            raise Unavailable("no-orig", src)
+        return lits[src]
+
+    p = Params(10, 2, Fraction(1))
+    assert OP.scan(f"dir:{tmp_path}", Sources(SOURCES), provider, {}, p)["components"] == []   # engine 1
+    v2 = OP.Settings(p, 10, 10, "weight")
+    (c,) = OP.scan(f"dir:{tmp_path}", Sources(SOURCES), provider, {}, p, v2, {})["components"]
+    props = {x["name"]: x["value"] for x in c["properties"]}
+    assert c["name"] == "expat" and props["devsecops:openworld_rule"] == "word"
+    g = OP.load_generic(OP.GENERIC)
+    assert len(g) == 2760 and g["file"] >= 10

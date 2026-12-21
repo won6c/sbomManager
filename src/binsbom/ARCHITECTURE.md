@@ -64,6 +64,8 @@ The fingerprint DB above is a closed world: a library it was not built from is n
 |---|---|
 | `elfread` | section/segment tables of any ELF class, byte order and machine, bounds-checked |
 | `strings` | NUL-terminated printable strings (>= 8) of `.rodata*`/`.data.rel.ro*`; full vs suffix match |
+| `selfname` | DT_SONAME from the dynamic table, with or without a section table |
+| `propose2` | engine 2: soname > five rules > words naming a source package, minus background-common words; top-1 rule |
 | `propose` | five fixed rules (source path, banner, copyright, error prefix, user agent) -> tokens -> top 5 |
 | `debian` | token -> Debian source package by `Package`/`Binary` fields only; `.orig` of the highest version |
 | `lexer` | the literals a compiler would store for a C/C++ file |

@@ -244,9 +244,9 @@ of its strings that names a Debian source package, minus words common in 2,000 b
 accepted only by a deterministic overlap with that package's upstream source that excludes the proposing
 strings. It is prior art-adjacent to RelicBOM, not a claim of being better.
 
-Two pre-registered runs, each once, on fresh Debian 12 amd64 ELF files with upstream sources from the same
+Three pre-registered runs, each once, on fresh Debian 12 amd64 ELF files with upstream sources from the same
 snapshot (same-snapshot condition; [presence2](evaluations/presence2/RESULTS_presence2.md),
-[presence3](evaluations/presence3/RESULTS_presence3.md)):
+[presence3](evaluations/presence3/RESULTS_presence3.md), [presence4](evaluations/presence4/RESULTS_presence4.md)):
 
 | | files | named | right | accuracy | precision |
 |---|---|---|---|---|---|
@@ -257,12 +257,20 @@ snapshot (same-snapshot condition; [presence2](evaluations/presence2/RESULTS_pre
 | cve-bin-tool 3.4, lenient any-of (presence3 test2) | 400 | 28 | 3 | – | – |
 | Syft, lenient (presence3 test2) | 400 | 15 | 0 | – | – |
 | fingerprint-DB presence, lenient (presence3 test2) | 400 | 3 | 0 | – | – |
+| engine 2 (presence4 test3) | 400 | 172 | 155 | 38.75% [33.75, 43.50] | 90.1% |
+| **engine 3** (presence4 test3) | 400 | 204 | 190 | **47.50%** [42.50, 52.50] | **93.1%** |
 
 - Corroboration keeps the hits and removes most wrong names (engine 1: 51 wrong → 5 in presence2).
 - Engine 2 vs engine 1 on the same 400 files: **+25.25 pt accuracy [+21.00, +29.50]** at the same precision;
   it was designed after presence2 and its settings were chosen on a separate dev split (42% there).
 - What is left: 226 of 400 files get no name (105 rejected by corroboration, 67 unmapped, 45 no proposal);
   most of the 24 wrong names are a runtime or framework the program is built with (Rcpp, Cython, GHC, OCaml, glibc).
+- Engine 3 vs engine 2 on the same 400 files: **+8.75 pt [+6.00, +11.75]**, and no file engine 2 got
+  right was lost. Engine 3 adds the names a language runtime requires a module to export (`R_init_`,
+  `PyInit_`, `Init_`, `boot_`, GHC's `libHS…` SONAME) and reads Perl XS, Cython and Haskell sources
+  (with module names) in the corroboration. Split by ablation: +2.25 pt from the names, +6.50 pt from the
+  sources once the names are candidates. Haskell 0 → 20 of 33, Perl XS 0 → 9 of 16; Go/Rust still 0 of 5.
+  Measured in the harness; the `openworld_presence` command still defaults to engine 2.
 - The other tools target known products and libraries, so their rows show the gap, not a ranking.
 
 **Not addressed, as for SBOM tools in general**: backported fixes under an upstream version, reachability,
@@ -304,7 +312,8 @@ User -> Frontend -> API -> Core Harness / SystemCollector
 │   ├── benchmarks/            # Unit, integration, and verification tests
 │   ├── binsbom/               # Docker corpus + rootfs, evaluate.py, compare_syft.py, results
 │   ├── presence2/             # pre-registered open-world measurement: stage-1 freeze, harness, baselines
-│   └── presence3/             # engine 2 vs engine 1 on fresh files (same procedure)
+│   ├── presence3/             # engine 2 vs engine 1 on fresh files (same procedure)
+│   └── presence4/             # engine 3 vs engine 2 on fresh files (same procedure)
 ├── memory/data/               # Local cache, scan history, test fixtures
 └── src/                       # Runnable source code
     ├── main.py                # FastAPI entrypoint

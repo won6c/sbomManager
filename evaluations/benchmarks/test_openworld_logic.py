@@ -251,3 +251,57 @@ def test_lexer_literals_are_found_in_the_compiled_file(tmp_path, opt):
     assert lits == {b"alpha entry name", b"beta entry name", b"usage line for the probe",
                     b"too many arguments: %d", b"--long-option-name"}
     assert lits <= found
+
+
+# --- engine: .deb walk and upstream literal provider ----------------------------
+
+def test_engine_deb_and_upstream(tmp_path):
+    import hashlib
+    import io
+    import tarfile
+    from binsbom.openworld import engine
+    from binsbom.openworld.fetch import FetchError
+    from test_openworld_read import SECTIONS, _ar, _tar, make_elf
+
+    elf = make_elf(64, True, 62, SECTIONS)
+    deb = tmp_path / "x.deb"
+    deb.write_bytes(_ar([("debian-binary", b"2.0\n"), ("control.tar.xz", _tar([("./control", b"x")])),
+                         ("data.tar.xz", _tar([("./usr/bin/tool", elf), ("./usr/lib/debug/x", elf),
+                                               ("./usr/share/x", elf), ("./usr/bin/script", b"#!/bin/sh")]))]))
+    assert [p for p, _ in engine.deb_elves(deb)] == ["usr/bin/tool"]
+
+    orig = _tar([("expat-2.5.0/lib/xmlparse.c", b'const char *m = "unrelated literal one";\n'
+                                                b'const char *n = "unrelated literal two";'),
+                 ("expat-2.5.0/doc/x.txt", b'"not source text"')], mode="w:gz")
+    sha = hashlib.sha256(orig).hexdigest()
+
+    class FakeArchive:
+        def __init__(self):
+            self.calls = []
+
+        def pool_file(self, path, sha256):
+            self.calls.append(path)
+            if "curl" in path:
+                raise FetchError("download-failed", path)
+            p = tmp_path / f"pool{len(self.calls)}"
+            p.write_bytes(orig)
+            return p
+
+    src = Sources(SOURCES.replace(" ii 60 expat_2.5.0.orig.tar.gz", f" {sha} {len(orig)} expat_2.5.0.orig.tar.gz"))
+    fa = FakeArchive()
+    up = engine.UpstreamLiterals(fa, src)
+    assert up("expat") == {b"unrelated literal one", b"unrelated literal two"}
+    assert up("expat") and len(fa.calls) == 1                  # memoised
+    assert not list(tmp_path.glob("pool*"))                    # deleted after streaming
+    with pytest.raises(Unavailable) as e:
+        up("base-files")
+    assert e.value.reason == "no-orig"
+    with pytest.raises(Unavailable) as e:
+        up("curl")
+    assert e.value.reason == "download-failed"
+
+    target = make_elf(32, False, 8, [(".rodata", 1, 2, b"\0expat: bad token\0unrelated literal one\0"
+                                                         b"unrelated literal two\0")])
+    d = engine.identify_bytes(target, src, up, {}, Params(10, 2, Fraction(1)))
+    assert (d.top_a, d.top_b) == ("expat", "expat")
+    assert engine.identify_bytes(b"not an elf", src, up, {}, Params(10, 2, Fraction(1))).abstain_b == "not-elf"

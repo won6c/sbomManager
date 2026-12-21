@@ -25,6 +25,14 @@ The two ablations split the gain: loader self-names alone add 2.25 pt; the wider
 | **v3** (tie=weight, veto=off) | 204 | 190 | **47.50% [42.50, 52.50]** | **93.14% [89.52, 96.49]** | 51.00% [46.00, 55.75] | 52.50% |
 | v3-selfnames | 180 | 164 | 41.00% [36.25, 45.75] | 91.11% [86.93, 95.11] | 45.00% [40.00, 49.75] | 52.50% |
 
+Mode (a), co-secondary (pre-registered; v3 and v3-selfnames share the proposer, so their (a) top-1 is identical on all 400 rows):
+
+| system | accuracy (a) | precision (a) | coverage (a) |
+|---|---|---|---|
+| v2 | 39.50% [34.50, 44.50] | 58.09% [52.05, 63.98] | 68.00% [63.50, 72.50] |
+| v3 | 52.50% [47.50, 57.50] | 69.08% [63.73, 74.30] | 76.00% [71.75, 80.25] |
+| v3-selfnames | 52.50% [47.50, 57.50] | 69.08% [63.73, 74.30] | 76.00% [71.75, 80.25] |
+
 - Cross-tab v2 / v3 (b): both right 155, only v3 right 35, **only v2 right 0**, neither 210.
 - Diagnostic: v3 on dev3 38% (selection data), on test3 47.5%. v2: dev3 27%, test3 38.75%. The test3
   draw is easier for both; the paired difference is what the comparison rests on.

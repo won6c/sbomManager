@@ -107,7 +107,11 @@ def _add_openworld(comps: list[dict], openworld: dict) -> tuple[int, int]:
         if (oc["name"].lower(), loc) in known:
             skipped += 1
             continue
-        comps.append(deepcopy(oc))
+        c = deepcopy(oc)       # our own step's output; origin and method are still set here, not trusted
+        keep = [x for x in c.get("properties", []) if x.get("name") not in (L.P_ORIGIN, "devsecops:match_method")]
+        c["properties"] = [{"name": L.P_ORIGIN, "value": L.ORIGIN_PRESENCE},
+                           {"name": "devsecops:match_method", "value": "open-world"}, *keep]
+        comps.append(c)
         known.add((oc["name"].lower(), loc))
         added += 1
     return added, skipped

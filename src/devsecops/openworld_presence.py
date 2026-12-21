@@ -167,8 +167,13 @@ def main(argv=None) -> int:
     ap.add_argument("-G", type=int, default=DEFAULT_V2.G)
     ap.add_argument("-N", type=int, default=DEFAULT_V2.N)
     ap.add_argument("--tie", choices=list(TIES3), default=DEFAULT_V3.tie, help="ratio: engine 3 only")
-    ap.add_argument("--veto", action="store_true", help="engine 3: abstain when a declared self-name is rejected")
+    ap.add_argument("--veto", action=argparse.BooleanOptionalAction, default=DEFAULT_V3.veto,
+                    help="engine 3: abstain when a declared self-name is rejected")
     a = ap.parse_args(argv)
+    if a.tie == "ratio" and a.engine != 3:
+        ap.error("--tie ratio needs --engine 3")
+    if a.veto and a.engine != 3:
+        ap.error("--veto needs --engine 3")
     kw = {} if a.fetch else {"opener": _Offline(), "retries": 0}
     archive = Archive(a.snapshot, a.suite, a.keyring, a.cache / "archive", **kw)
     sources = Sources(archive.index("main/source/Sources.xz"))
@@ -176,8 +181,6 @@ def main(argv=None) -> int:
         up = UpstreamLiterals3(archive, sources, cache_dir=a.cache / "literals3")
     else:
         up = UpstreamLiterals(archive, sources, cache_dir=a.cache / "literals")
-    if a.engine == 2 and a.tie == "ratio":
-        ap.error("--tie ratio needs --engine 3")
     df = DfFile(a.df) if a.df else {}
     p = Params(a.D, a.k, Fraction(a.theta))
     v2 = Settings(p, a.G, a.N, a.tie) if a.engine >= 2 else None

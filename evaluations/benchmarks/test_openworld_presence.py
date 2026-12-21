@@ -120,3 +120,10 @@ def test_merge_adds_openworld_names_away_from_grype_and_reports_status():
     assert {"component": "pkg:generic/expat", "name": "expat", "why": "open-world name only"} in cov["not_assessed"]["items"]
     with pytest.raises(ValueError):
         merge.merge(syft, {"components": []}, None, {"components": [{**ow_c, "version": "1.0"}]})
+
+
+def test_cli_rejects_engine3_options_on_other_engines(tmp_path):
+    for extra in (["--engine", "2", "--tie", "ratio"], ["--engine", "1", "--veto"]):
+        with pytest.raises(SystemExit):
+            OP.main(["dir:/x", "-o", str(tmp_path / "o.json"), "--snapshot", "s", "--keyring", "k",
+                     "--cache", str(tmp_path), *extra])

@@ -1,0 +1,16 @@
+{
+ "stage1.json": "8e8363eab6a82532dc664e500fe8903949e96568c81741fe0e28c2de9f8a6a76",
+ "src/binsbom/openworld/__init__.py": "d49b55967f017bd1edf01e81056c68aef721d6f72a480912ce5314a97b78c04f",
+ "src/binsbom/openworld/elfread.py": "b0a0f6cbd03e1b350b7416b1455a56ea6d3750b72e598ae93c1a7e354af51d48",
+ "src/binsbom/openworld/strings.py": "14fbab8560780d3605e27ff07372ffd1b689f253ddabf6b205da8a2ec0d9e6f1",
+ "src/binsbom/openworld/stream.py": "c54efc679887d621143c6613186f03f15e3b9e563c8d72b9186936ce6c0a7e92",
+ "src/binsbom/openworld/spec.py": "2f354c55c153ebdf9d39f4572aeaa2193bec315a6796a937d8b20535f2394d6d",
+ "src/binsbom/openworld/lexer.py": "1d393015bba5713196d4240581cfdbdec6ac75267bc329d4967d9703bbb06abd",
+ "src/binsbom/openworld/debian.py": "31a3f6845d52f5f41bc9e6bdb155c4505c5f51b4a2a9035cbf8066117ebb0c2f",
+ "src/binsbom/openworld/propose.py": "239ca2d4eebce3ace2edff206d1da8235956a7cd92e55f44bc00d3c3ddd2a04a",
+ "src/binsbom/openworld/corroborate.py": "8d77875ed4973854a742f3704ccb85d7b06497f89f10e8ea6388699fc564dfaa",
+ "src/binsbom/openworld/fetch.py": "30f46e8db08852660ad0deac5f3fd1df728c5c75bab775dfe1d19e98f2d1cccf",
+ "src/binsbom/openworld/engine.py": "7e8b1bdda862804e71b44b262a7e67a3ee172a54b7a6161216d9f2ac3af7df47",
+ "src/devsecops/versions.py": "d9373a465d50d4e2d11c1a87e1040bbc599d66ddfa939cd2f256abee4e8de125",
+ "evaluations/presence2/harness.py": "de819e21e77b724977e29acffdaa374e055fc62423e971d4c9281b041759336d"
+}

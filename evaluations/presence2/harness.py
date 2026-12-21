@@ -390,7 +390,9 @@ def decisions_for(ctx: Ctx, ids: list[str], df: Mapping, params_list: list[Param
                                         for ch in d.checks]}
         disk_guard()
         print(f"[{n + 1}/{len(ids)}] {ident[:12]}", flush=True)
-    (ctx.work / f"literals_log_{len(ids)}.json").write_text(json.dumps(up.log, indent=1))
+    with open(ctx.work / "literals_log.jsonl", "a") as f:     # proves which .orig versions were used
+        for row in up.log:
+            f.write(json.dumps(row) + "\n")
     return out
 
 
@@ -419,9 +421,13 @@ def cmd_run(ctx: Ctx, freeze: Path, limit: int | None) -> None:
     if limit:
         ids = ids[:limit]
     df = DfTable.load(ctx.work / "background" / "df.bin")
-    res = decisions_for(ctx, ids, df, [p])[p]
-    with open(ctx.work / "run_test.jsonl", "w") as f:
-        for i in ids:
+    out = ctx.work / "run_test.jsonl"
+    done = [json.loads(l)["id"] for l in out.read_text().splitlines()] if out.exists() else []
+    if done != ids[:len(done)]:
+        raise SystemExit("run_test.jsonl does not match the manifest order; refusing to resume")
+    for i in ids[len(done):]:                      # one item at a time: a crash resumes where it stopped
+        res = decisions_for(ctx, [i], df, [p])[p]
+        with open(out, "a") as f:
             f.write(json.dumps(res[i]) + "\n")
 
 

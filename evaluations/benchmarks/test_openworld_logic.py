@@ -339,3 +339,24 @@ def test_upstream_disk_cache(tmp_path):
     assert calls.count("pool/main/c/curl/curl_7.88.1.orig.tar.gz") == 2   # transient failure not cached
     assert sum("expat" in c for c in calls) == 1
     assert sorted(p.name for p in cache.iterdir()) == ["base-files.lits", "expat.lits"]
+
+
+def test_cache_keeps_literal_starting_with_bang(tmp_path):
+    """Audit finding: a literal set whose smallest member starts with '!' was read back as a failure."""
+    import hashlib
+    from binsbom.openworld import engine
+    from test_openworld_read import _tar
+    orig = _tar([("expat-2.5.0/lib/a.c", b'const char *a = "!abcdefghij"; const char *b = "hello world test";')],
+                mode="w:gz")
+    sha = hashlib.sha256(orig).hexdigest()
+    src = Sources(SOURCES.replace(" ii 60 expat_2.5.0.orig.tar.gz", f" {sha} {len(orig)} expat_2.5.0.orig.tar.gz"))
+
+    class FA:
+        def pool_file(self, path, sha256):
+            p = tmp_path / "pool"
+            p.write_bytes(orig)
+            return p
+
+    for _ in range(2):
+        up = engine.UpstreamLiterals(FA(), src, cache_dir=tmp_path / "lits")
+        assert up("expat") == {b"!abcdefghij", b"hello world test"}

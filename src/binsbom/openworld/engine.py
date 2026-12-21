@@ -12,6 +12,7 @@ from .debian import Sources
 from .fetch import Archive, FetchError
 from .strings import strings_of
 
+_FAILED = b"\x01"           # cache marker for an Unavailable outcome
 ELF_DIRS = ("usr/bin/", "usr/sbin/", "usr/lib/", "bin/", "sbin/", "lib/")
 
 
@@ -70,12 +71,12 @@ class UpstreamLiterals:
         p = self.cache_dir / (source + ".lits")
         if p.exists():
             raw = zlib.decompress(p.read_bytes())
-            if raw.startswith(b"!"):
+            if raw.startswith(_FAILED):                # never a literal's first byte: not printable
                 reason, _, detail = raw[1:].decode().partition("\n")
                 return Unavailable(reason, detail)
             return set(raw.split(b"\0")) - {b""}
         got = self._load(source)
-        blob = (b"!" + f"{got.reason}\n{got}".encode()) if isinstance(got, Unavailable) \
+        blob = (_FAILED + f"{got.reason}\n{got}".encode()) if isinstance(got, Unavailable) \
             else b"\0".join(sorted(got))
         if not (isinstance(got, Unavailable) and got.reason == "download-failed"):   # transient: not cached
             p.write_bytes(zlib.compress(blob, 6))

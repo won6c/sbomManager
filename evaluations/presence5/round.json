@@ -1,0 +1,64 @@
+{
+  "_what": "presence5 round file = stage-1 freeze input (PLAN.md rev3). Decided before any fresh file is read. Snapshot, keyring, fold, seed, ordering, pick rule, background df and generic table are presence2/3's (unchanged).",
+  "name": "presence5",
+  "title": "Open-world identification v4 vs v3: producer-source attribution of Debian ELF files, same-snapshot condition, fresh files",
+  "seed_suffix": "presence5",
+  "sample": {
+    "prior_status_sha256": "bf4f6af9a5382bb92a50150a4624adaec15f49cd380b9839f4fb263a7426f805",
+    "prior_manifests": ["~/work/presence2_work/sample/manifest.json", "~/work/presence3_work/sample/manifest.json",
+                        "~/work/presence4_work/sample/manifest.json"],
+    "procedure": "copy presence4 sample/status.jsonl, run presence2's sampling loop unchanged with eligible_count 2000; items 1-1500 must equal presence2, presence3, presence4 dev+test in order",
+    "eligible_count": 2000, "skip": 1500, "dev": 100, "test": 400
+  },
+  "go_background": {
+    "work_dirs": ["~/work/presence2_work", "~/work/presence3_work", "~/work/presence4_work"],
+    "rule": "Go ELF files (.go.buildinfo magic) of the spent samples, dev then test, ids sorted, one per truth source"
+  },
+  "systems": {
+    "v3":        {"engine": 3, "literals": "v3", "why": "presence4's frozen selection"},
+    "v4":        {"engine": 3, "go": true, "exclude": true, "ratio": "selected", "literals": "v3"},
+    "v4_nogo":   {"engine": 3, "exclude": true, "ratio": "selected", "literals": "v3"},
+    "v4_noex":   {"engine": 3, "go": true, "ratio": "selected", "literals": "v3"},
+    "v4_noratio":{"engine": 3, "go": true, "exclude": true, "literals": "v3"}
+  },
+  "grid": {
+    "system": "v4",
+    "ratio": [null, [2, "3/10"], [2, "1/2"], [3, "3/10"], [3, "1/2"]],
+    "precision_floor": "9/10",
+    "objective": "most dev4 items whose v4 (b) top-1 equals the truth, among points whose dev4 precision (b) >= 9/10 (off always eligible)",
+    "ties": "off, then larger m, then larger r",
+    "null": "the selected point goes to test4 whatever dev4 shows; the design is not iterated on dev4"
+  },
+  "comparisons": [
+    {"name": "primary_v4_minus_v3", "base": "v3", "new": "v4"},
+    {"name": "ablation_v4_minus_v4_nogo", "base": "v4_nogo", "new": "v4"},
+    {"name": "ablation_v4_minus_v4_noex", "base": "v4_noex", "new": "v4"},
+    {"name": "ablation_v4_minus_v4_noratio", "base": "v4_noratio", "new": "v4"}
+  ],
+  "host_sources": ["kodi", "ocaml", "rcpp", "pybind11", "cython"],
+  "metrics": {
+    "primary": "accuracy of v4 (b) minus accuracy of v3 (b) on test4, paired row bootstrap 95% CI (2000 replicates, presence3's score_paired, seed 'presence2-2026-12-21|presence5')",
+    "co_secondary": "precision and coverage of v3 (b), v4 (a), v4 (b), presence2's bootstrap with the same seed",
+    "ablations": "v4 minus each one-off variant, paired, same procedure; each answers what that part adds given the others, not a second primary",
+    "secondary": "Go files right/wrong per system; wrong answers whose top-1 is in host_sources; right (b) per ecosystem (Go by buildinfo); abstain reasons; wrong answers listed"
+  },
+  "baselines": "not re-run this round",
+  "disk": "stop when /mnt/c or / has less than 15 GiB free",
+  "run_file": "run_test4.jsonl", "score_file": "score_test4.json", "freeze_file": "FREEZE_presence5.json",
+  "code_files": [
+    "src/binsbom/openworld/core.py", "src/binsbom/openworld/gofile.py", "src/binsbom/openworld/hosts.py",
+    "src/binsbom/openworld/selfname2.py", "src/binsbom/openworld/lexer3.py", "src/binsbom/openworld/propose3.py",
+    "src/binsbom/openworld/propose2.py", "src/binsbom/openworld/engine.py", "src/binsbom/openworld/corroborate.py",
+    "src/binsbom/openworld/strings.py", "evaluations/openworld_round.py", "evaluations/presence5/PLAN.md"
+  ],
+  "package_files": [
+    "evaluations/presence5/PREREG_presence5.md", "evaluations/presence5/DEV4.md", "evaluations/presence5/STAGE1_FREEZE.json",
+    "evaluations/presence3/harness3.py", "evaluations/presence2/harness.py",
+    "src/binsbom/openworld/selfname.py", "src/binsbom/openworld/lexer.py", "src/binsbom/openworld/debian.py",
+    "src/binsbom/openworld/elfread.py", "src/binsbom/openworld/stream.py", "src/binsbom/openworld/fetch.py",
+    "src/binsbom/openworld/spec.py", "src/binsbom/openworld/propose.py"
+  ],
+  "work_files": ["background/packages.tsv", "background/df.bin", "background/generic_words.tsv",
+                 "background/go_background.json", "sample/manifest.json", "sample/truth_dev.json",
+                 "sample/truth_test.json", "sample/paths.json", "sample/status.jsonl", "dev_selected.json", "dev_grid.json"]
+}

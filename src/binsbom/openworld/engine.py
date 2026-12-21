@@ -42,7 +42,10 @@ class UpstreamLiterals:
     """`literals_for(source)` for `decide`: the `.orig` tarball(s) of the highest version in the
     frozen Sources index, fetched, verified, streamed, then deleted. Results are memoised:
     the last `keep_in_memory` sets in memory, every set on disk under `cache_dir` if given
-    (a deterministic function of the verified tarball, so reuse changes nothing)."""
+    (a deterministic function of the verified tarball, so reuse changes nothing).
+    Subclasses change only `read`, the tarball -> literals function."""
+
+    read = staticmethod(source_literals)
 
     def __init__(self, archive: Archive, sources: Sources, keep: bool = False,
                  cache_dir: Path | None = None, keep_in_memory: int = 8):
@@ -95,7 +98,7 @@ class UpstreamLiterals:
                 self.log.append((source, orig.version, e.reason))
                 return Unavailable(e.reason, str(e))
             try:
-                lits |= source_literals(p)
+                lits |= self.read(p)
             except stream.CapExceeded as e:
                 self.log.append((source, orig.version, "cap-exceeded"))
                 return Unavailable("cap-exceeded", str(e))

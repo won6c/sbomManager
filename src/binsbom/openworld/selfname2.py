@@ -36,6 +36,15 @@ _GHC = re.compile(r"^libHS(.+?)-[0-9][0-9.]*(?:-[A-Za-z0-9]+)?-ghc[0-9.]+\.so$")
 
 def exports(data: bytes) -> list[str]:
     """Names of defined global/weak symbols in `.dynsym` (bounded, never raises)."""
+    return _dynsyms(data, defined=True)
+
+
+def imports(data: bytes) -> list[str]:
+    """Names of undefined global/weak symbols in `.dynsym` (what the file needs from elsewhere)."""
+    return _dynsyms(data, defined=False)
+
+
+def _dynsyms(data: bytes, defined: bool) -> list[str]:
     try:
         elf = elfread.parse(data)
     except elfread.ElfError:
@@ -56,10 +65,10 @@ def exports(data: bytes) -> list[str]:
             break
         r = struct.unpack_from(fmt, data, off)
         if elf.bits == 64:
-            name, info, _other, shndx = r[0], r[1], r[2], r[3]
+            name, info, shndx = r[0], r[1], r[3]
         else:
             name, info, shndx = r[0], r[3], r[5]
-        if shndx == 0 or (info >> 4) not in (STB_GLOBAL, STB_WEAK) or name >= dynstr.size:
+        if (shndx != 0) != defined or (info >> 4) not in (STB_GLOBAL, STB_WEAK) or name >= dynstr.size or not name:
             continue
         start = dynstr.offset + name
         end = data.find(b"\0", start, min(len(data), dynstr.offset + dynstr.size, start + MAX_NAME + 1))

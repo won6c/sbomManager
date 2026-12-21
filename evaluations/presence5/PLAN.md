@@ -109,3 +109,18 @@ ties: off, then larger m, then larger r. If no point meets the floor, `off`.
   `bytes.find` per literal; per-file timeout 120 s → abstain `timeout` (counted, reported).
 - Expected size stated in advance: Go 14/400 and the host errors 9/400 on spent test3 — the plausible
   primary gain is a few points; the round can come back with a CI containing 0, which ends the loop.
+
+## rev3 (2026-12-21, before stage 1; from a probe on spent presence4 test3, disclosed)
+Probe: v3 190 right / 204 named; first v4 build 200/210. Two design faults found and fixed:
+- **Go files name only their build path.** A Go binary links its dependencies statically, so their
+  strings are present and a dependency (golang-github-spf13-cobra for gifwrap and xq, gopacket for
+  opensnitch) was accepted with more weight than the program. For a Go file only `go-path`
+  candidates can be the top-1; other accepted ones are reported; none → abstain `go-dependency-only`.
+- **Host table trimmed to kodi and ocaml (+ the three frameworks).** nginx's own module was ruled
+  out as nginx (a right answer lost): nginx, php8.2 and obs-studio build their own modules from the
+  same source, so those rows are removed. Stated cost: the OCaml compiler's own programs.
+- After both: v4 202/209 on the spent probe (ratio off); with ratio (2, 3/10) 209/217. Not evidence;
+  test4 decides.
+- Ratio rule applies to non-Go files only (Go V is not df-filtered before matching; residue n/a).
+- Implementation: `core.Config(exclude, ratio)`, proposer `go`; `gofile.py`, `hosts.py`;
+  shared harness `evaluations/openworld_round.py` + `evaluations/presence5/round.json`.

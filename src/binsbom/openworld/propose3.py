@@ -14,13 +14,10 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from pathlib import Path
 
-from . import stream
-from .corroborate import Decision, Unavailable
+from .corroborate import Decision
 from .debian import Sources
 from .engine import UpstreamLiterals
-from .fetch import FetchError
 from .lexer3 import source_literals3
 from .propose2 import Settings
 
@@ -64,28 +61,4 @@ def identify_bytes_v3(data: bytes, sources: Sources, literals_for: Callable[[str
 class UpstreamLiterals3(UpstreamLiterals):
     """v1's provider (fetch, verify, stream, cache) reading the v3 source languages."""
 
-    def _load(self, source: str):
-        orig = self.sources.orig(source)
-        if orig is None:
-            self.log.append((source, "", "no-orig"))
-            return Unavailable("no-orig", source)
-        lits: set[bytes] = set()
-        for sha, _size, name in orig.files:
-            try:
-                p = self.archive.pool_file(f"{orig.directory}/{name}", sha)
-            except FetchError as e:
-                self.log.append((source, orig.version, e.reason))
-                return Unavailable(e.reason, str(e))
-            try:
-                lits |= source_literals3(p)
-            except stream.CapExceeded as e:
-                self.log.append((source, orig.version, "cap-exceeded"))
-                return Unavailable("cap-exceeded", str(e))
-            except (stream.UnsupportedFormat, EOFError, OSError) as e:
-                self.log.append((source, orig.version, "unsupported-format"))
-                return Unavailable("unsupported-format", str(e))
-            finally:
-                if not self.keep:
-                    Path(p).unlink(missing_ok=True)
-        self.log.append((source, orig.version, "ok"))
-        return lits
+    read = staticmethod(source_literals3)

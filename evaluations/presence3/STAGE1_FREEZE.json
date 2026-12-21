@@ -1,0 +1,9 @@
+{
+ "frozen_before": "any presence3 sample file is read",
+ "git": "0aa54665cb4d72fe015df30cf04be5ff3db68639",
+ "stage1.json": "3235eab65032428d5b5f414faf946b5860504d1f5986d08bd9e911cba70b60f4",
+ "src/binsbom/openworld/selfname.py": "39f109e3dfdc6e1b119aa0a5ae5ddac61f8e90593aab9c224f46d331086c9549",
+ "src/binsbom/openworld/propose2.py": "abf5fa6654ca326cb000187dc8a16dee36ceff9c541a6ffdb59a7b70f2553b2c",
+ "evaluations/presence3/harness3.py": "424b78d2e5b8841c8d720bb094af22c993f564ba63df12fba5c25aa8b1fe7761",
+ "evaluations/presence2/STAGE1_FREEZE.json": "b343364479c9f1515112af90ae9b62d2484cd433538d54d2ea40b8fa361e9ba9"
+}

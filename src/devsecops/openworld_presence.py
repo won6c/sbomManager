@@ -1,0 +1,140 @@
+"""Open-world presence: name what built each ELF file without a fingerprint DB.
+
+binsbom's fingerprint DB only finds the libraries it was built from (closed world).
+This step proposes a name from the file's own strings (source paths, banners,
+copyright lines, error prefixes, user agents), maps it to a Debian source package by
+rule, then checks that the upstream source of that package contains other literals
+found in the file — never the strings that named it. See src/binsbom/openworld/.
+
+Output components follow presence.py: `devsecops:origin = binsbom-presence` (kept away
+from version matching by merge.py), no version, `devsecops:match_method = open-world`.
+Only the corroborated top-1 is a component; other corroborated names are listed as
+`devsecops:unconfirmed_candidates`. Files with no corroborated name are recorded with
+the reason, not reported.
+
+Network is off unless `--fetch`: then only HTTPS to deb.debian.org / snapshot.debian.org,
+signed indexes, sha256-checked files (fetch.py). Without it, only the local cache is used.
+"""
+from __future__ import annotations
+
+import argparse
+import array
+import bisect
+from collections.abc import Mapping
+from fractions import Fraction
+from pathlib import Path
+
+from binsbom.openworld.corroborate import Params
+from binsbom.openworld.debian import Sources
+from binsbom.openworld.engine import UpstreamLiterals, identify_bytes
+from binsbom.openworld.fetch import Archive, FetchError
+from binsbom.source import open_source
+
+from . import labels as L
+from .jsonio import write_json
+
+# Until the presence2 measurement selects (D, k, theta) on its dev split, these are the
+# middle of the frozen grid. The measured setting replaces them; see evaluations/presence2.
+DEFAULT = Params(10, 3, Fraction(2))
+
+
+class _Offline:
+    def open(self, url, timeout):
+        raise FetchError("download-failed", "offline: rerun with --fetch to download " + url)
+
+
+class DfFile(Mapping):
+    """The background table written by evaluations/presence2/harness.py (keys u64, counts u32)."""
+
+    def __init__(self, path: Path):
+        raw = path.read_bytes()
+        n = len(raw) // 12
+        self._k, self._c = array.array("Q"), array.array("I")
+        self._k.frombytes(raw[:8 * n])
+        self._c.frombytes(raw[8 * n:])
+
+    def __getitem__(self, key: bytes) -> int:
+        x = int.from_bytes(key, "big")
+        i = bisect.bisect_left(self._k, x)
+        if i < len(self._k) and self._k[i] == x:
+            return self._c[i]
+        raise KeyError(key)
+
+    def __iter__(self):
+        return (x.to_bytes(8, "big") for x in self._k)
+
+    def __len__(self) -> int:
+        return len(self._k)
+
+
+def component(path: str, sha256: str, d) -> dict:
+    check = next(c for c in d.checks if c.candidate.source == d.top_b)
+    ev = [s.decode("ascii", "replace") for s in d.evidence[:10]]
+    return {
+        "type": "library",
+        "bom-ref": f"openworld:{d.top_b}#{path}",
+        "name": d.top_b,
+        "purl": f"pkg:generic/{d.top_b}",          # no version: nothing may match it by version
+        "evidence": {
+            "identity": [{"field": "name", "methods": [{
+                "technique": "binary-analysis", "confidence": 0.5,
+                "value": f"proposed by {check.candidate.rule} ({check.candidate.string.decode('ascii', 'replace')[:80]!r}); "
+                         f"{len(check.matched)} upstream literals found in the file"}]}],
+            "occurrences": [{"location": path}],
+        },
+        "properties": [
+            {"name": L.P_ORIGIN, "value": L.ORIGIN_PRESENCE},
+            {"name": "devsecops:match_method", "value": "open-world"},
+            {"name": "devsecops:file_sha256", "value": sha256},
+            {"name": "devsecops:version_status", "value": "unknown"},
+            {"name": "devsecops:openworld_rule", "value": check.candidate.rule},
+            {"name": "devsecops:openworld_matched", "value": str(len(check.matched))},
+            {"name": "devsecops:openworld_weight", "value": str(check.weight)},
+            {"name": "devsecops:openworld_evidence_sample", "value": " | ".join(ev)},
+            *([{"name": "devsecops:unconfirmed_candidates", "value": ",".join(d.unconfirmed)}] if d.unconfirmed else []),
+            *([{"name": "devsecops:openworld_residue", "value": f"{d.residue:.3f}"}] if d.residue is not None else []),
+        ],
+    }
+
+
+def scan(source: str, sources: Sources, literals_for, df: Mapping, params: Params) -> dict:
+    res = open_source(source)
+    out = {"components": [], "abstained": [], "elf_files_scanned": 0}
+    for f in res.elf_files():
+        out["elf_files_scanned"] += 1
+        d = identify_bytes(f.read(), sources, literals_for, df, params)
+        if d.top_b:
+            out["components"].append(component(f.location.path, f.sha256, d))
+        else:
+            out["abstained"].append({"path": f.location.path, "reason": d.abstain_b,
+                                     "proposal_only": d.top_a})
+    return out
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="devsecops.openworld_presence")
+    ap.add_argument("source", help="dir:PATH | tar:PATH | file:PATH")
+    ap.add_argument("-o", "--out", required=True)
+    ap.add_argument("--snapshot", required=True, help="snapshot.debian.org timestamp, e.g. 20261220T204557Z")
+    ap.add_argument("--suite", default="bookworm")
+    ap.add_argument("--keyring", required=True, type=Path, help="debian-archive-keyring.gpg")
+    ap.add_argument("--cache", required=True, type=Path, help="indexes and literal sets")
+    ap.add_argument("--df", type=Path, help="background table (df.bin); without it every string weighs 1")
+    ap.add_argument("--fetch", action="store_true", help="allow HTTPS downloads from Debian")
+    ap.add_argument("-D", type=int, default=DEFAULT.D)
+    ap.add_argument("-k", type=int, default=DEFAULT.k)
+    ap.add_argument("--theta", default=str(DEFAULT.theta))
+    a = ap.parse_args(argv)
+    kw = {} if a.fetch else {"opener": _Offline(), "retries": 0}
+    archive = Archive(a.snapshot, a.suite, a.keyring, a.cache / "archive", **kw)
+    sources = Sources(archive.index("main/source/Sources.xz"))
+    up = UpstreamLiterals(archive, sources, cache_dir=a.cache / "literals")
+    df = DfFile(a.df) if a.df else {}
+    r = scan(a.source, sources, up, df, Params(a.D, a.k, Fraction(a.theta)))
+    write_json(a.out, {"source": a.source, "snapshot": a.snapshot, "suite": a.suite,
+                       "params": {"D": a.D, "k": a.k, "theta": a.theta}, **r})
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

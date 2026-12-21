@@ -1,4 +1,4 @@
-"""Artifact SBOM = Syft's CycloneDX + binsbom presence components.
+"""Artifact SBOM = Syft's CycloneDX + binsbom presence components (+ open-world presence, if run).
 
 Writes two files:
   artifact.cdx.json        everything (for drift and for people)
@@ -6,8 +6,8 @@ Writes two files:
                            whose version comes from the package catalogers,
                            and self-reported build records (buildinfo.py; the
                            gate only warns on those).
-                           binsbom presence components and cryptographic
-                           assets are left out, so no CVE is ever attached to
+                           binsbom presence and open-world presence components
+                           and cryptographic assets are left out, so no CVE is ever attached to
                            a guessed version.
 """
 from __future__ import annotations
@@ -95,7 +95,26 @@ def _build_component(bc: dict) -> dict:
     return c
 
 
-def merge(syft_doc: dict, presence: dict, build: dict | None = None) -> tuple[dict, dict, dict]:
+def _add_openworld(comps: list[dict], openworld: dict) -> tuple[int, int]:
+    """Open-world names (devsecops.openworld_presence): no version, origin = presence, so they never reach
+    Grype. A name already reported at the same file (by Syft or the fingerprint DB) is not added again."""
+    known = {(c.get("name", "").lower(), loc) for c in comps for loc in locations(c)}
+    added = skipped = 0
+    for oc in openworld.get("components", []):
+        if prop(oc, L.P_ORIGIN) != L.ORIGIN_PRESENCE or oc.get("version"):
+            raise ValueError(f"open-world component {oc.get('bom-ref')!r} is not a versionless presence finding")
+        loc = oc["evidence"]["occurrences"][0]["location"]
+        if (oc["name"].lower(), loc) in known:
+            skipped += 1
+            continue
+        comps.append(deepcopy(oc))
+        known.add((oc["name"].lower(), loc))
+        added += 1
+    return added, skipped
+
+
+def merge(syft_doc: dict, presence: dict, build: dict | None = None,
+          openworld: dict | None = None) -> tuple[dict, dict, dict]:
     doc = deepcopy(syft_doc)
     comps = doc.setdefault("components", [])
     spoofed = _strip_own_properties(comps)
@@ -111,6 +130,7 @@ def merge(syft_doc: dict, presence: dict, build: dict | None = None) -> tuple[di
             continue
         comps.append(pc)
         added += 1
+    ow_added, ow_skipped = _add_openworld(comps, openworld) if openworld is not None else (0, 0)
     build_added = 0
     for bc in (build or {}).get("components", []):
         comps.append(_build_component(bc))
@@ -119,6 +139,9 @@ def merge(syft_doc: dict, presence: dict, build: dict | None = None) -> tuple[di
     tools = doc.setdefault("metadata", {}).setdefault("tools", {})
     if isinstance(tools, dict):
         tools.setdefault("components", []).append({"type": "application", "name": "binsbom (presence only)"})
+        if openworld is not None:
+            tools["components"].append({"type": "application", "name": "open-world presence",
+                                        "description": json.dumps(openworld.get("params", {}), sort_keys=True)})
     doc["serialNumber"] = f"urn:uuid:{uuid.uuid4()}"
 
     grype = deepcopy(doc)
@@ -131,6 +154,11 @@ def merge(syft_doc: dict, presence: dict, build: dict | None = None) -> tuple[di
              "presence_already_in_syft": skipped,
              "build_record_components": build_added, "devsecops_properties_dropped_from_syft": spoofed, "presence_corroborated_by_build_record": corroborated,
              "elf_files_scanned": presence.get("elf_files_scanned"),
+             "openworld": ({"status": "assessed", "added": ow_added, "already_reported": ow_skipped,
+                            "abstained": len(openworld.get("abstained", [])),
+                            "elf_files_scanned": openworld.get("elf_files_scanned"),
+                            "params": openworld.get("params")} if openworld is not None
+                           else {"status": "not assessed"}),
              "grype_components": len(grype["components"])}
     return doc, grype, stats
 
@@ -140,9 +168,11 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="devsecops.merge")
     ap.add_argument("syft"); ap.add_argument("presence")
     ap.add_argument("--build", help="buildinfo.py output (self-reported build records, review-only)")
+    ap.add_argument("--openworld", help="openworld_presence.py output (names without a DB, no version)")
     ap.add_argument("--out", required=True); ap.add_argument("--grype-out", required=True)
     a = ap.parse_args(argv)
-    doc, grype, stats = merge(read_json(a.syft), read_json(a.presence), read_json(a.build) if a.build else None)
+    doc, grype, stats = merge(read_json(a.syft), read_json(a.presence), read_json(a.build) if a.build else None,
+                              read_json(a.openworld) if a.openworld else None)
     write_json(a.out, doc)
     write_json(a.grype_out, grype)
     print(json.dumps(stats))

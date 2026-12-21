@@ -124,8 +124,9 @@ def coverage(sbom: dict, grype: dict) -> dict:
         label = c.get("purl") or f"{c.get('name')}@{c.get('version') or '?'}"
         short = f"{c.get('name')}@{c.get('version')}" if c.get("version") else c.get("name")
         if not grype_eligible(c):
-            why = "presence only" if is_presence(c) else ("crypto asset" if c.get("type") == "cryptographic-asset"
-                                                          else "no version")
+            why = ("open-world name only" if prop(c, "devsecops:match_method") == "open-world"
+                   else "presence only") if is_presence(c) else \
+                ("crypto asset" if c.get("type") == "cryptographic-asset" else "no version")
             tiers["not_assessed"].append({"component": label, "name": short, "why": why})
         elif (_purl_type(c.get("purl")) in DISTRO_TYPES and _distro(c.get("purl"))
               and _distro(c.get("purl")) not in GRYPE_DISTROS):

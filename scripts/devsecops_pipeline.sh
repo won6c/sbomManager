@@ -48,8 +48,22 @@ if [ -n "${BUILDINFO_EXPECT:-}" ] || [ -n "$(ls -A "$OUT/buildinfo")" ]; then
   BUILD_ARG=(--build "$OUT/buildinfo.json")
 fi
 
+OW_ARG=()
+# open-world presence (no DB): only with a prepared offline cache; never downloads here.
+# OPENWORLD_CACHE (dir with archive/ and literals3/), OPENWORLD_SNAPSHOT, OPENWORLD_KEYRING, optional OPENWORLD_DF.
+if [ -n "${OPENWORLD_CACHE:-}" ]; then
+  echo "[4c] open-world names (engine 3, offline cache, no version)"
+  DF_ARG=(); [ -n "${OPENWORLD_DF:-}" ] && DF_ARG=(--df "$OPENWORLD_DF")
+  if $PY -m devsecops.openworld_presence "tar:$OUT/rootfs.tar" -o "$OUT/openworld.json" \
+       --snapshot "$OPENWORLD_SNAPSHOT" --keyring "$OPENWORLD_KEYRING" --cache "$OPENWORLD_CACHE" "${DF_ARG[@]}"; then
+    OW_ARG=(--openworld "$OUT/openworld.json")
+  else
+    echo "open-world failed: reported as not assessed"
+  fi
+fi
+
 echo "[5/8] merge"
-$PY -m devsecops.merge "$OUT/syft.cdx.json" "$OUT/presence.json" "${BUILD_ARG[@]}" --out "$OUT/artifact.cdx.json" --grype-out "$OUT/artifact.grype.cdx.json"
+$PY -m devsecops.merge "$OUT/syft.cdx.json" "$OUT/presence.json" "${BUILD_ARG[@]}" "${OW_ARG[@]}" --out "$OUT/artifact.cdx.json" --grype-out "$OUT/artifact.grype.cdx.json"
 
 echo "[6/8] drift"
 $PY -m devsecops.drift "$OUT/source.cdx.json" "$OUT/artifact.cdx.json" --policy "$CI_DIR/drift-policy.json" \

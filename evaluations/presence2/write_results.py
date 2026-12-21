@@ -15,11 +15,11 @@ HERE = Path(__file__).resolve().parent
 
 
 def pct(x) -> str:
-    return "n/a" if x is None else f"{100 * x:.1f}%"
+    return "n/a" if x is None else f"{100 * x:.2f}%"
 
 
 def ci(c) -> str:
-    return "n/a" if not c else f"[{100 * c[0]:.1f}, {100 * c[1]:.1f}]"
+    return "n/a" if not c else f"[{100 * c[0]:.2f}, {100 * c[1]:.2f}]"
 
 
 def render(score: dict, base: dict, freeze: dict) -> str:
@@ -43,7 +43,7 @@ def render(score: dict, base: dict, freeze: dict) -> str:
         f"{ci(b.get('precision_a'))} | {pct(p['coverage_a'])} | {ci(b.get('coverage_a'))} |",
         f"| (b) proposal + corroboration | {pct(p['accuracy_b'])} | {ci(b.get('accuracy_b'))} | "
         f"{pct(p['precision_b'])} | {ci(b.get('precision_b'))} | {pct(p['coverage_b'])} | {ci(b.get('coverage_b'))} |",
-        f"| **(b) − (a)** | **{100 * p['diff']:+.1f} pt** | {ci(b.get('diff'))} | | | | |",
+        f"| **(b) − (a)** | **{100 * p['diff']:+.2f} pt** | {ci(b.get('diff'))} | | | | |",
         "",
         "Paired row bootstrap, 2,000 replicates, percentile intervals"
         + (f"; replicates left out for a zero precision denominator: {score['bootstrap']['skipped']}"
@@ -59,10 +59,10 @@ def render(score: dict, base: dict, freeze: dict) -> str:
         "",
         "## Context baselines (lenient: correct when any reported name maps to the truth; no superiority claim)",
         "",
-        "| tool | correct (any of) | 95% CI | items with a name | errors |",
-        "|---|---|---|---|---|",
+        "| tool | correct (any of) | 95% CI | items with a name | coverage 95% CI | errors |",
+        "|---|---|---|---|---|---|",
         *[f"| {t} | {v['correct']}/{v['n']} = {pct(v['accuracy_any'])} | {ci(v['ci95']['accuracy_any'])} | "
-          f"{v['given']}/{v['n']} | {v['errors']} |" for t, v in base.items()],
+          f"{v['given']}/{v['n']} | {ci(v['ci95']['coverage'])} | {v['errors']} |" for t, v in base.items()],
         "",
         "The baselines answer a different question (known products or known libraries) and are scored more "
         "leniently than (a) and (b), which must name one source package.",

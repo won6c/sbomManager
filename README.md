@@ -247,12 +247,12 @@ better. Pre-registered, one run on 400 Debian 12 amd64 ELF files with upstream s
 | on the same 400 files | named | right | precision |
 |---|---|---|---|
 | proposal only | 92 | 41 | 44.6% |
-| **proposal + corroboration** (the step) | 46 | 41 | **89.1%** [79.2, 97.6] |
+| **proposal + corroboration** (the step) | 46 | 41 | **89.1%** [79.17, 97.62] |
 | cve-bin-tool 3.4 (lenient: any reported name) | 18 | 4 | – |
 | Syft (lenient) | 8 | 0 | – |
 | fingerprint-DB presence (lenient) | 4 | 1 | – |
 
-Corroboration halves the wrong names without losing hits (accuracy 10.25% either way, difference 0.0 pt
+Corroboration halves the names given and removes 46 of the 51 wrong ones without losing hits (accuracy 10.25% either way, difference 0.0 pt
 [−1.25, +1.25]); 308 of 400 files never reach a candidate, so coverage is limited by the name proposal, not by
 acceptance. The other tools target known products and libraries, so their rows show the gap, not a ranking.
 The setting (D = 5, k = 5, θ = 8) was chosen on a separate dev split by a frozen rule.

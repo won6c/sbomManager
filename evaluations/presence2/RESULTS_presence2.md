@@ -6,9 +6,9 @@
 
 | | accuracy (correct top-1 / n) | 95% CI | precision | 95% CI | coverage | 95% CI |
 |---|---|---|---|---|---|---|
-| (a) proposal only | 10.2% | [7.5, 13.2] | 44.6% | [34.5, 54.2] | 23.0% | [19.0, 27.0] |
-| (b) proposal + corroboration | 10.2% | [7.5, 13.2] | 89.1% | [79.2, 97.6] | 11.5% | [8.5, 14.5] |
-| **(b) − (a)** | **+0.0 pt** | [-1.2, 1.2] | | | | |
+| (a) proposal only | 10.25% | [7.50, 13.25] | 44.57% | [34.48, 54.22] | 23.00% | [19.00, 27.00] |
+| (b) proposal + corroboration | 10.25% | [7.50, 13.25] | 89.13% | [79.17, 97.62] | 11.50% | [8.50, 14.50] |
+| **(b) − (a)** | **+0.00 pt** | [-1.25, 1.25] | | | | |
 
 Paired row bootstrap, 2,000 replicates, percentile intervals.
 
@@ -30,11 +30,11 @@ Residue quartiles (reported, no claim): [1.0, 1.0, 1.0].
 
 ## Context baselines (lenient: correct when any reported name maps to the truth; no superiority claim)
 
-| tool | correct (any of) | 95% CI | items with a name | errors |
-|---|---|---|---|---|
-| cve-bin-tool | 4/400 = 1.0% | [0.2, 2.0] | 18/400 | 0 |
-| syft | 0/400 = 0.0% | [0.0, 0.0] | 8/400 | 0 |
-| presence | 1/400 = 0.2% | [0.0, 0.8] | 4/400 | 0 |
+| tool | correct (any of) | 95% CI | items with a name | coverage 95% CI | errors |
+|---|---|---|---|---|---|
+| cve-bin-tool | 4/400 = 1.00% | [0.25, 2.00] | 18/400 | [2.75, 6.50] | 0 |
+| syft | 0/400 = 0.00% | [0.00, 0.00] | 8/400 | [0.75, 3.50] | 0 |
+| presence | 1/400 = 0.25% | [0.00, 0.75] | 4/400 | [0.25, 2.00] | 0 |
 
 The baselines answer a different question (known products or known libraries) and are scored more leniently than (a) and (b), which must name one source package.
 
@@ -63,3 +63,7 @@ Embedded-copy accuracy, versions, CVEs, vendor firmware, anything outside Debian
 
 Raw scorer outputs: [results/score_test.json](results/score_test.json),
 [results/score_baselines.json](results/score_baselines.json).
+
+Reviewed by an independent auditor sub-agent (Codex unavailable): every count, point estimate and interval
+recomputed from the raw rows matched; Accept-with-fixes, the four display fixes (interval rounding,
+1/400 = 0.25%, README wording, baseline coverage intervals) are applied above.

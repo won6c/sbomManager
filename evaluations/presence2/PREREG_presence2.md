@@ -1,6 +1,6 @@
 # Pre-registration: open-world producer-source attribution (presence2)
 
-Status: **frozen (FREEZE_presence2.json); run once on 2026-12-21 after the learner approved; results in [RESULTS_presence2.md](RESULTS_presence2.md).**
+Status: **frozen (FREEZE_presence2.json), test run not started; it starts only after the learner approves.**
 Plan: `plan_presence_v2.md` rev3 (outside the repository; three review rounds, last Go-with-fixes, all applied).
 Stage 1 (every rule, constant and code file decided before any sample was drawn) is frozen in
 `STAGE1_FREEZE.json` (commit 4fbe581), reviewed by an independent auditor (Go-with-fixes; the one

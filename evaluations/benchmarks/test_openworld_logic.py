@@ -305,3 +305,37 @@ def test_engine_deb_and_upstream(tmp_path):
     d = engine.identify_bytes(target, src, up, {}, Params(10, 2, Fraction(1)))
     assert (d.top_a, d.top_b) == ("expat", "expat")
     assert engine.identify_bytes(b"not an elf", src, up, {}, Params(10, 2, Fraction(1))).abstain_b == "not-elf"
+
+
+def test_upstream_disk_cache(tmp_path):
+    import hashlib
+    from binsbom.openworld import engine
+    from binsbom.openworld.fetch import FetchError
+    from test_openworld_read import _tar
+
+    orig = _tar([("expat-2.5.0/lib/a.c", b'const char *m = "cached literal one";')], mode="w:gz")
+    sha = hashlib.sha256(orig).hexdigest()
+    src = Sources(SOURCES.replace(" ii 60 expat_2.5.0.orig.tar.gz", f" {sha} {len(orig)} expat_2.5.0.orig.tar.gz"))
+    calls = []
+
+    class FA:
+        def pool_file(self, path, sha256):
+            calls.append(path)
+            if "curl" in path:
+                raise FetchError("download-failed", path)
+            p = tmp_path / f"pool{len(calls)}"
+            p.write_bytes(orig)
+            return p
+
+    cache = tmp_path / "lits"
+    for _ in range(2):                                  # second instance reads the disk cache
+        up = engine.UpstreamLiterals(FA(), src, cache_dir=cache, keep_in_memory=1)
+        assert up("expat") == {b"cached literal one"}
+        with pytest.raises(Unavailable):
+            up("base-files")
+        with pytest.raises(Unavailable):
+            up("curl")
+        assert up("expat") == {b"cached literal one"}   # evicted from memory, back from disk
+    assert calls.count("pool/main/c/curl/curl_7.88.1.orig.tar.gz") == 2   # transient failure not cached
+    assert sum("expat" in c for c in calls) == 1
+    assert sorted(p.name for p in cache.iterdir()) == ["base-files.lits", "expat.lits"]

@@ -1,6 +1,8 @@
 """Glue: upstream literals from a signed snapshot, eligible ELF files of a `.deb`, one decision per file."""
 from __future__ import annotations
 
+import zlib
+from collections import OrderedDict
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
@@ -37,19 +39,46 @@ def source_literals(tarball: Path) -> set[bytes]:
 
 class UpstreamLiterals:
     """`literals_for(source)` for `decide`: the `.orig` tarball(s) of the highest version in the
-    frozen Sources index, fetched, verified, streamed, then deleted. Results are memoised."""
+    frozen Sources index, fetched, verified, streamed, then deleted. Results are memoised:
+    the last `keep_in_memory` sets in memory, every set on disk under `cache_dir` if given
+    (a deterministic function of the verified tarball, so reuse changes nothing)."""
 
-    def __init__(self, archive: Archive, sources: Sources, keep: bool = False):
+    def __init__(self, archive: Archive, sources: Sources, keep: bool = False,
+                 cache_dir: Path | None = None, keep_in_memory: int = 8):
         self.archive, self.sources, self.keep = archive, sources, keep
-        self.memo: dict[str, set[bytes] | Unavailable] = {}
+        self.cache_dir, self.keep_in_memory = cache_dir, keep_in_memory
+        self.memo: OrderedDict[str, set[bytes] | Unavailable] = OrderedDict()
         self.log: list[tuple[str, str, str]] = []     # (source, version, outcome)
+        if cache_dir:
+            cache_dir.mkdir(parents=True, exist_ok=True)
 
     def __call__(self, source: str) -> set[bytes]:
-        if source not in self.memo:
-            self.memo[source] = self._load(source)
+        if source in self.memo:
+            self.memo.move_to_end(source)
+        else:
+            self.memo[source] = self._cached(source)
+            while len(self.memo) > self.keep_in_memory:
+                self.memo.popitem(last=False)
         got = self.memo[source]
         if isinstance(got, Unavailable):
             raise got
+        return got
+
+    def _cached(self, source: str) -> set[bytes] | Unavailable:
+        if not self.cache_dir:
+            return self._load(source)
+        p = self.cache_dir / (source + ".lits")
+        if p.exists():
+            raw = zlib.decompress(p.read_bytes())
+            if raw.startswith(b"!"):
+                reason, _, detail = raw[1:].decode().partition("\n")
+                return Unavailable(reason, detail)
+            return set(raw.split(b"\0")) - {b""}
+        got = self._load(source)
+        blob = (b"!" + f"{got.reason}\n{got}".encode()) if isinstance(got, Unavailable) \
+            else b"\0".join(sorted(got))
+        if not (isinstance(got, Unavailable) and got.reason == "download-failed"):   # transient: not cached
+            p.write_bytes(zlib.compress(blob, 6))
         return got
 
     def _load(self, source: str) -> set[bytes] | Unavailable:

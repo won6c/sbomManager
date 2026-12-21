@@ -117,7 +117,7 @@ def download(url: str, dest: Path, *, max_bytes: int = spec.MAX_DOWNLOAD_BYTES,
 
 def fetch_verified(urls: list[str], sha256: str, dest: Path, **kw) -> Path:
     """First URL that yields bytes with this sha256 -> dest. A mismatch removes the file."""
-    errors = []
+    errors, mismatched = [], False
     for url in urls:
         try:
             got = download(url, dest, **kw)
@@ -129,8 +129,9 @@ def fetch_verified(urls: list[str], sha256: str, dest: Path, **kw) -> Path:
         if got == sha256.lower():
             return dest
         dest.unlink(missing_ok=True)
-        raise FetchError("verify-failed", f"{url}: sha256 {got} != {sha256}")
-    raise FetchError("download-failed", "; ".join(errors))
+        mismatched = True
+        errors.append(f"{url}: sha256 {got} != {sha256}")
+    raise FetchError("verify-failed" if mismatched else "download-failed", "; ".join(errors))
 
 
 def verify_inrelease(path: Path, keyring: Path, gpgv: str = "gpgv") -> str:

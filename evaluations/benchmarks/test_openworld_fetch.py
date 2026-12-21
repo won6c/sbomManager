@@ -110,6 +110,10 @@ def test_fetch_verified_gate(tmp_path):
     with pytest.raises(FetchError, match="verify-failed"):
         fetch.fetch_verified([URL], "0" * 64, tmp_path / "b", opener=FakeOpener(_Resp(body)))
     assert not (tmp_path / "b").exists()
+    # a bad copy on the mirror falls through to the snapshot
+    op = FakeOpener(_Resp(b"corrupt"), _Resp(body))
+    fetch.fetch_verified([URL, "https://snapshot.debian.org/archive/debian/x"], good, tmp_path / "d", opener=op)
+    assert (tmp_path / "d").read_bytes() == body
     # first URL 404, second serves the file
     op = FakeOpener(urllib.error.HTTPError(URL, 404, "nf", {}, None), _Resp(body))
     fetch.fetch_verified([URL, "https://snapshot.debian.org/archive/debian/x"], good, tmp_path / "c", opener=op)

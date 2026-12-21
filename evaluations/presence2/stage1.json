@@ -1,0 +1,73 @@
+{
+  "_what": "presence2 stage-1 freeze: everything decided before any sample is drawn (plan rev3 §3.1 step 1). The FREEZE record stores this file's sha256 and the sha256 of every file in code_files.",
+  "title": "Producer-source attribution of ELF files with upstream originals from the same Debian snapshot (same-snapshot condition)",
+  "snapshot": {
+    "timestamp": "20261220T204557Z",
+    "suite": "bookworm",
+    "component": "main",
+    "arch": "amd64",
+    "indexes": ["main/source/Sources.xz", "main/binary-amd64/Packages.xz", "main/Contents-amd64.gz", "main/Contents-all.gz"],
+    "keyring": "debian-archive-keyring.gpg from debian:bookworm@sha256:b67460dbc208490b4a9bc304fbf64bdbba683ac535343686e2fe5639eeffd9e6",
+    "keyring_sha256": "506b815cbb32d9b6066b4a2aa524071e071761e7e7f68c3ac74f3061ba852017"
+  },
+  "popcon": {
+    "url": "https://popcon.debian.org/by_inst.gz",
+    "last_modified": "Sat, 19 Dec 2026 14:10:48 GMT",
+    "sha256": "8871db51f0dde2cc46af092f321273ffb999d308c6b9eec7d73aaee413d877d7",
+    "order": "inst descending, then package name ascending; packages absent from popcon are excluded"
+  },
+  "hash": {
+    "function": "sha256",
+    "serialisation": "UTF-8 of the parts joined with '|'",
+    "fold": "sha256('presence2-fold|' + source)[0] < 0xC0 -> background, else q3",
+    "seed": "presence2-2026-12-21"
+  },
+  "background": {
+    "packages": 2000,
+    "from": "binary packages (highest dpkg version per name) in the amd64 Packages index whose Source is in the background fold and that appear in popcon",
+    "files": "every eligible ELF of each package (engine.eligible_path, regular file, ELF magic); a file that does not parse is skipped and counted",
+    "df": "number of background source packages whose union of string keys contains the key (once per source)",
+    "stored": "keys with df >= 2 only (df 0 and 1 both give weight 1); key = first 8 bytes of sha256(string)",
+    "package_rules": "Size > MAX_DOWNLOAD_BYTES, no eligible path in Contents-amd64/Contents-all, cap-exceeded or unsupported-format: the package contributes no strings (recorded); download-failed or verify-failed: stop, rerun resumes"
+  },
+  "sample": {
+    "population": "q3-fold sources with at least one binary package in the amd64 Packages index whose name does not end in -dbg, -dbgsym or -doc",
+    "order": "sha256(seed|source) ascending",
+    "per_source": "every non-excluded binary package is examined first; a binary with Size > MAX_DOWNLOAD_BYTES or with no eligible path in Contents-amd64/Contents-all has no eligible ELF; cap-exceeded or unsupported-format likewise (recorded); download-failed or verify-failed stops sampling (rerun resumes, nothing is skipped). Among binaries with an eligible ELF: the one with the smallest sha256(seed|package), then its ELF with the smallest sha256(seed|path)",
+    "eligible_count": 500,
+    "dev": 100,
+    "test": 400,
+    "truth": "Source field of the chosen binary package (its own name when absent)",
+    "ids": "sha256 of the ELF bytes; the runner sees only <id>.elf"
+  },
+  "grid": {
+    "D": [5, 10, 20],
+    "k": [2, 3, 5],
+    "theta": ["1/2", "1", "2", "4", "8"],
+    "objective": "number of dev items whose (b) top-1 equals the truth",
+    "ties": "larger theta, then larger k, then smaller D"
+  },
+  "metrics": {
+    "per_item": "correct_a, correct_b in {0,1}; abstain or failure = 0",
+    "primary": "accuracy_b = sum(correct_b)/n, accuracy_a likewise, and accuracy_b - accuracy_a",
+    "co_secondary": "precision = correct/top-1 given, coverage = top-1 given/n, for a and b",
+    "bootstrap": "paired row bootstrap, 2000 replicates, random.Random(int.from_bytes(sha256(seed|'bootstrap')[:8],'big')), n draws of randrange(n) per replicate; percentile CI = sorted[floor(0.025 m)], sorted[ceil(0.975 m) - 1] over the m replicates kept (50 and 1949 for m = 2000); a replicate with a zero precision denominator is left out of that metric and counted"
+  },
+  "reduction_rule": "if at the end of 2026-12-27 the disk precondition or the measurement package is not complete: test n = 200 (the first 200 of the 400) and one baseline (current presence), written into FREEZE before any test data is seen",
+  "disk": "stop when /mnt/c or / has less than 15 GiB free",
+  "code_files": [
+    "src/binsbom/openworld/__init__.py",
+    "src/binsbom/openworld/elfread.py",
+    "src/binsbom/openworld/strings.py",
+    "src/binsbom/openworld/stream.py",
+    "src/binsbom/openworld/spec.py",
+    "src/binsbom/openworld/lexer.py",
+    "src/binsbom/openworld/debian.py",
+    "src/binsbom/openworld/propose.py",
+    "src/binsbom/openworld/corroborate.py",
+    "src/binsbom/openworld/fetch.py",
+    "src/binsbom/openworld/engine.py",
+    "src/devsecops/versions.py",
+    "evaluations/presence2/harness.py"
+  ]
+}

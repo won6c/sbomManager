@@ -1,0 +1,12 @@
+{
+ "amendment": 1,
+ "date": "2026-12-21",
+ "when": "after the stage-1 freeze and the generic/sample builds, during the first dev2 item; no dev2 decision had been written or seen",
+ "what": "harness3.SafeLiterals: decompression errors escaping v1's UpstreamLiterals (AttributeError from Python 3.10 tarfile on a gzip header, zlib/lzma/tar errors) are classed unsupported-format for v1 and v2 alike, instead of stopping the run; transient fetch errors still stop it",
+ "why": "v1's engine.py is frozen by presence2 and cannot be fixed in place",
+ "stage1.json": "3235eab65032428d5b5f414faf946b5860504d1f5986d08bd9e911cba70b60f4",
+ "src/binsbom/openworld/selfname.py": "39f109e3dfdc6e1b119aa0a5ae5ddac61f8e90593aab9c224f46d331086c9549",
+ "src/binsbom/openworld/propose2.py": "abf5fa6654ca326cb000187dc8a16dee36ceff9c541a6ffdb59a7b70f2553b2c",
+ "evaluations/presence3/harness3.py": "70dcc0f5df74c93597798ce4cba02160d50cd6a2536701823e919f1888015692",
+ "evaluations/presence2/STAGE1_FREEZE.json": "b343364479c9f1515112af90ae9b62d2484cd433538d54d2ea40b8fa361e9ba9"
+}

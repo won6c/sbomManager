@@ -27,3 +27,28 @@ def test_stem():
     assert H3.stem("musescore2") == H3.stem("musescore3") == "musescore"
     assert H3.stem("gtk+3.0") == "gtk+"
     assert H3.stem("curl") == "curl"
+
+
+def test_safe_literals_classes_decompression_errors():
+    import pytest
+    from binsbom.openworld.corroborate import Unavailable
+
+    class Up:
+        log = []
+
+        def __call__(self, s):
+            if s == "bad":
+                raise AttributeError("'_Stream' object has no attribute 'exception'")
+            if s == "gone":
+                raise Unavailable("no-orig", s)
+            return {b"x"}
+
+    up = H3.SafeLiterals(Up())
+    assert up("ok") == {b"x"}
+    for _ in range(2):
+        with pytest.raises(Unavailable) as e:
+            up("bad")
+        assert e.value.reason == "unsupported-format"
+    with pytest.raises(Unavailable) as e:
+        up("gone")
+    assert e.value.reason == "no-orig"

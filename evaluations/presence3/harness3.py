@@ -15,6 +15,9 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import lzma
+import tarfile
+import zlib
 import json
 import random
 import re
@@ -29,7 +32,7 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "evaluations" / "presence2")]
 
 import harness as H                                                        # noqa: E402  (presence2, unchanged)
 from binsbom.openworld import elfread                                     # noqa: E402
-from binsbom.openworld.corroborate import Params, decide                  # noqa: E402
+from binsbom.openworld.corroborate import Params, Unavailable, decide     # noqa: E402
 from binsbom.openworld.engine import UpstreamLiterals                     # noqa: E402
 from binsbom.openworld.propose2 import Settings, decide2, vocabulary      # noqa: E402
 from binsbom.openworld.selfname import soname                             # noqa: E402
@@ -180,6 +183,35 @@ def cmd_sample(ctx: H.Ctx, from_status: Path | None) -> None:
 V1 = Params(5, 5, Fraction(8))          # presence2's frozen selection
 
 
+class SafeLiterals:
+    """Amendment 1 (12-21, before any dev2 result was seen): v1's `UpstreamLiterals` lets a
+    decompression error escape as `AttributeError`/`zlib.error` (Python 3.10 tarfile on one gzip
+    header) instead of classing it `unsupported-format`, which stops the run. v1's file is frozen,
+    so the harness classes these errors here, for v1 and v2 alike; transient fetch errors still
+    propagate."""
+
+    ERRORS = (AttributeError, zlib.error, lzma.LZMAError, tarfile.TarError, ValueError)
+
+    def __init__(self, up: UpstreamLiterals):
+        self.up, self.failed = up, {}
+
+    @property
+    def log(self):
+        return self.up.log
+
+    def __call__(self, source: str) -> set[bytes]:
+        if source in self.failed:
+            raise self.failed[source]
+        try:
+            return self.up(source)
+        except Unavailable:
+            raise
+        except self.ERRORS as e:
+            self.up.log.append((source, "", "unsupported-format"))
+            self.failed[source] = Unavailable("unsupported-format", f"{source}: {type(e).__name__}: {e}")
+            raise self.failed[source]
+
+
 def settings_grid() -> list[Settings]:
     g = cfg()["grid"]
     return [Settings(V1, G, N, tie) for G in g["G"] for N in g["N"] for tie in g["tie"]]
@@ -198,7 +230,7 @@ def _row(ident: str, d) -> dict:
 
 def decisions(ctx: H.Ctx, ids: list[str], settings: list[Settings]) -> tuple[dict, dict]:
     """(v1 rows, {settings key: v2 rows}) for the given files."""
-    up = UpstreamLiterals(ctx.archive, ctx.sources, cache_dir=ctx.work / "literals")
+    up = SafeLiterals(UpstreamLiterals(ctx.archive, ctx.sources, cache_dir=ctx.work / "literals"))
     df = H.DfTable.load(ctx.work / "background" / "df.bin")
     generic = load_generic(ctx.work)
     paths = json.loads((ctx.work / "sample" / "paths.json").read_text())

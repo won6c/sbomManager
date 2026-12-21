@@ -241,8 +241,21 @@ variants making scanners and VEX handling disagree.
 model and without sending strings anywhere — only a source package name and version are requested from
 Debian. Proposals come from five fixed rules; acceptance is a deterministic overlap with the upstream
 source that excludes the proposing strings. It is prior art-adjacent to RelicBOM, not a claim of being
-better. Its pre-registered measurement (producer attribution of Debian ELF files, same-snapshot
-condition) is in [evaluations/presence2](evaluations/presence2/PREREG_presence2.md).
+better. Pre-registered, one run on 400 Debian 12 amd64 ELF files with upstream sources from the same snapshot
+([RESULTS](evaluations/presence2/RESULTS_presence2.md)):
+
+| on the same 400 files | named | right | precision |
+|---|---|---|---|
+| proposal only | 92 | 41 | 44.6% |
+| **proposal + corroboration** (the step) | 46 | 41 | **89.1%** [79.2, 97.6] |
+| cve-bin-tool 3.4 (lenient: any reported name) | 18 | 4 | – |
+| Syft (lenient) | 8 | 0 | – |
+| fingerprint-DB presence (lenient) | 4 | 1 | – |
+
+Corroboration halves the wrong names without losing hits (accuracy 10.25% either way, difference 0.0 pt
+[−1.25, +1.25]); 308 of 400 files never reach a candidate, so coverage is limited by the name proposal, not by
+acceptance. The other tools target known products and libraries, so their rows show the gap, not a ranking.
+The setting (D = 5, k = 5, θ = 8) was chosen on a separate dev split by a frozen rule.
 
 **Not addressed, as for SBOM tools in general**: backported fixes under an upstream version, reachability,
 header-only and copied code without strings, lineage confusion between forks, deliberate evasion

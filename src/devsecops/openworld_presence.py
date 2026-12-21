@@ -33,9 +33,9 @@ from binsbom.source import open_source
 from . import labels as L
 from .jsonio import write_json
 
-# Until the presence2 measurement selects (D, k, theta) on its dev split, these are the
-# middle of the frozen grid. The measured setting replaces them; see evaluations/presence2.
-DEFAULT = Params(10, 3, Fraction(2))
+# The setting presence2 selected on its dev split by the frozen rule and then measured once on the
+# test split (evaluations/presence2/RESULTS_presence2.md). Measured only under that condition.
+DEFAULT = Params(5, 5, Fraction(8))
 
 
 class _Offline:

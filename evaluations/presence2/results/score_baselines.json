@@ -1,0 +1,56 @@
+{
+ "cve-bin-tool": {
+  "n": 400,
+  "accuracy_any": 0.01,
+  "coverage": 0.045,
+  "correct": 4,
+  "given": 18,
+  "errors": 0,
+  "ci95": {
+   "accuracy_any": [
+    0.0025,
+    0.02
+   ],
+   "coverage": [
+    0.0275,
+    0.065
+   ]
+  }
+ },
+ "syft": {
+  "n": 400,
+  "accuracy_any": 0.0,
+  "coverage": 0.02,
+  "correct": 0,
+  "given": 8,
+  "errors": 0,
+  "ci95": {
+   "accuracy_any": [
+    0.0,
+    0.0
+   ],
+   "coverage": [
+    0.0075,
+    0.035
+   ]
+  }
+ },
+ "presence": {
+  "n": 400,
+  "accuracy_any": 0.0025,
+  "coverage": 0.01,
+  "correct": 1,
+  "given": 4,
+  "errors": 0,
+  "ci95": {
+   "accuracy_any": [
+    0.0,
+    0.0075
+   ],
+   "coverage": [
+    0.0025,
+    0.02
+   ]
+  }
+ }
+}

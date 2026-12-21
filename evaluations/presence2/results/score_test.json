@@ -1,0 +1,62 @@
+{
+ "point": {
+  "n": 400,
+  "accuracy_a": 0.1025,
+  "accuracy_b": 0.1025,
+  "diff": 0.0,
+  "precision_a": 0.44565217391304346,
+  "precision_b": 0.8913043478260869,
+  "coverage_a": 0.23,
+  "coverage_b": 0.115
+ },
+ "bootstrap": {
+  "reps": 2000,
+  "ci95": {
+   "accuracy_a": [
+    0.075,
+    0.1325
+   ],
+   "accuracy_b": [
+    0.075,
+    0.1325
+   ],
+   "diff": [
+    -0.0125,
+    0.0125
+   ],
+   "precision_a": [
+    0.3448275862068966,
+    0.5421686746987951
+   ],
+   "precision_b": [
+    0.7916666666666666,
+    0.9761904761904762
+   ],
+   "coverage_a": [
+    0.19,
+    0.27
+   ],
+   "coverage_b": [
+    0.085,
+    0.145
+   ]
+  },
+  "skipped": {}
+ },
+ "abstain": {
+  "a:unmapped": 179,
+  "b:unmapped": 179,
+  "a:no-proposal": 109,
+  "b:no-proposal": 109,
+  "b:not-corroborated": 43,
+  "a:no-strings": 20,
+  "b:no-strings": 20,
+  "b:cap-exceeded": 1,
+  "b:no-orig": 2
+ },
+ "residue_quartiles": [
+  1.0,
+  1.0,
+  1.0
+ ]
+}

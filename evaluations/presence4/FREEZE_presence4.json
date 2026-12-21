@@ -1,0 +1,55 @@
+{
+ "stage1_presence4": {
+  "stage1.json": "5b849cff32f6d44ddd73dfc262e2d21af16f122cdaade98c646cabbdaded6ffa",
+  "src/binsbom/openworld/selfname2.py": "6633bfe2e0b958d83886ec29cd732cb61edeedc53c5407f38e852c3e8a1a6a31",
+  "src/binsbom/openworld/lexer3.py": "92bacf0b50af333408a41ef1760df4cfc210ecbf918d509d2f488dc3fa9d00bc",
+  "src/binsbom/openworld/propose3.py": "e097b57d335b1cf30f36ba2c22d4f81fab057d72956646f6f024a903f2735ce6",
+  "evaluations/presence4/harness4.py": "a5fcfd4b342798b874af330f245d451eb216310403c18b7a12e26a6a850e9a54",
+  "evaluations/presence3/STAGE1_FREEZE.json": "de8033c4e721cf4b2544cb8eb94082e7d97e1ba8cde91b2af606c01b93596eaf",
+  "evaluations/presence3/FREEZE_presence3.json": "9ebbcbc312be841cb5615724e71e8157b605a21778f34d2bc9966e927d028783"
+ },
+ "package_files": {
+  "evaluations/presence4/PREREG_presence4.md": "f47af6bb35c9da0a49a7fe088fcd83fd46650f01d7603aa57841bbe6c981a406",
+  "evaluations/presence4/run4.py": "3ea0df7d30d23f49db97c6392f874fb9fbe163cdaa8eb8dcfb2a776deff2d63f",
+  "evaluations/presence4/STAGE1_FREEZE.json": "670748a9bc0277ac1ee2e79deca70e7f9b9ed6c8a3a0a36b78a7daa1bb920045",
+  "evaluations/presence4/DEV3.md": "ea6950fafa84654af07e735e2c106a048780363b90565b4e8ff951b28b0fab10",
+  "evaluations/presence3/harness3.py": "70dcc0f5df74c93597798ce4cba02160d50cd6a2536701823e919f1888015692",
+  "evaluations/presence2/harness.py": "de819e21e77b724977e29acffdaa374e055fc62423e971d4c9281b041759336d",
+  "src/binsbom/openworld/propose2.py": "abf5fa6654ca326cb000187dc8a16dee36ceff9c541a6ffdb59a7b70f2553b2c",
+  "src/binsbom/openworld/selfname.py": "39f109e3dfdc6e1b119aa0a5ae5ddac61f8e90593aab9c224f46d331086c9549",
+  "src/binsbom/openworld/corroborate.py": "8d77875ed4973854a742f3704ccb85d7b06497f89f10e8ea6388699fc564dfaa",
+  "src/binsbom/openworld/engine.py": "7e8b1bdda862804e71b44b262a7e67a3ee172a54b7a6161216d9f2ac3af7df47",
+  "src/binsbom/openworld/lexer.py": "1d393015bba5713196d4240581cfdbdec6ac75267bc329d4967d9703bbb06abd",
+  "src/binsbom/openworld/strings.py": "14fbab8560780d3605e27ff07372ffd1b689f253ddabf6b205da8a2ec0d9e6f1",
+  "src/binsbom/openworld/debian.py": "31a3f6845d52f5f41bc9e6bdb155c4505c5f51b4a2a9035cbf8066117ebb0c2f",
+  "src/binsbom/openworld/elfread.py": "b0a0f6cbd03e1b350b7416b1455a56ea6d3750b72e598ae93c1a7e354af51d48",
+  "src/binsbom/openworld/stream.py": "c54efc679887d621143c6613186f03f15e3b9e563c8d72b9186936ce6c0a7e92",
+  "src/binsbom/openworld/fetch.py": "30f46e8db08852660ad0deac5f3fd1df728c5c75bab775dfe1d19e98f2d1cccf",
+  "src/binsbom/openworld/spec.py": "2f354c55c153ebdf9d39f4572aeaa2193bec315a6796a937d8b20535f2394d6d",
+  "src/binsbom/openworld/propose.py": "239ca2d4eebce3ace2edff206d1da8235956a7cd92e55f44bc00d3c3ddd2a04a"
+ },
+ "work_files": {
+  "background/packages.tsv": "1c368643b93a06b1f3a5d213bd323d214b3cfe265b211ae44a50f590bd444a6b",
+  "background/df.bin": "35e685f210cd1349d09a90f2edc43224a15bf06dc110e502efd3dc5eccfb3f35",
+  "background/generic_words.tsv": "30d5d6ab1aece35e3a1b8d79d9f3812152b6bc0a448e5f7ab21d50a3664b171b",
+  "sample/manifest.json": "d9f393f0e4a57e86b3bb887f0dc692ecd32d4f14f609a37374ac6be24025551f",
+  "sample/truth_dev.json": "0c9bfff4b435f508e90b31c43d6b2a6b5f0954298a401fc7254e4160d3839c50",
+  "sample/truth_test.json": "76db2d68500095ac377034c70fc44984fdf1a857b346217f79d2c6625f7e240d",
+  "sample/paths.json": "a293b9eb46a1944952ea21630583ff3d08c17a945e7a2d2027b5b6ee846f5e68",
+  "sample/status.jsonl": "bf4f6af9a5382bb92a50150a4624adaec15f49cd380b9839f4fb263a7426f805",
+  "dev_selected.json": "80a5f4ad1771a0f5f96aca02deb27751ef6cc4dd410f838e26589d221220b091",
+  "dev_grid.json": "b087133b7c84e576391e39b2cb207540e5d491aff9c4a84a64d51fe88fe69945"
+ },
+ "test_samples_sha256": "9a17882ec2f9063b2958041094711ae2576f9e9dd40d555df8d54d13fbb15cdb",
+ "selected": {
+  "tie": "weight",
+  "veto": false,
+  "correct_b": 38,
+  "n": 100
+ },
+ "n_test": 400,
+ "inrelease_sha256": "77737fa4b34f2693e982cc9ee35736816c35a7778fc2d326cc1bbf5b301fe1aa",
+ "keyring_sha256": "506b815cbb32d9b6066b4a2aa524071e071761e7e7f68c3ac74f3061ba852017",
+ "python_env_sha256": "ad65827d2081a5621cbabc03afb978161be4e442da1bf5250a24856471470c2b",
+ "git": "7bd4460d87e7f057819324c8ae0a66dbd7377efa"
+}

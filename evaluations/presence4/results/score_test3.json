@@ -1,0 +1,442 @@
+{
+ "v2": {
+  "point": {
+   "n": 400,
+   "accuracy_a": 0.395,
+   "accuracy_b": 0.3875,
+   "diff": -0.0075,
+   "precision_a": 0.5808823529411765,
+   "precision_b": 0.9011627906976745,
+   "coverage_a": 0.68,
+   "coverage_b": 0.43
+  },
+  "bootstrap": {
+   "reps": 2000,
+   "ci95": {
+    "accuracy_a": [
+     0.345,
+     0.445
+    ],
+    "accuracy_b": [
+     0.3375,
+     0.435
+    ],
+    "diff": [
+     -0.0425,
+     0.03
+    ],
+    "precision_a": [
+     0.5205992509363296,
+     0.6397058823529411
+    ],
+    "precision_b": [
+     0.8554913294797688,
+     0.94375
+    ],
+    "coverage_a": [
+     0.635,
+     0.725
+    ],
+    "coverage_b": [
+     0.3825,
+     0.4775
+    ]
+   },
+   "skipped": {}
+  },
+  "abstain_b": {
+   "not-corroborated": 96,
+   "unmapped": 73,
+   "no-proposal": 46,
+   "no-strings": 9,
+   "no-orig": 2,
+   "cap-exceeded": 1,
+   "unsupported-format": 1
+  },
+  "wrong": [
+   [
+    "redis",
+    "haskell-hedis"
+   ],
+   [
+    "kodi",
+    "kodi-pvr-hts"
+   ],
+   [
+    "busybox",
+    "shellcheck"
+   ],
+   [
+    "dhcpcd5",
+    "dhcpcd-ui"
+   ],
+   [
+    "pybind11",
+    "gr-limesdr"
+   ],
+   [
+    "libiodbc2",
+    "ruby-odbc"
+   ],
+   [
+    "rcpp",
+    "r-cran-bayesfactor"
+   ],
+   [
+    "graphicsmagick",
+    "php-gmagick"
+   ],
+   [
+    "ocaml",
+    "belenios"
+   ],
+   [
+    "libshout",
+    "libshout-idjc"
+   ],
+   [
+    "ocaml",
+    "lambda-term"
+   ],
+   [
+    "kodi",
+    "kodi-visualization-shadertoy"
+   ],
+   [
+    "redis",
+    "libnginx-mod-nchan"
+   ],
+   [
+    "ocaml",
+    "ocamldsort"
+   ],
+   [
+    "rcpp",
+    "r-bioc-deseq2"
+   ],
+   [
+    "iniparser",
+    "fcitx-fullwidthchar-enhance"
+   ],
+   [
+    "haproxy",
+    "elm-compiler"
+   ]
+  ]
+ },
+ "v3": {
+  "point": {
+   "n": 400,
+   "accuracy_a": 0.525,
+   "accuracy_b": 0.475,
+   "diff": -0.05,
+   "precision_a": 0.6907894736842105,
+   "precision_b": 0.9313725490196079,
+   "coverage_a": 0.76,
+   "coverage_b": 0.51
+  },
+  "bootstrap": {
+   "reps": 2000,
+   "ci95": {
+    "accuracy_a": [
+     0.475,
+     0.575
+    ],
+    "accuracy_b": [
+     0.425,
+     0.525
+    ],
+    "diff": [
+     -0.0925,
+     -0.01
+    ],
+    "precision_a": [
+     0.6373239436619719,
+     0.7429467084639498
+    ],
+    "precision_b": [
+     0.8952380952380953,
+     0.964824120603015
+    ],
+    "coverage_a": [
+     0.7175,
+     0.8025
+    ],
+    "coverage_b": [
+     0.46,
+     0.5575
+    ]
+   },
+   "skipped": {}
+  },
+  "abstain_b": {
+   "not-corroborated": 96,
+   "unmapped": 54,
+   "no-proposal": 40,
+   "no-strings": 2,
+   "no-orig": 2,
+   "cap-exceeded": 1,
+   "unsupported-format": 1
+  },
+  "wrong": [
+   [
+    "kodi",
+    "kodi-pvr-hts"
+   ],
+   [
+    "dhcpcd5",
+    "dhcpcd-ui"
+   ],
+   [
+    "pybind11",
+    "gr-limesdr"
+   ],
+   [
+    "libiodbc2",
+    "ruby-odbc"
+   ],
+   [
+    "graphicsmagick",
+    "php-gmagick"
+   ],
+   [
+    "ocaml",
+    "belenios"
+   ],
+   [
+    "libshout",
+    "libshout-idjc"
+   ],
+   [
+    "ocaml",
+    "lambda-term"
+   ],
+   [
+    "kodi",
+    "kodi-visualization-shadertoy"
+   ],
+   [
+    "redis",
+    "libnginx-mod-nchan"
+   ],
+   [
+    "ocaml",
+    "ocamldsort"
+   ],
+   [
+    "rcpp",
+    "r-bioc-deseq2"
+   ],
+   [
+    "iniparser",
+    "fcitx-fullwidthchar-enhance"
+   ],
+   [
+    "haproxy",
+    "elm-compiler"
+   ]
+  ]
+ },
+ "v3sn": {
+  "point": {
+   "n": 400,
+   "accuracy_a": 0.525,
+   "accuracy_b": 0.41,
+   "diff": -0.115,
+   "precision_a": 0.6907894736842105,
+   "precision_b": 0.9111111111111111,
+   "coverage_a": 0.76,
+   "coverage_b": 0.45
+  },
+  "bootstrap": {
+   "reps": 2000,
+   "ci95": {
+    "accuracy_a": [
+     0.475,
+     0.575
+    ],
+    "accuracy_b": [
+     0.3625,
+     0.4575
+    ],
+    "diff": [
+     -0.1625,
+     -0.0675
+    ],
+    "precision_a": [
+     0.6373239436619719,
+     0.7429467084639498
+    ],
+    "precision_b": [
+     0.8693181818181818,
+     0.9510869565217391
+    ],
+    "coverage_a": [
+     0.7175,
+     0.8025
+    ],
+    "coverage_b": [
+     0.4,
+     0.4975
+    ]
+   },
+   "skipped": {}
+  },
+  "abstain_b": {
+   "not-corroborated": 120,
+   "unmapped": 54,
+   "no-proposal": 40,
+   "no-strings": 2,
+   "no-orig": 2,
+   "cap-exceeded": 1,
+   "unsupported-format": 1
+  },
+  "wrong": [
+   [
+    "redis",
+    "haskell-hedis"
+   ],
+   [
+    "kodi",
+    "kodi-pvr-hts"
+   ],
+   [
+    "busybox",
+    "shellcheck"
+   ],
+   [
+    "dhcpcd5",
+    "dhcpcd-ui"
+   ],
+   [
+    "pybind11",
+    "gr-limesdr"
+   ],
+   [
+    "libiodbc2",
+    "ruby-odbc"
+   ],
+   [
+    "graphicsmagick",
+    "php-gmagick"
+   ],
+   [
+    "ocaml",
+    "belenios"
+   ],
+   [
+    "libshout",
+    "libshout-idjc"
+   ],
+   [
+    "ocaml",
+    "lambda-term"
+   ],
+   [
+    "kodi",
+    "kodi-visualization-shadertoy"
+   ],
+   [
+    "redis",
+    "libnginx-mod-nchan"
+   ],
+   [
+    "ocaml",
+    "ocamldsort"
+   ],
+   [
+    "rcpp",
+    "r-bioc-deseq2"
+   ],
+   [
+    "iniparser",
+    "fcitx-fullwidthchar-enhance"
+   ],
+   [
+    "haproxy",
+    "elm-compiler"
+   ]
+  ]
+ },
+ "primary_v3_minus_v2": {
+  "diff": 0.0875,
+  "ci95": [
+   0.06,
+   0.1175
+  ],
+  "reps": 2000
+ },
+ "ablation_v3sn_minus_v2": {
+  "diff": 0.0225,
+  "ci95": [
+   0.01,
+   0.0375
+  ],
+  "reps": 2000
+ },
+ "ablation_v3_minus_v3sn": {
+  "diff": 0.065,
+  "ci95": [
+   0.0425,
+   0.0925
+  ],
+  "reps": 2000
+ },
+ "per_ecosystem_right_b": {
+  "other": {
+   "n": 319,
+   "v2": 152,
+   "v3": 155,
+   "v3sn": 153
+  },
+  "Python": {
+   "n": 14,
+   "v2": 2,
+   "v3": 2,
+   "v3sn": 2
+  },
+  "R": {
+   "n": 10,
+   "v2": 1,
+   "v3": 3,
+   "v3sn": 3
+  },
+  "Haskell": {
+   "n": 33,
+   "v2": 0,
+   "v3": 20,
+   "v3sn": 0
+  },
+  "Go/Rust": {
+   "n": 5,
+   "v2": 0,
+   "v3": 0,
+   "v3sn": 0
+  },
+  "Perl": {
+   "n": 16,
+   "v2": 0,
+   "v3": 9,
+   "v3sn": 5
+  },
+  "Ruby": {
+   "n": 3,
+   "v2": 0,
+   "v3": 1,
+   "v3sn": 1
+  }
+ },
+ "v3_top_b_rule": {
+  "soname": 34,
+  "word": 103,
+  "banner": 18,
+  "error-prefix": 12,
+  "loader-haskell": 18,
+  "loader-perl": 9,
+  "loader-r": 3,
+  "user-agent": 4,
+  "copyright": 1,
+  "loader-python": 1,
+  "loader-ruby": 1
+ }
+}

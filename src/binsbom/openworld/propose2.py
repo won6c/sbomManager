@@ -1,6 +1,8 @@
 """Open-world identification v2: tiered name proposals and the top-1 tie rule.
 
-v1 (`propose.py`, `corroborate.decide`) is unchanged and stays runnable; this module only adds.
+v1 (`propose.py`, `corroborate.decide`) is unchanged and stays runnable. The decision flow itself now
+lives in `core.py`; the functions here are the names presence3 measured and map a `Settings` onto
+`core.Config` (same decisions row by row: evaluations/openworld_regression.py).
 The acceptance test is v1's `corroborate()` as is.
 
 Tiers (lower is stronger):
@@ -24,12 +26,9 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-from . import elfread
-from .corroborate import Check, Decision, Params, Unavailable, corroborate
+from .corroborate import Decision, Params
 from .debian import Sources
-from .propose import PRIORITY, fired
-from .selfname import soname, soname_tokens
-from .strings import Index, strings_of
+from .propose import fired
 
 WORD = re.compile(rb"[A-Za-z][A-Za-z0-9+_-]{3,40}")
 TIES = ("weight", "tier")
@@ -90,91 +89,29 @@ def _base_tokens(path: str) -> list[str]:
     return [base.lower()] if base else []
 
 
+def to_config(s: Settings):
+    """The `core.Config` this engine-2 setting stands for."""
+    from .core import Config
+    return Config(s.params, s.G, s.N, ("soname", "rules", "words") + (("path",) if s.path else ()), s.tie)
+
+
 def propose2(strings: Mapping[bytes, int], sources: Sources, so: str | None,
              generic: Mapping[str, int], s: Settings,
              path: str | None = None) -> tuple[list[Candidate2], set[bytes], bool]:
     """(ranked candidates, strings removed from corroboration, whether anything was proposed)."""
-    best: dict[str, Candidate2] = {}
-
-    def add(c: Candidate2) -> None:
-        old = best.get(c.source)
-        if old is None or c.key < old.key:
-            best[c.source] = c
-
-    proposed_any = False
-    if so:
-        for i, t in enumerate(soname_tokens(so)):
-            proposed_any = True
-            for src in sources.map_token(t):
-                add(Candidate2(src, "soname", 1, (i, 0), t, None))
-    hits = fired(dict(strings))
-    removed = set(hits)
-    for st, pairs in hits.items():
-        for rule, tok in pairs:
-            t = tok.decode("ascii", "replace")
-            proposed_any = True
-            if generic.get(t.lower(), 0) >= s.G:
-                continue
-            for src in sources.map_token(t):
-                add(Candidate2(src, rule, 2, (PRIORITY[rule], strings[st]), t, st))
-    for t, (n, off) in words(strings).items():
-        if generic.get(t, 0) >= s.G:
-            continue
-        srcs = sources.map_token(t)
-        if srcs:
-            proposed_any = True
-        for src in srcs:
-            add(Candidate2(src, "word", 3, (-n, off), t, None))
-    if s.path and path:
-        for t in _base_tokens(path):
-            for src in sources.map_token(t):
-                proposed_any = True
-                add(Candidate2(src, "path", 4, (0, 0), t, None))
-    ranked = sorted(best.values(), key=lambda c: c.key)[:s.N]
-    return ranked, removed, proposed_any
+    from .core import Facts, propose
+    return propose(Facts(strings, so, (), path), sources, generic, to_config(s))
 
 
 def decide2(strings: Mapping[bytes, int], so: str | None, sources: Sources,
             literals_for: Callable[[str], set[bytes]], df: Mapping[bytes, int],
             generic: Mapping[str, int], s: Settings, path: str | None = None) -> Decision:
-    target = Index(dict(strings))
-    cands, removed, proposed_any = propose2(strings, sources, so, generic, s, path)
-    if not cands:
-        if not strings and not so:
-            reason = "no-strings"
-        else:
-            reason = "unmapped" if proposed_any else "no-proposal"
-        return Decision([], None, None, abstain_a=reason, abstain_b=reason, residue=1.0)
-    d = Decision(cands, cands[0].source, None)
-    for c in cands:
-        try:
-            lits = literals_for(c.source)
-        except Unavailable as e:
-            d.checks.append(Check(c, e.reason))
-            continue
-        d.checks.append(corroborate(c, lits, target, removed, df, s.params))
-    accepted = [ch for ch in d.checks if ch.status == "accepted"]
-    if accepted:
-        rank = {c.source: i for i, c in enumerate(cands)}
-        if s.tie == "tier":
-            best = min(accepted, key=lambda ch: (ch.candidate.tier, -ch.weight, rank[ch.candidate.source]))
-        else:
-            best = max(accepted, key=lambda ch: (ch.weight, -rank[ch.candidate.source]))
-        d.top_b = best.candidate.source
-        d.unconfirmed = [ch.candidate.source for ch in accepted if ch is not best]
-        d.residue = target.residue(set(best.v) | removed)
-    else:
-        statuses = {ch.status for ch in d.checks}
-        d.abstain_b = "not-corroborated" if "not-corroborated" in statuses else sorted(statuses)[0]
-        d.residue = 1.0
-    return d
+    from .core import Facts, decide
+    return decide(Facts(strings, so, (), path), to_config(s), sources, literals_for, df, generic)
 
 
 def identify_bytes_v2(data: bytes, sources: Sources, literals_for: Callable[[str], set[bytes]],
                       df: Mapping[bytes, int], generic: Mapping[str, int], s: Settings,
                       path: str | None = None) -> Decision:
-    try:
-        elf = elfread.parse(data)
-    except elfread.ElfError:
-        return Decision([], None, None, abstain_a="not-elf", abstain_b="not-elf")
-    return decide2(strings_of(data, elf), soname(data), sources, literals_for, df, generic, s, path)
+    from .core import identify
+    return identify(data, to_config(s), sources, literals_for, df, generic, path)

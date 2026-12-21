@@ -8,24 +8,21 @@ Adds to v2 (`propose2`, unchanged):
 - `veto`: when a tier-1 candidate exists and none is accepted, abstain (`self-name-rejected`)
   rather than report a lower-tier name — the file declared what it is;
 - `UpstreamLiterals3`: v1's provider with `lexer3` (adds .xs, Cython, Haskell), own cache dir.
+The decision flow lives in `core.py`; the functions here are the names presence4 measured.
 """
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from fractions import Fraction
 from pathlib import Path
 
-from . import elfread, stream
-from .corroborate import Check, Decision, Unavailable, corroborate
+from . import stream
+from .corroborate import Decision, Unavailable
 from .debian import Sources
 from .engine import UpstreamLiterals
 from .fetch import FetchError
 from .lexer3 import source_literals3
-from .propose2 import Candidate2, Settings, propose2
-from .selfname import soname
-from .selfname2 import exports, loader_tokens
-from .strings import Index, strings_of
+from .propose2 import Settings
 
 TIES3 = ("weight", "tier", "ratio")
 
@@ -37,78 +34,31 @@ class Settings3:
     veto: bool = False
 
 
+def to_config(s: Settings3):
+    """The `core.Config` this engine-3 setting stands for (the base setting's tie is not used)."""
+    from .core import Config
+    base = ("soname", "rules", "words") + (("path",) if s.base.path else ())
+    return Config(s.base.params, s.base.G, s.base.N, base + ("loader",), s.tie, s.veto)
+
+
 def propose3(strings: Mapping[bytes, int], sources: Sources, so: str | None, syms: list[str],
              generic: Mapping[str, int], s: Settings3, path: str | None = None):
-    wide = Settings(s.base.params, s.base.G, 10 ** 6, s.base.tie, s.base.path)
-    cands, removed, proposed_any = propose2(strings, sources, so, generic, wide, path)
-    best = {c.source: c for c in cands}
-    for i, (kind, tok) in enumerate(loader_tokens(syms, so)):
-        proposed_any = True
-        for src in sources.map_token(tok):
-            c = Candidate2(src, f"loader-{kind}", 1, (-1, i), tok, None)
-            old = best.get(src)
-            if old is None or c.key < old.key:
-                best[src] = c
-    ranked = sorted(best.values(), key=lambda c: c.key)[:s.base.N]
-    return ranked, removed, proposed_any
-
-
-def _ratio(ch: Check) -> Fraction:
-    return Fraction(len(ch.matched), max(len(ch.v), 1))
+    from .core import Facts, propose
+    return propose(Facts(strings, so, tuple(syms), path), sources, generic, to_config(s))
 
 
 def decide3(strings: Mapping[bytes, int], so: str | None, syms: list[str], sources: Sources,
             literals_for: Callable[[str], set[bytes]], df: Mapping[bytes, int],
             generic: Mapping[str, int], s: Settings3, path: str | None = None) -> Decision:
-    target = Index(dict(strings))
-    cands, removed, proposed_any = propose3(strings, sources, so, syms, generic, s, path)
-    if not cands:
-        if not strings and not so and not syms:
-            reason = "no-strings"
-        else:
-            reason = "unmapped" if proposed_any else "no-proposal"
-        return Decision([], None, None, abstain_a=reason, abstain_b=reason, residue=1.0)
-    d = Decision(cands, cands[0].source, None)
-    for c in cands:
-        try:
-            lits = literals_for(c.source)
-        except Unavailable as e:
-            d.checks.append(Check(c, e.reason))
-            continue
-        d.checks.append(corroborate(c, lits, target, removed, df, s.base.params))
-    accepted = [ch for ch in d.checks if ch.status == "accepted"]
-    has_self = any(c.tier == 1 and c.rule.startswith("loader-") for c in cands)
-    if s.veto and has_self and not any(ch.candidate.rule.startswith("loader-") for ch in accepted):
-        d.abstain_b = "self-name-rejected"
-        d.residue = 1.0
-        return d
-    if accepted:
-        rank = {c.source: i for i, c in enumerate(cands)}
-        if s.tie == "tier":
-            best = min(accepted, key=lambda ch: (ch.candidate.tier, -ch.weight, rank[ch.candidate.source]))
-        elif s.tie == "ratio":
-            best = max(accepted, key=lambda ch: (_ratio(ch), ch.weight, -rank[ch.candidate.source]))
-        else:
-            best = max(accepted, key=lambda ch: (ch.weight, -rank[ch.candidate.source]))
-        d.top_b = best.candidate.source
-        d.unconfirmed = [ch.candidate.source for ch in accepted if ch is not best]
-        d.residue = target.residue(set(best.v) | removed)
-    else:
-        statuses = {ch.status for ch in d.checks}
-        d.abstain_b = "not-corroborated" if "not-corroborated" in statuses else sorted(statuses)[0]
-        d.residue = 1.0
-    return d
+    from .core import Facts, decide
+    return decide(Facts(strings, so, tuple(syms), path), to_config(s), sources, literals_for, df, generic)
 
 
 def identify_bytes_v3(data: bytes, sources: Sources, literals_for: Callable[[str], set[bytes]],
                       df: Mapping[bytes, int], generic: Mapping[str, int], s: Settings3,
                       path: str | None = None) -> Decision:
-    try:
-        elf = elfread.parse(data)
-    except elfread.ElfError:
-        return Decision([], None, None, abstain_a="not-elf", abstain_b="not-elf")
-    return decide3(strings_of(data, elf), soname(data), exports(data), sources, literals_for, df,
-                   generic, s, path)
+    from .core import identify
+    return identify(data, to_config(s), sources, literals_for, df, generic, path)
 
 
 class UpstreamLiterals3(UpstreamLiterals):

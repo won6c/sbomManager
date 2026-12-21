@@ -66,6 +66,7 @@ The fingerprint DB above is a closed world: a library it was not built from is n
 | `strings` | NUL-terminated printable strings (>= 8) of `.rodata*`/`.data.rel.ro*`; full vs suffix match |
 | `selfname` | DT_SONAME from the dynamic table, with or without a section table |
 | `propose2` | engine 2: soname > five rules > words naming a source package, minus background-common words; top-1 rule |
+| `core` | the one decision flow for engines 2 and 3: `Facts` (strings, SONAME, exports, path) → proposers (`soname`, `rules`, `words`, `path`, `loader`) → corroborate → top-1 / abstain; `ENGINES` = the measured configs. `propose2`/`propose3` keep their function names as wrappers |
 | `selfname2` | engine 3: names a language runtime requires a module to export (`R_init_`, `PyInit_`, `Init_`, `boot_` from `.dynsym` defined globals) and GHC `libHS…` SONAMEs |
 | `lexer3` | engine 3 literal provider: C/C++ plus Perl XS, Cython and Haskell (string literals and module names) |
 | `propose3` | engine 3: loader self-names as tier 1 before engine 2's tiers; tie/veto top-1 options; `UpstreamLiterals3` |

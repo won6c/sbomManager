@@ -272,6 +272,10 @@ snapshot (same-snapshot condition; [presence2](evaluations/presence2/RESULTS_pre
   sources once the names are candidates. Haskell 0 → 20 of 33, Perl XS 0 → 9 of 16; Go/Rust still 0 of 5.
   The `openworld_presence` command defaults to engine 3; the CLI gives the harness's decisions on the
   dev3 files it was checked on (25 of 25).
+- Engines 2 and 3 now share one decision flow (`openworld/core.py`); re-deciding all 2,800 recorded rows of
+  presence3/presence4 with it gives 0 differences (`evaluations/openworld_regression.py`). Each round's
+  freeze check runs from its git tag (`scripts/verify_frozen.sh`, tags `presence2-frozen` …), since the
+  main tree changes after a round.
 - The other tools target known products and libraries, so their rows show the gap, not a ranking.
 
 **Not addressed, as for SBOM tools in general**: backported fixes under an upstream version, reachability,

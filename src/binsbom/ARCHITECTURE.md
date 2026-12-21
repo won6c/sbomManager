@@ -54,3 +54,21 @@ sbom.py            CycloneDX 1.6: file components with nested libraries, evidenc
    the whole library range is explained.
 
 Otherwise the verdict stays `in_triage` with the reason.
+
+## Open-world identification (`openworld/`)
+
+The fingerprint DB above is a closed world: a library it was not built from is never found.
+`openworld/` names a component without a DB, from evidence the file carries about itself:
+
+| module | does |
+|---|---|
+| `elfread` | section/segment tables of any ELF class, byte order and machine, bounds-checked |
+| `strings` | NUL-terminated printable strings (>= 8) of `.rodata*`/`.data.rel.ro*`; full vs suffix match |
+| `propose` | five fixed rules (source path, banner, copyright, error prefix, user agent) -> tokens -> top 5 |
+| `debian` | token -> Debian source package by `Package`/`Binary` fields only; `.orig` of the highest version |
+| `lexer` | the literals a compiler would store for a C/C++ file |
+| `corroborate` | accept a candidate when its upstream literals, minus common strings and minus every string that proposed it, fully match >= k strings with weight >= theta |
+| `fetch`, `stream` | HTTPS to Debian only, InRelease signature -> index sha256 -> file sha256; archives read as streams with caps, never extracted |
+| `engine` | the steps above for one file; upstream literal sets cached |
+
+The pipeline step is `devsecops.openworld_presence`; the measurement is `evaluations/presence2/`.

@@ -24,6 +24,7 @@ is around them, for the artifact that actually ships rather than the source tree
 |---|---|
 | `buildinfo` | for outputs this repository builds: the GNU ld map says which Debian static archives the linker took members from; `dpkg` names the source package and version (Debian 12, GNU ld 2.40 only). The record is written inside the build, so it is **self-reported and review-only**: it does not prove package or distro provenance, the map extent is not proof that the code is in the final file, and Grype matches on it are warnings that never change the gate. Attached to a shipped file only when the bytes are identical. A map that is truncated or names another output, a thin archive, or duplicate member names make the record `parse-ambiguous` (no component). Outputs listed in `BUILDINFO_EXPECT` are reported as `build record missing` when no record attaches, including when the Dockerfile has no `buildinfo` stage at all |
 | `presence` | static libraries inside ELF files that have no package record (binsbom), as CycloneDX components **with no version and no CVE**: binsbom's version results did not transfer to external builds (below). It runs on every ELF file, whether or not a build record exists (both findings are kept; a build record names the same library through a pre-registered source-package table), and it only knows the 12 libraries in its DB. A release read from a version string (library name or a registered alias and the release in one string, e.g. zlib's ` deflate 1.2.13 Copyright …`) is added as a property, never as the version: a distro build keeps the upstream string after backporting fixes (Debian's `1.2.13.dfsg-1+deb12u1` still says `1.2.13`), so matching CVEs on it would report fixed bugs |
+| `openworld_presence` | **no DB**: names what built an ELF file from its own strings (source paths, banners, copyright lines, error prefixes, user agents), maps the name to a Debian source package by rule only, and accepts it only when the upstream source of that package contains other literals found in the file — never the strings that proposed the name. Same contract as `presence` (no version, kept away from Grype). Offline unless `--fetch` (HTTPS to Debian only, signed indexes, sha256-checked). Pre-registered measurement: [evaluations/presence2](evaluations/presence2/PREREG_presence2.md) |
 | `merge` | Syft SBOM + presence + build records; every version labelled with its provenance (package metadata / read from a binary / self-reported build record / unknown), always derived here: provenance labels already present in the input are dropped; every versioned component except presence findings and crypto assets goes to Grype |
 | `drift` | source SBOM vs shipped-image SBOM by exact PURL (version dropped only): static-linked, base OS, expected, artifact-only, source-only, version mismatch, unresolved. Never joins by name |
 | `gate` | Critical/High on package-metadata versions block, whatever the fix state; matches on versions read from a binary, from a self-reported build record, or of unknown provenance warn instead (an explicit list; any other or missing provenance keeps blocking). Reports lookup coverage in tiers (not assessed / coverage unknown / no match / matched), so that zero matches is not read as "no vulnerabilities" |
@@ -207,8 +208,10 @@ PYTHONPATH=src python -m binsbom scan dir:rootfs/ --db zlib.db.json            #
 PYTHONPATH=src python -m binsbom scan tar:fw.tar --db zlib.db.json -o sbom.cdx.json
 ```
 
-Scope today: zlib and mbedTLS fingerprints, x86_64, ELF. Linked is not
-reachable: a linked function the program never calls still counts as present.
+Scope today: fingerprints of the 12 corpus libraries, built from x86_64 objects only. String-based
+layers (version hints, open-world identification) read any ELF class, byte order and machine
+(tested on synthetic i386/x86_64/arm/aarch64/mips files, no accuracy claimed per architecture).
+Linked is not reachable: a linked function the program never calls still counts as present.
 
 **External builds** (Debian-built archives, none of them fingerprinted; pre-registered, truth from
 linker maps; [external/RESULTS.md](evaluations/binsbom/external/RESULTS.md)): what transfers is
@@ -234,9 +237,18 @@ PatchAlign ([2610.25071](https://arxiv.org/abs/2610.25071)) locates patch-releva
 patch presence; [2604.21278](https://arxiv.org/abs/2604.21278) shows hidden dependencies and component
 variants making scanners and VEX handling disagree.
 
-**Next** (not built): an optional, off-by-default pass in the style of RelicBOM for components outside the
-DB, only for artifacts we own (strings would leave the machine), with deterministic acceptance and
-no effect on the gate; promoting build records to blocking needs a protected builder, signed package
+**Outside the DB** (built): `openworld_presence` addresses the closed-world limit above without a language
+model and without sending strings anywhere — only a source package name and version are requested from
+Debian. Proposals come from five fixed rules; acceptance is a deterministic overlap with the upstream
+source that excludes the proposing strings. It is prior art-adjacent to RelicBOM, not a claim of being
+better. Its pre-registered measurement (producer attribution of Debian ELF files, same-snapshot
+condition) is in [evaluations/presence2](evaluations/presence2/PREREG_presence2.md).
+
+**Not addressed, as for SBOM tools in general**: backported fixes under an upstream version, reachability,
+header-only and copied code without strings, lineage confusion between forks, deliberate evasion
+(scrubbed strings, forged package records), and generalisation beyond the measured conditions.
+
+**Next** (not built): promoting build records to blocking needs a protected builder, signed package
 provenance and section flags read from the archive members, none of which exists yet.
 
 ## Harness architecture
@@ -269,7 +281,8 @@ User -> Frontend -> API -> Core Harness / SystemCollector
 ├── scripts/                   # Repeatable build/test/verify commands
 ├── evaluations/
 │   ├── benchmarks/            # Unit, integration, and verification tests
-│   └── binsbom/               # Docker corpus + rootfs, evaluate.py, compare_syft.py, results
+│   ├── binsbom/               # Docker corpus + rootfs, evaluate.py, compare_syft.py, results
+│   └── presence2/             # pre-registered open-world measurement: stage-1 freeze, harness, baselines
 ├── memory/data/               # Local cache, scan history, test fixtures
 └── src/                       # Runnable source code
     ├── main.py                # FastAPI entrypoint

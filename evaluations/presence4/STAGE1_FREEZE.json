@@ -1,0 +1,11 @@
+{
+ "frozen_before": "any presence4 sample file is read",
+ "git": "73a9dcf2f7e3d0f824285523a4e4e5c0f4b8d286",
+ "stage1.json": "5b849cff32f6d44ddd73dfc262e2d21af16f122cdaade98c646cabbdaded6ffa",
+ "src/binsbom/openworld/selfname2.py": "6633bfe2e0b958d83886ec29cd732cb61edeedc53c5407f38e852c3e8a1a6a31",
+ "src/binsbom/openworld/lexer3.py": "92bacf0b50af333408a41ef1760df4cfc210ecbf918d509d2f488dc3fa9d00bc",
+ "src/binsbom/openworld/propose3.py": "e097b57d335b1cf30f36ba2c22d4f81fab057d72956646f6f024a903f2735ce6",
+ "evaluations/presence4/harness4.py": "a5fcfd4b342798b874af330f245d451eb216310403c18b7a12e26a6a850e9a54",
+ "evaluations/presence3/STAGE1_FREEZE.json": "de8033c4e721cf4b2544cb8eb94082e7d97e1ba8cde91b2af606c01b93596eaf",
+ "evaluations/presence3/FREEZE_presence3.json": "9ebbcbc312be841cb5615724e71e8157b605a21778f34d2bc9966e927d028783"
+}

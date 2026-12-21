@@ -1,0 +1,43 @@
+{
+  "_what": "presence3 stage-1 freeze (plan_presence_v3 rev2): decided before any fresh file is read. Snapshot, keyring, fold, seed, ordering, pick rule, background df and v1 code are presence2's (evaluations/presence2/stage1.json, unchanged).",
+  "title": "Open-world identification v2 vs v1: producer-source attribution of Debian ELF files, same-snapshot condition, fresh files",
+  "inherits": "evaluations/presence2/stage1.json",
+  "v1_params": {"D": 5, "k": 5, "theta": "8", "why": "presence2's frozen selection; the acceptance test is unchanged in v2"},
+  "generic": {
+    "from": "the 2,000 background packages of presence2 background/packages.tsv (re-streamed, same verification)",
+    "unit": "lower-cased v1-rule token or word [A-Za-z][A-Za-z0-9+_-]{3,40} that Sources.map_token maps to some source package",
+    "count": "number of background source packages whose eligible ELF strings contain it",
+    "stored": "background/generic_words.tsv, word<TAB>count, sorted"
+  },
+  "sample": {
+    "presence2_status_sha256": "1c0f49fc96764c043c1c5932e35e3286a6b43e18e10b39cf38745c50566b368d",
+    "presence2_manifest": "~/work/presence2_work/sample/manifest.json",
+    "procedure": "copy presence2 sample/status.jsonl, run presence2's sampling loop (population, pick, eligibility) unchanged with eligible_count 1000; items 1-500 must equal presence2's manifest",
+    "eligible_count": 1000,
+    "skip": 500,
+    "dev": 100,
+    "test": 400
+  },
+  "grid": {
+    "G": [10, 20, 50],
+    "N": [5, 10],
+    "tie": ["weight", "tier"],
+    "objective": "number of dev2 items whose v2 (b) top-1 equals the truth",
+    "ties": "smaller N, then weight, then larger G",
+    "null": "if every point gives 0, the selected point still goes to test2; the design is not iterated on dev2"
+  },
+  "ablation": "v2 + path tier (file base name) at the selected point, reported separately, never the headline",
+  "metrics": {
+    "primary": "accuracy of v2 (b) minus accuracy of v1 (b) on test2, paired row bootstrap 95% CI (2000 replicates, random.Random(int.from_bytes(sha256(seed|'bootstrap-paired')[:8],'big')), indices floor(0.025m), ceil(0.975m)-1)",
+    "co_secondary": "precision and coverage of v1 (b), v2 (a), v2 (b), presence2's bootstrap",
+    "diagnostic": "dev2 accuracy of the selected point next to its test2 accuracy",
+    "secondary": "lineage near misses (top-1 and truth share the name without a trailing version), listed; v2 top-1 by proposing rule; abstain reasons"
+  },
+  "disk": "stop when /mnt/c or / has less than 15 GiB free",
+  "code_files": [
+    "src/binsbom/openworld/selfname.py",
+    "src/binsbom/openworld/propose2.py",
+    "evaluations/presence3/harness3.py",
+    "evaluations/presence2/STAGE1_FREEZE.json"
+  ]
+}

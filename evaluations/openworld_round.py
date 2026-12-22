@@ -1,6 +1,7 @@
 """One open-world measurement round, parameterised by a round file (first user: presence5).
 
-    python evaluations/openworld_round.py ROUND.json stage1
+    python evaluations/openworld_round.py ROUND.json stage1  [--work W]
+    python evaluations/openworld_round.py ROUND.json dryrun  --work W --keyring K   (spent files; must repeat the probe)
     python evaluations/openworld_round.py ROUND.json sample  --work W --keyring K --from-status S
     python evaluations/openworld_round.py ROUND.json gobg    --work W
     python evaluations/openworld_round.py ROUND.json dev     --work W --keyring K
@@ -10,7 +11,9 @@
 
 The round file fixes: the seed suffix, the item ranges and the prior manifests the sample must
 continue, the systems (each a `core.Config` plus its literal providers), the dev grid and its
-selection rule, and the paired comparisons. Snapshot, keyring, fold, seed, order, pick rule,
+selection rule, and the paired comparisons. A round without a grid has no dev set. With `truth_absent` every
+system also decides each file with its true source hidden (`Hidden`, `View`); any name given then is false.
+Snapshot, keyring, fold, seed, order, pick rule,
 background df and generic table are presence2/3's (their harnesses, unchanged, are imported).
 """
 from __future__ import annotations
@@ -23,6 +26,7 @@ import shutil
 import signal
 import subprocess
 import sys
+from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
 
@@ -36,9 +40,43 @@ from binsbom.openworld.corroborate import Unavailable                      # noq
 from binsbom.openworld.engine import UpstreamLiterals                      # noqa: E402
 from binsbom.openworld.gofile import GoBackground, UpstreamLiteralsGo, is_go, search_space  # noqa: E402
 from binsbom.openworld.propose3 import UpstreamLiterals3                   # noqa: E402
+from binsbom.openworld.strindex import StringIndex                         # noqa: E402
 
 H.MIN_FREE = 3 * 1024 ** 3      # was 15 GiB (amendment 3, operator's decision); stops before the disk is full
 TIMEOUT = 1800         # a guard against hangs only: no decision may depend on machine speed (amendment 2)
+ABSENT = "@absent"
+FAILED = ("download-failed", "verify-failed")
+
+
+def stem(s: str) -> str:
+    return re.sub(r"[-.]?\d[\d.]*$", "", s) or s
+
+
+class Hidden:
+    """The package map without `truth` and every source of the same name once a trailing version is cut."""
+
+    def __init__(self, sources, truth: str | None = None):
+        self.s, self.st = sources, stem(truth) if truth else None
+
+    def gone(self, name: str) -> bool:
+        return self.st is not None and stem(name) == self.st
+
+    def map_token(self, t: str) -> set[str]:
+        return {x for x in self.s.map_token(t) if not self.gone(x)}
+
+
+class View:
+    """The string index under the same hiding. `share` is not told: strings only the hidden source holds stay
+    unexplained, as they would be if it had never been indexed."""
+
+    def __init__(self, index: StringIndex, hidden: Hidden):
+        self.i, self.h = index, hidden
+
+    def rank(self, strings, top):
+        return self.i.rank(strings, top, self.h.gone)
+
+    def share(self, strings, source):
+        return self.i.share(strings, source)
 
 
 class Round:
@@ -49,18 +87,31 @@ class Round:
         self.name = self.c["name"]
 
     # --- stage 1 ------------------------------------------------------------------------------
-    def stage1_record(self) -> dict:
+    def stage1_record(self, work: Path | None = None) -> dict:
+        early = self.c.get("stage1_work_files", [])
+        if early and work is None:
+            raise SystemExit("this round's stage 1 covers work files: give --work")
         return {self.path.name: H.sha256_file(self.path),
-                **{f: H.sha256_file(ROOT / f) for f in self.c["code_files"]}}
+                **{f: H.sha256_file(ROOT / f) for f in self.c["code_files"]},
+                **{f"work:{f}": H.sha256_file(work / f) if (work / f).exists() else None for f in early}}
+
+    def check_stage1(self, work: Path) -> None:
+        amended = self.dir / "STAGE1_FREEZE_amended.json"       # the original stays as committed
+        s1 = json.loads((amended if amended.exists() else self.dir / "STAGE1_FREEZE.json").read_text())
+        now = self.stage1_record(work)
+        if s1 != now:
+            raise SystemExit(f"stage 1 differs: {sorted(k for k in s1.keys() | now.keys() if s1.get(k) != now.get(k))}")
 
     def log(self, work: Path, argv) -> None:
         work.mkdir(parents=True, exist_ok=True)
         with open(work / "commands.jsonl", "a") as f:
-            f.write(json.dumps({"argv": list(argv), "stage1_record": self.stage1_record()}) + "\n")
+            f.write(json.dumps({"argv": list(argv), "stage1_record": self.stage1_record(work)}) + "\n")
 
     # --- systems ------------------------------------------------------------------------------
     def config(self, spec: dict, ratio=None) -> core.Config:
         base = core.ENGINES[spec["engine"]]
+        if spec["engine"] >= 4:                                  # complete engines; only the 0.05 rule can be changed
+            return replace(base, name_share=Fraction(spec["name_share"])) if "name_share" in spec else base
         props = base.proposers + (("go",) if spec.get("go") else ())
         r = spec.get("ratio")
         if r == "selected":
@@ -87,6 +138,7 @@ class Providers:
         bg = work / "background" / "go_background.json"
         self.gobg = GoBackground(search_space(Path(p).expanduser().read_bytes())
                                  for p in json.loads(bg.read_text())["files"]) if bg.exists() else None
+        self.index = StringIndex.load(work / "index.bin") if (work / "index.bin").exists() else None
 
     def logs(self):
         return [row for u in self.up.values() for row in u.log]
@@ -100,12 +152,13 @@ def _alarm(_sig, _frm):
     raise _Timeout()
 
 
-def prefetch(pv: Providers, f: core.Facts, cfg: core.Config, literals: str, got: dict) -> None:
+def prefetch(pv: Providers, f: core.Facts, cfg: core.Config, literals: str, got: dict, sources, index) -> None:
     """Literals of every candidate into `got` (shared by all systems for one file), outside the
     timeout: downloads and cache writes are never interrupted, no system pays for another's
     downloads, and all systems see the same outcome for the same source."""
     kind = "go" if "go" in cfg.proposers and f.blob else literals
-    for c in core.propose(f, pv.ctx.sources, pv.generic, cfg)[0]:
+    cands = core.propose(f, sources, pv.generic, cfg)[0]
+    for c in cands + core.index_candidates(f, cfg, index, cands):
         if (kind, c.source) not in got:
             try:
                 got[kind, c.source] = pv.up[kind](c.source)
@@ -122,13 +175,16 @@ def _lookup(got: dict, kind: str):
     return literals_for
 
 
-def decide_one(pv: Providers, f: core.Facts, cfg: core.Config, literals: str, ident: str, got: dict) -> dict:
-    prefetch(pv, f, cfg, literals, got)
+def decide_one(pv: Providers, f: core.Facts, cfg: core.Config, literals: str, ident: str, got: dict,
+               absent: str | None = None) -> dict:
+    sources = Hidden(pv.ctx.sources, absent)
+    index = View(pv.index, sources) if pv.index else None
+    prefetch(pv, f, cfg, literals, got, sources, index)
     signal.signal(signal.SIGALRM, _alarm)
     signal.alarm(TIMEOUT)
     try:
-        d = core.decide(f, cfg, pv.ctx.sources, _lookup(got, literals), pv.df, pv.generic,
-                        _lookup(got, "go"), pv.gobg)
+        d = core.decide(f, cfg, sources, _lookup(got, literals), pv.df, pv.generic,
+                        _lookup(got, "go"), pv.gobg, index)
         return H3._row(ident, d)
     except _Timeout:
         return {"id": ident, "top_a": None, "top_b": None, "abstain_a": "timeout", "abstain_b": "timeout",
@@ -137,19 +193,24 @@ def decide_one(pv: Providers, f: core.Facts, cfg: core.Config, literals: str, id
         signal.alarm(0)
 
 
-def decisions(rd: Round, pv: Providers, work: Path, ids: list[str], systems: dict[str, tuple[core.Config, str]]):
-    out = {k: {} for k in systems}
+def decisions(rd: Round, pv: Providers, work: Path, ids: list[str], systems: dict[str, tuple[core.Config, str]],
+              absent: dict | None = None, sample: Path | None = None):
+    """`absent`: id -> true source; adds a "<system>@absent" decision with that source hidden."""
+    sample = sample or work / "sample"
+    conds = [(k, k, None) for k in systems] + ([(k + ABSENT, k, absent) for k in systems] if absent else [])
+    out = {name: {} for name, _, _ in conds}
     for n, ident in enumerate(ids):
-        data = (work / "sample" / "samples" / f"{ident}.elf").read_bytes()
+        data = (sample / "samples" / f"{ident}.elf").read_bytes()
         f = core.facts(data, with_exports=True, with_go=True)
         got: dict = {}
-        for k, (cfg, lit) in systems.items():
+        for name, k, hide in conds:
+            cfg, lit = systems[k]
             if f is None:
-                out[k][ident] = {"id": ident, "top_a": None, "top_b": None, "abstain_a": "not-elf",
+                out[name][ident] = {"id": ident, "top_a": None, "top_b": None, "abstain_a": "not-elf",
                                  "abstain_b": "not-elf", "unconfirmed": [], "candidates": [], "checks": []}
                 continue
             ff = f if "go" in cfg.proposers else core.Facts(f.strings, f.soname, f.exports, f.path, f.imports)
-            out[k][ident] = decide_one(pv, ff, cfg, lit, ident, got)
+            out[name][ident] = decide_one(pv, ff, cfg, lit, ident, got, hide[ident] if hide else None)
         H.disk_guard()
         print(f"[{n + 1}/{len(ids)}] {ident[:12]}", flush=True)
     with open(work / "literals_log.jsonl", "a") as fh:
@@ -291,22 +352,61 @@ def cmd_dev(rd: Round, ctx: H.Ctx, pv: Providers) -> None:
     print(json.dumps({"selected": sel, "summary": summary}, indent=1))
 
 
-def frozen_ratio(w: Path):
+def frozen_ratio(rd: Round, w: Path):
+    if "grid" not in rd.c:
+        return None
     return json.loads((w / "dev_selected.json").read_text())["ratio"]
+
+
+def hiding(rd: Round, sample: Path) -> dict | None:
+    return json.loads((sample / "truth_test.json").read_text()) if rd.c.get("truth_absent") else None
+
+
+def failed(row: dict) -> bool:
+    """No name, and the harness rather than the engine may be the reason: a timeout, or a candidate's download."""
+    return row["top_b"] is None and (row["abstain_b"] == "timeout" or any(c[1] in FAILED for c in row["checks"]))
+
+
+def to_retry(rows: list) -> list[str]:
+    return [r["id"] for r in rows
+            if any(c[1] == "download-failed" for k, v in r.items() if k != "id" for c in v["checks"])]
+
+
+def with_retries(res: list, again: Path) -> list:
+    """The later row of every file that met a failed download; refuses to go on when one was not run again."""
+    better = {r["id"]: r for r in map(json.loads, again.read_text().splitlines())} if again.exists() else {}
+    if set(to_retry(res)) - better.keys():
+        raise SystemExit("files with failed downloads were not run again: repeat `run`, which resumes")
+    return [better.get(r["id"], r) for r in res]
 
 
 def cmd_run(rd: Round, ctx: H.Ctx, pv: Providers) -> None:
     w = ctx.work
-    systems = systems_for(rd, frozen_ratio(w))
+    systems = systems_for(rd, frozen_ratio(rd, w))
+    hide = hiding(rd, w / "sample")
     ids = json.loads((w / "sample" / "manifest.json").read_text())["test"]
     out = w / rd.c["run_file"]
     done = [json.loads(l)["id"] for l in out.read_text().splitlines()] if out.exists() else []
     if done != ids[:len(done)]:
         raise SystemExit(f"{out.name} does not match the manifest order; refusing to resume")
     for i in ids[len(done):]:
-        r = decisions(rd, pv, w, [i], systems)
+        r = decisions(rd, pv, w, [i], systems, hide)
         with open(out, "a") as f:
-            f.write(json.dumps({"id": i, **{k: r[k][i] for k in systems}}) + "\n")
+            f.write(json.dumps({"id": i, **{k: r[k][i] for k in r}}) + "\n")
+    if not rd.c.get("retry_file"):
+        return
+    # One more try for files that met a failed download; the first rows stay in the run file.
+    again = w / rd.c["retry_file"]
+    tried = {json.loads(l)["id"] for l in again.read_text().splitlines()} if again.exists() else set()
+    rows = [json.loads(l) for l in out.read_text().splitlines()]
+    todo = [i for i in to_retry(rows) if i not in tried]
+    print(f"{len(todo)} files to retry", flush=True)
+    fresh = Providers(ctx, w)                                    # forgets the failures kept in memory
+    again.touch()
+    for i in todo:
+        r = decisions(rd, fresh, w, [i], systems, hide)
+        with open(again, "a") as f:
+            f.write(json.dumps({"id": i, **{k: r[k][i] for k in r}}) + "\n")
 
 
 def ecosystem(truth: str, path: str, go: bool) -> str:
@@ -329,15 +429,51 @@ def ecosystem(truth: str, path: str, go: bool) -> str:
 
 def cmd_score(rd: Round, ctx: H.Ctx) -> None:
     w = ctx.work
-    truth = json.loads((w / "sample" / "truth_test.json").read_text())
-    paths = json.loads((w / "sample" / "paths.json").read_text())
     res = [json.loads(l) for l in (w / rd.c["run_file"]).read_text().splitlines()]
-    ids = json.loads((w / "sample" / "manifest.json").read_text())["test"]
+    if rd.c.get("retry_file"):
+        res = with_retries(res, w / rd.c["retry_file"])
+    out = score_rows(rd, res, w / "sample")
+    (w / rd.c["score_file"]).write_text(json.dumps(out, indent=1))
+    print(json.dumps(out, indent=1))
+
+
+def absent_score(rd: Round, res: list, truth: dict, seed: str) -> dict:
+    out = {}
+    for side in rd.c["systems"]:
+        k = side + ABSENT
+        names = [[r[k]["top_b"], truth[r["id"]]] for r in res if r[k]["top_b"] is not None]
+        fails = [r["id"] for r in res if failed(r[k])]                                  # counted as named
+        rows = [(0, 0, 0, int(r[k]["top_b"] is not None or failed(r[k]))) for r in res]
+        out[side] = {"named": len(names) + len(fails), "n": len(res), "failures_counted": fails,
+                     "coverage_b": H.metrics(rows)["coverage_b"], "bootstrap": H.bootstrap(rows, seed)["ci95"]["coverage_b"],
+                     "names": names}
+    return out
+
+
+def compare_rows(res: list, truth: dict, base: str, new: str) -> dict:
+    ok = lambda r, s: r[s]["top_b"] == truth[r["id"]]                                   # noqa: E731
+    show = lambda r: [truth[r["id"]], r[base]["top_b"], r[new]["top_b"]]                # noqa: E731
+    return {"gained": [show(r) for r in res if ok(r, new) and not ok(r, base)],
+            "lost": [show(r) for r in res if ok(r, base) and not ok(r, new)]}
+
+
+def decision(rd: Round, out: dict) -> dict:
+    d = rd.c["decision"]
+    gain, named = out[d["primary"]], out["truth_absent"][d["system"]]
+    lo = gain["ci95"][0]
+    a, b = lo > 0, Fraction(named["named"], named["n"]) <= Fraction(d["max_absent"])
+    return {"primary_ci_above_0": a, "absent_within_limit": b, "new_default": a and b}
+
+
+def score_rows(rd: Round, res: list, sample: Path) -> dict:
+    truth = json.loads((sample / "truth_test.json").read_text())
+    paths = json.loads((sample / "paths.json").read_text())
+    ids = json.loads((sample / "manifest.json").read_text())["test"]
     if [r["id"] for r in res] != ids:
         raise SystemExit("run rows do not cover the test manifest in order")
     seed = H.cfg()["hash"]["seed"] + "|" + rd.c["seed_suffix"]
     names = list(rd.c["systems"])
-    go = {r["id"]: is_go((w / "sample" / "samples" / f"{r['id']}.elf").read_bytes()) for r in res}
+    go = {r["id"]: is_go((sample / "samples" / f"{r['id']}.elf").read_bytes()) for r in res}
     hosts_table = set(rd.c["host_sources"])
     out = {}
     for side in names:
@@ -358,6 +494,8 @@ def cmd_score(rd: Round, ctx: H.Ctx) -> None:
     pair = lambda a, b: [(int(r[a]["top_b"] == truth[r["id"]]), int(r[b]["top_b"] == truth[r["id"]])) for r in res]
     for cmp in rd.c["comparisons"]:
         out[cmp["name"]] = H3.score_paired(pair(cmp["base"], cmp["new"]), seed)
+        if rd.c.get("truth_absent"):
+            out[cmp["name"]].update(compare_rows(res, truth, cmp["base"], cmp["new"]))
     eco: dict[str, dict[str, int]] = {}
     for r in res:
         e = eco.setdefault(ecosystem(truth[r["id"]], paths[r["id"]], go[r["id"]]), {"n": 0, **{s: 0 for s in names}})
@@ -365,8 +503,55 @@ def cmd_score(rd: Round, ctx: H.Ctx) -> None:
         for side in names:
             e[side] += int(r[side]["top_b"] == truth[r["id"]])
     out["per_ecosystem_right_b"] = eco
-    (w / rd.c["score_file"]).write_text(json.dumps(out, indent=1))
-    print(json.dumps(out, indent=1))
+    if rd.c.get("truth_absent"):
+        for side in names:
+            by: dict[str, int] = {}
+            for r in res:
+                if r[side]["top_b"] == truth[r["id"]]:
+                    rule = next(c[1] for c in r[side]["candidates"] if c[0] == r[side]["top_b"])
+                    by[rule] = by.get(rule, 0) + 1
+            out[side]["right_by_proposer"] = by
+            out[side]["failures"] = [r["id"] for r in res if failed(r[side])]
+        out["truth_absent"] = absent_score(rd, res, truth, seed)
+        out["decision"] = decision(rd, out)
+    return out
+
+
+def cmd_dryrun(rd: Round, ctx: H.Ctx, pv: Providers, part: str) -> None:
+    """Every system on a spent sample, file by file against the answers recorded there. Resumes."""
+    c, w = rd.c["dry_run"], ctx.work
+    sample = Path(c["sample"]).expanduser()
+    i, n = map(int, part.split("/"))
+    ids = json.loads((sample / "manifest.json").read_text())["test"]
+    systems, hide = systems_for(rd, frozen_ratio(rd, w)), hiding(rd, sample)
+    out = w / f"dryrun_{i}of{n}.jsonl"
+    done = {json.loads(l)["id"] for l in out.read_text().splitlines()} if out.exists() else set()
+    for ident in ids[i::n]:
+        if ident not in done:
+            r = decisions(rd, pv, w, [ident], systems, hide, sample)
+            with open(out, "a") as f:
+                f.write(json.dumps({"id": ident, **{k: r[k][ident] for k in r}}) + "\n")
+
+
+def cmd_drycheck(rd: Round, ctx: H.Ctx) -> None:
+    c, w = rd.c["dry_run"], ctx.work
+    sample = Path(c["sample"]).expanduser()
+    rows = {r["id"]: r for p in sorted(w.glob("dryrun_*of*.jsonl")) for r in map(json.loads, p.read_text().splitlines())}
+    res = [rows[i] for i in json.loads((sample / "manifest.json").read_text())["test"]]
+    want = {r["id"]: r for r in json.loads((w / c["expect"]).read_text()) if r["round"] == c["expect_round"]}
+    diff = [(r["id"], cond, side, r[side + suffix]["top_b"], want[r["id"]][cond][key])
+            for r in res for cond, suffix in (("present", ""), ("absent", ABSENT))
+            for side, key in c["columns"].items() if r[side + suffix]["top_b"] != want[r["id"]][cond][key]]
+    out = score_rows(rd, res, sample)
+    summary = {"files": len(res), "differences": diff,
+               "right": {s: sum(r[s]["top_b"] == want[r["id"]]["truth"] for r in res) for s in rd.c["systems"]},
+               "absent_named": {s: out["truth_absent"][s]["named"] for s in rd.c["systems"]},
+               "decision_code_on_spent_data": out["decision"]}
+    (w / "dryrun_score.json").write_text(json.dumps(out, indent=1))
+    (w / "dryrun_summary.json").write_text(json.dumps(summary, indent=1))
+    print(json.dumps(summary, indent=1))
+    if diff:
+        raise SystemExit("dry run differs from the recorded answers")
 
 
 # --- freeze ------------------------------------------------------------------------------------
@@ -378,14 +563,14 @@ def _pip_freeze() -> str:
 def record(rd: Round, w: Path, keyring: Path) -> dict:
     ids = json.loads((w / "sample" / "manifest.json").read_text())
     return {
-        "stage1": rd.stage1_record(),
+        "stage1": rd.stage1_record(w),
         "package_files": {f: H.sha256_file(ROOT / f) for f in rd.c["package_files"]},
         "amendments": {p.name: H.sha256_file(p) for p in sorted(rd.dir.glob("*AMENDMENT*.md"))
                        + sorted(rd.dir.glob("STAGE1_FREEZE_amended.json"))},
         "work_files": {f: H.sha256_file(w / f) for f in rd.c["work_files"]},
         "test_samples_sha256": hashlib.sha256("".join(
             H.sha256_file(w / "sample" / "samples" / f"{i}.elf") for i in ids["test"]).encode()).hexdigest(),
-        "selected": json.loads((w / "dev_selected.json").read_text()),
+        "selected": json.loads((w / "dev_selected.json").read_text()) if "grid" in rd.c else None,
         "n_test": len(ids["test"]),
         "inrelease_sha256": H.sha256_file(next((w / "cache").glob("InRelease.*"))),
         "keyring_sha256": H.sha256_file(keyring),
@@ -397,25 +582,27 @@ def check(rd: Round, w: Path, keyring: Path) -> None:
     fz = json.loads((rd.dir / rd.c["freeze_file"]).read_text())
     now = record(rd, w, keyring)
     bad = [k for k in fz if k not in ("frozen_at", "git") and fz[k] != now.get(k)]
-    amended = rd.dir / "STAGE1_FREEZE_amended.json"       # the original stays as committed
-    s1 = json.loads((amended if amended.exists() else rd.dir / "STAGE1_FREEZE.json").read_text())
-    if s1 != now["stage1"]:
-        bad.append("stage1 vs STAGE1_FREEZE.json")
     if bad:
         raise SystemExit(f"freeze check failed: {bad}")
+    rd.check_stage1(w)
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("round", type=Path)
-    ap.add_argument("command", choices=["stage1", "sample", "gobg", "dev", "freeze", "check", "run", "score"])
+    ap.add_argument("command", choices=["stage1", "sample", "gobg", "dev", "dryrun", "drycheck", "freeze",
+                                        "check", "run", "score"])
     ap.add_argument("--work", type=Path)
     ap.add_argument("--keyring", type=Path)
     ap.add_argument("--from-status", type=Path)
+    ap.add_argument("--part", default="0/1", help="dryrun: files I, I+N, I+2N, ... as I/N")
     a = ap.parse_args(argv)
     rd = Round(a.round)
     if a.command == "stage1":
-        print(json.dumps(rd.stage1_record(), indent=1))
+        rec = rd.stage1_record(a.work)
+        if None in rec.values():
+            raise SystemExit(f"missing: {[k for k, v in rec.items() if v is None]}")
+        print(json.dumps(rec, indent=1))
         return 0
     rd.log(a.work, sys.argv)
     if a.command == "gobg":
@@ -433,6 +620,7 @@ def main(argv=None) -> int:
         check(rd, a.work, a.keyring)
         print("freeze check passed", flush=True)
     if a.command == "sample":
+        rd.check_stage1(a.work)
         cmd_sample(rd, ctx, a.from_status)
     elif a.command == "dev":
         cmd_dev(rd, ctx, Providers(ctx, a.work))
@@ -440,6 +628,10 @@ def main(argv=None) -> int:
         cmd_run(rd, ctx, Providers(ctx, a.work))
         check(rd, a.work, a.keyring)
         print("freeze check passed after the run")
+    elif a.command == "dryrun":
+        cmd_dryrun(rd, ctx, Providers(ctx, a.work), a.part)
+    elif a.command == "drycheck":
+        cmd_drycheck(rd, ctx)
     elif a.command == "score":
         cmd_score(rd, ctx)
     return 0

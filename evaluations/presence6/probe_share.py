@@ -23,9 +23,7 @@ MAX_ABSENT_CHOOSE, MAX_ABSENT, MIN_PRECISION, MIN_GAIN = 12, 15, 93, 5
 name = lambda p: f"{p[0]}/{p[1]}/{float(p[2])}"                           # noqa: E731
 
 
-class ShareView(View):
-    def share(self, strings, source):
-        return self.i.share(strings, source)                              # hidden-only strings stay unexplained
+ShareView = View
 
 
 def pick(checks, shares, out, point):

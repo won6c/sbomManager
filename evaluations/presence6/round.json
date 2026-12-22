@@ -1,0 +1,125 @@
+{
+  "_what": "presence6 round file = part of the freeze made before any fresh file is chosen or read (ROUND_PLAN.md rev2). Snapshot, keyring, fold, seed, ordering, pick rule, background df, generic table and Go background are the earlier rounds', unchanged.",
+  "name": "presence6",
+  "title": "Open-world identification engine 5 (string index) vs engine 4: producer-source attribution of Debian ELF files, same-snapshot condition, fresh files",
+  "seed_suffix": "presence6",
+  "sample": {
+    "prior_status_sha256": "596b31a0e9b2003085fea0d383495f31a558a386c246f9a54da424e796e6dc8f",
+    "prior_manifests": [
+      "~/work/presence2_work/sample/manifest.json",
+      "~/work/presence3_work/sample/manifest.json",
+      "~/work/presence4_work/sample/manifest.json",
+      "~/work/presence5_work/sample/manifest.json"
+    ],
+    "procedure": "copy presence5 sample/status.jsonl, run the sampling loop unchanged with eligible_count 2400; items 1-2000 must equal the earlier dev+test in order; no dev set",
+    "eligible_count": 2400,
+    "skip": 2000,
+    "dev": 0,
+    "test": 400
+  },
+  "systems": {
+    "v4": {
+      "engine": 4,
+      "literals": "v3",
+      "why": "the default, measured in presence5"
+    },
+    "v5": {
+      "engine": 5,
+      "literals": "v3"
+    },
+    "v5_noname": {
+      "engine": 5,
+      "name_share": "0",
+      "literals": "v3",
+      "why": "index without the 0.05 share rule"
+    }
+  },
+  "truth_absent": true,
+  "comparisons": [
+    {
+      "name": "primary_v5_minus_v4",
+      "base": "v4",
+      "new": "v5"
+    },
+    {
+      "name": "ablation_v5_minus_v5_noname",
+      "base": "v5_noname",
+      "new": "v5"
+    }
+  ],
+  "decision": {
+    "primary": "primary_v5_minus_v4",
+    "system": "v5",
+    "max_absent": "3/20",
+    "rule": "engine 5 becomes the default only if the primary 95% CI is above 0 and at most 15% of the files are given a name with the truth hidden, failures counted as named"
+  },
+  "dry_run": {
+    "sample": "~/work/presence5_work/sample",
+    "expect": "name_share_rows.json",
+    "expect_round": "presence5_work",
+    "columns": {
+      "v4": "e4",
+      "v5": "w0.05",
+      "v5_noname": "w0.0"
+    },
+    "gate": "every answer equal; v5 278 right, 43 named with the truth hidden"
+  },
+  "host_sources": [
+    "kodi",
+    "ocaml",
+    "rcpp",
+    "pybind11",
+    "cython"
+  ],
+  "disk": "stop when /mnt/c or / has less than 3 GiB free",
+  "run_file": "run_test5.jsonl",
+  "retry_file": "run_test5_retry.jsonl",
+  "score_file": "score_test5.json",
+  "freeze_file": "FREEZE_presence6.json",
+  "stage1_work_files": [
+    "index.bin",
+    "build.jsonl",
+    "background/packages.tsv",
+    "background/df.bin",
+    "background/generic_words.tsv",
+    "background/go_background.json",
+    "dryrun_summary.json"
+  ],
+  "code_files": [
+    "src/binsbom/openworld/core.py",
+    "src/binsbom/openworld/strindex.py",
+    "src/binsbom/openworld/gofile.py",
+    "src/binsbom/openworld/hosts.py",
+    "src/binsbom/openworld/selfname2.py",
+    "src/binsbom/openworld/lexer3.py",
+    "src/binsbom/openworld/propose3.py",
+    "src/binsbom/openworld/propose2.py",
+    "src/binsbom/openworld/engine.py",
+    "src/binsbom/openworld/corroborate.py",
+    "src/binsbom/openworld/strings.py",
+    "src/binsbom/openworld/selfname.py",
+    "src/binsbom/openworld/lexer.py",
+    "src/binsbom/openworld/debian.py",
+    "src/binsbom/openworld/elfread.py",
+    "src/binsbom/openworld/stream.py",
+    "src/binsbom/openworld/fetch.py",
+    "src/binsbom/openworld/spec.py",
+    "src/binsbom/openworld/propose.py",
+    "evaluations/openworld_round.py",
+    "evaluations/presence3/harness3.py",
+    "evaluations/presence2/harness.py",
+    "evaluations/presence6/build_index.py",
+    "evaluations/presence6/merge_index.py",
+    "evaluations/presence6/ROUND_PLAN.md",
+    "evaluations/presence6/PREREG_presence6.md"
+  ],
+  "package_files": [
+    "evaluations/presence6/STAGE1_FREEZE.json"
+  ],
+  "work_files": [
+    "sample/manifest.json",
+    "sample/truth_test.json",
+    "sample/paths.json",
+    "sample/status.jsonl"
+  ]
+}

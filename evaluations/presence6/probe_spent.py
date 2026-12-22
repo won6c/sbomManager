@@ -12,7 +12,6 @@ from __future__ import annotations
 import argparse
 import json
 import multiprocessing as mp
-import re
 import sys
 from dataclasses import replace
 from fractions import Fraction
@@ -34,27 +33,7 @@ OPEN = core.IndexRule(E4.params.theta, Fraction(0))                      # admit
 G = {}
 
 
-def stem(s: str) -> str:
-    return re.sub(r"[-.]?\d[\d.]*$", "", s) or s
-
-
-class Hidden:
-    def __init__(self, sources, truth=None):
-        self.s, self.st = sources, stem(truth) if truth else None
-
-    def gone(self, name):
-        return self.st is not None and stem(name) == self.st
-
-    def map_token(self, t):
-        return {x for x in self.s.map_token(t) if not self.gone(x)}
-
-
-class View:
-    def __init__(self, index, hidden):
-        self.i, self.h = index, hidden
-
-    def rank(self, strings, top):
-        return self.i.rank(strings, top, self.h.gone)
+Hidden, View = R.Hidden, R.View
 
 
 def literals(kind):

@@ -1,4 +1,4 @@
-"""Open-world identification, one decision flow for engines 2, 3 and 4.
+"""Open-world identification, one decision flow for engines 2 to 5.
 
 An engine is a `Config`: which proposers run, the corroboration parameters, how many candidates are
 checked, and the top-1 rule. `decide` is the only implementation of the flow
@@ -26,7 +26,7 @@ Engine 1 (`corroborate.decide`, five rules, top 5, no tiers) is separate and unc
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 
 from . import elfread, hosts
@@ -106,6 +106,8 @@ ENGINES = {
     4: Config(V1_PARAMS, 10, 10, ("soname", "rules", "words", "loader", "go"), "weight",
               exclude=True, ratio=(2, Fraction(3, 10))),                              # presence5
 }
+ENGINES[5] = replace(ENGINES[4], index=IndexRule(Fraction(8), Fraction(3), share=Fraction(3, 10)),
+                     name_share=Fraction(1, 20))                                      # presence6
 
 
 def propose(f: Facts, sources: Sources, generic: Mapping[str, int], cfg: Config):
@@ -298,9 +300,9 @@ def decide(f: Facts, cfg: Config, sources: Sources, literals_for: Callable[[str]
 def identify(data: bytes, cfg: Config, sources: Sources, literals_for: Callable[[str], set[bytes]],
              df: Mapping[bytes, int], generic: Mapping[str, int], path: str | None = None,
              go_literals_for: Callable[[str], set[bytes]] | None = None,
-             go_bg: GoBackground | None = None) -> Decision:
+             go_bg: GoBackground | None = None, index=None) -> Decision:
     f = facts(data, path, with_exports="loader" in cfg.proposers or cfg.exclude,
               with_go="go" in cfg.proposers)
     if f is None:
         return Decision([], None, None, abstain_a="not-elf", abstain_b="not-elf")
-    return decide(f, cfg, sources, literals_for, df, generic, go_literals_for, go_bg)
+    return decide(f, cfg, sources, literals_for, df, generic, go_literals_for, go_bg, index)

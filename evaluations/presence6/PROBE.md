@@ -116,3 +116,8 @@ All three conditions hold (≤ 12%, ≥ 93%, ≥ +5 points). `core.decide` agree
 on all 800. Lost against engine 4, all six now unnamed: littler; qabcs, digikam, threadscope, pandas, sooperlooper.
 digikam has share 0 (cause not looked into); the others hold 3–5% of their file.
 Tuning on spent data ends here.
+
+## Dry run of the round runner (spent test4, before the freeze)
+
+`openworld_round.py ... dryrun` and `drycheck`: all 400 files, three systems, truth present and hidden, give the
+answers recorded by the last probe. Engine 5: 278 right, 43 named with the truth hidden; engine 4: 230 and 39.

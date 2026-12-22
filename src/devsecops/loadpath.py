@@ -224,10 +224,10 @@ def analyse(source: str, config: dict) -> dict:
     from binsbom.source import open_source
 
     from .catalog import apk, dpkg, python
-    res = open_source(source, hardlinks=True)
-    cl = closure(res, config)
-    pkgs = dpkg(res) + apk(res) + python(res)
-    rows = by_package(res, pkgs, cl["loaded"])
+    with open_source(source, hardlinks=True) as res:
+        cl = closure(res, config)
+        pkgs = dpkg(res) + apk(res) + python(res)
+        rows = by_package(res, pkgs, cl["loaded"])
     return {"entry": {"Entrypoint": config.get("Entrypoint"), "Cmd": config.get("Cmd")}, **cl,
             "packages": rows,
             "summary": {"loaded_files": len(cl["loaded"]), "unresolved": len(cl["unresolved"]),

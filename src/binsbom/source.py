@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import posixpath
 import stat
 import tarfile
 from dataclasses import dataclass
@@ -51,13 +52,23 @@ class FileRef:
 
 
 class Resolver:
-    """All regular files of a source, looked up by path or basename."""
+    """All regular files of a source, looked up by path or basename.
 
-    def __init__(self, files: list[FileRef], description: str, links: dict[str, str] | None = None):
+    Use it as a context manager: a tar source keeps its archive open for reads until then."""
+
+    def __init__(self, files: list[FileRef], description: str, links: dict[str, str] | None = None,
+                 close: Callable[[], None] = lambda: None):
+        self.close = close
         self.files = files
         self.description = description
         self.links = links or {}            # symlink path -> target as stored (absolute or relative)
         self._by_path = {f.location.path: f for f in files}
+
+    def __enter__(self) -> Resolver:
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
 
     def __iter__(self) -> Iterator[FileRef]:
         return iter(self.files)
@@ -105,6 +116,20 @@ def _disk_file(real: Path, inside: str) -> FileRef:
     return FileRef(Location(inside), real.stat().st_size, lambda: real.read_bytes())
 
 
+def _tar_path(name: str) -> str:
+    """Member name -> path inside the source. '..' cannot climb above the root."""
+    return posixpath.normpath("/" + name.lstrip("/"))
+
+
+def _hardlink_size(tf: tarfile.TarFile, m: tarfile.TarInfo) -> int | None:
+    """Size of the file a hard link points to; None if the link leads to no file content."""
+    try:
+        f = tf.extractfile(m)
+    except (KeyError, RecursionError):      # the target is missing, or links form a loop
+        return None
+    return None if f is None else f.seek(0, os.SEEK_END)
+
+
 def open_source(spec: str, hardlinks: bool = False) -> Resolver:
     """'dir:PATH', 'file:PATH', 'tar:PATH', or a bare path (type inferred).
     hardlinks=True also lists tar hard-link members as files (package checks need every listed path;
@@ -133,12 +158,13 @@ def open_source(spec: str, hardlinks: bool = False) -> Resolver:
         tf = tarfile.open(p)
         files, links = [], {}
         for m in tf.getmembers():
-            inside = "/" + m.name.lstrip("./").lstrip("/")
+            inside = _tar_path(m.name)
             if m.issym():
-                links[inside.rstrip("/")] = m.linkname
-            elif (m.isreg() or (hardlinks and m.islnk())) and m.size <= MAX_FILE:
-                files.append(FileRef(Location(inside), m.size,
-                                     (lambda m=m: tf.extractfile(m).read())))
+                links[inside] = m.linkname
+                continue
+            size = m.size if m.isreg() else _hardlink_size(tf, m) if hardlinks and m.islnk() else None
+            if size is not None and size <= MAX_FILE:
+                files.append(FileRef(Location(inside), size, lambda m=m: tf.extractfile(m).read()))
         files.sort(key=lambda f: f.location.path)
-        return Resolver(files, f"tar:{p.name}", links)
+        return Resolver(files, f"tar:{p.name}", links, tf.close)
     raise ValueError(f"unknown source type {kind}")

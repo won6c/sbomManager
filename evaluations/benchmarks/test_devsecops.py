@@ -1,4 +1,5 @@
 """Offline unit tests for src/devsecops (no Docker, no network)."""
+import json
 from datetime import date
 
 import pytest
@@ -146,6 +147,30 @@ def test_config_requires_digest_pin(tmp_path):
                  '"image": "foo:latest", "argv": [], "outputs": {"sarif": "x.sarif"}}]}')
     with pytest.raises(ValueError, match="digest"):
         plugins.load_config(str(p))
+
+
+@pytest.mark.parametrize("extra, message", [
+    ({"network": "host"}, "network"), ({"network": "container:db"}, "network"),
+    ({"fetch": {"url": "http://rules.example/r.yml", "as": "r.yml"}}, "https"),
+    ({"fetch": {"url": "https://rules.example/r.yml", "as": "../r.yml"}}, "file name"),
+])
+def test_config_with_unsafe_network_or_rule_fetch_is_refused(tmp_path, extra, message):
+    p = tmp_path / "plugins.json"
+    p.write_text(json.dumps({"plugins": [{"name": "x", "input": "source", "run_on": ["pr"], "version": "1",
+                                          "image": "i@sha256:0", "argv": [], "outputs": {"sarif": "x.sarif"},
+                                          **extra}]}))
+    with pytest.raises(ValueError, match=message):
+        plugins.load_config(str(p))
+
+
+def test_oversized_rule_file_is_a_failed_plugin_not_a_crash(tmp_path, monkeypatch):
+    def too_big(url, max_bytes, **kw):
+        raise plugins.FetchError("cap-exceeded", f"{url}: over {max_bytes} bytes")
+    monkeypatch.setattr(plugins, "get_bytes", too_big)
+    p = {"name": "x", "input": "source", "run_on": ["pr"], "image": "i@sha256:0", "version": "1", "argv": [],
+         "outputs": {"sarif": "x.sarif"}, "fetch": {"url": "https://rules.example/r.yml", "as": "r.yml"}}
+    env = plugins.run(p, str(tmp_path), str(tmp_path / "out"), "pr", docker="/bin/false")
+    assert env["status"] == "failed" and "cap-exceeded" in env["errors"][0]
 
 
 def test_shipped_plugin_config_is_valid():

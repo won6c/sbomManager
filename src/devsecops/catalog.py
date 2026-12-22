@@ -399,11 +399,11 @@ def component(p: Pkg, osr: dict) -> dict:
 def catalog(source: str, do_verify: bool = False) -> tuple[dict, dict]:
     """(CycloneDX document, summary)."""
     from binsbom.source import open_source
-    res = open_source(source, hardlinks=True)
-    osr = os_release(res)
-    pkgs = dpkg(res) + apk(res) + python(res)
-    if do_verify:
-        verify(res, pkgs)
+    with open_source(source, hardlinks=True) as res:
+        osr = os_release(res)
+        pkgs = dpkg(res) + apk(res) + python(res)
+        if do_verify:
+            verify(res, pkgs)
     comps = [component(p, osr) for p in pkgs]
     seen, uniq = set(), []
     for c in comps:                          # the same pypi dist in two site-packages: keep both, unique ref

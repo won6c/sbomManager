@@ -153,26 +153,26 @@ def package_owned(res) -> set[str]:
 
 def scan(source: str, entries) -> dict:
     """source: dir:PATH | tar:PATH | file:PATH."""
-    res = open_source(source)
-    owned = package_owned(res)
-    out = {"report": [], "covered_by_package": [], "suppressed": [], "elf_files_scanned": 0,
-           "elf_files_package_owned": 0}
-    for f in res.elf_files():
-        path = f.location.path
-        is_owned = path in owned
-        out["elf_files_scanned"] += 1
-        out["elf_files_package_owned"] += is_owned
-        base = path.rsplit("/", 1)[-1]
-        data = f.read()
-        for i in identify_bytes(data, entries):
-            fd = Finding(i.library, path, f.sha256, i.method, list(i.versions),
-                         sorted(i.matched)[:20], i.profile, is_owned, version_hint(data, i.library))
-            if is_owned and base.startswith(OWN_FILES.get(i.library, ())):
-                out["covered_by_package"].append(fd)
-            elif is_owned and i.method == "data":
-                out["suppressed"].append(fd)
-            else:
-                out["report"].append(fd)
+    with open_source(source) as res:
+        owned     = package_owned(res)
+        out = {"report": [], "covered_by_package": [], "suppressed": [], "elf_files_scanned": 0,
+               "elf_files_package_owned": 0}
+        for f in res.elf_files():
+            path = f.location.path
+            is_owned = path in owned
+            out["elf_files_scanned"] += 1
+            out["elf_files_package_owned"] += is_owned
+            base = path.rsplit("/", 1)[-1]
+            data = f.read()
+            for i in identify_bytes(data, entries):
+                fd = Finding(i.library, path, f.sha256, i.method, list(i.versions),
+                             sorted(i.matched)[:20], i.profile, is_owned, version_hint(data, i.library))
+                if is_owned and base.startswith(OWN_FILES.get(i.library, ())):
+                    out["covered_by_package"].append(fd)
+                elif is_owned and i.method == "data":
+                    out["suppressed"].append(fd)
+                else:
+                    out["report"].append(fd)
     return out
 
 

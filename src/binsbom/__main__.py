@@ -50,7 +50,8 @@ def main(argv=None) -> int:
     if a.output not in ("table", "cyclonedx-json"):
         ap.error(f"unknown output {a.output}")
     entries = dbmod.patterns(dbmod.load(a.db)) if a.db else []
-    sbom = run(open_source(a.source), entries)
+    with open_source(a.source) as res:
+        sbom = run(res, entries)
     text = table(sbom) if a.output == "table" else json.dumps(document(sbom), indent=2)
     if a.file:
         open(a.file, "w").write(text + "\n")

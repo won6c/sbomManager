@@ -20,16 +20,20 @@ from __future__ import annotations
 
 import hashlib
 import json
-import subprocess
 import os
+import re
+import subprocess
 import time
 from functools import lru_cache
 from pathlib import Path
 
 from .jsonio import read_json
+from .net import FetchError, get_bytes
 
 INPUTS = {"source", "image", "apk", "firmware", "iac"}
 EVENTS = {"pr", "nightly", "manual"}
+NETWORKS = {"none", "bridge"}            # never "host" or another container's network
+MAX_RULES_BYTES = 32 << 20
 
 
 # ---------------------------------------------------------------- output checks
@@ -102,6 +106,12 @@ def load_config(path: str) -> list[dict]:
             problems.append("tool version must be recorded")
         if not set(p.get("outputs", {})) <= set(CHECKS) or not p.get("outputs"):
             problems.append(f"outputs must be a non-empty subset of {sorted(CHECKS)}")
+        if p.get("network", "none") not in NETWORKS:
+            problems.append(f"network must be one of {sorted(NETWORKS)}")
+        rules = p.get("fetch")
+        if rules and (not str(rules.get("url", "")).startswith("https://")
+                      or not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]*", str(rules.get("as", "")))):
+            problems.append("fetch needs an https url and a plain file name")
         if problems:
             raise ValueError(f"plugin {p.get('name')}: " + "; ".join(problems))
     return plugins
@@ -141,13 +151,12 @@ def run(plugin: dict, input_path: str, out_dir: str, event: str, docker: str = "
     if plugin.get("fetch"):
         # rules fetched by the trusted runner, hashed, mounted read-only at /rules;
         # not committed (third-party rule licences), but the exact bytes used are recorded
-        import urllib.request
         rules = out / "_rules"
         rules.mkdir(exist_ok=True)
         f = rules / plugin["fetch"]["as"]
         try:
-            f.write_bytes(urllib.request.urlopen(plugin["fetch"]["url"], timeout=60).read())
-        except OSError as e:
+            f.write_bytes(get_bytes(plugin["fetch"]["url"], MAX_RULES_BYTES, timeout=60))
+        except (OSError, FetchError) as e:
             env.update(status="failed", errors=[f"rule fetch failed: {e}"])
             return _write(out, env)
         env["rules"] = {"url": plugin["fetch"]["url"], "sha256": hashlib.sha256(f.read_bytes()).hexdigest()}

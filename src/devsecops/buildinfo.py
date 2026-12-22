@@ -343,7 +343,8 @@ def attach(records: list[dict], files: dict[str, str], expect: list[str] | None 
 
 def scan_files(source: str) -> dict[str, str]:
     from binsbom.source import open_source
-    return {f.location.path: f.sha256 for f in open_source(source).elf_files()}
+    with open_source(source) as res:
+        return {f.location.path: f.sha256 for f in res.elf_files()}
 
 
 

@@ -33,6 +33,7 @@ from datetime import datetime, timezone
 from urllib.parse import unquote
 
 from .cdx import purl_qualifiers, purl_type, walk
+from .net import get_bytes
 from .versions import apk_compare, dpkg_compare, sort_key
 
 DEBIAN_CODENAMES = {"10": "buster", "11": "bullseye", "12": "bookworm", "13": "trixie", "14": "forky"}
@@ -50,6 +51,7 @@ def kernel_header(name: str, src: str) -> bool:
         n.fullmatch(name) and u.fullmatch(src) for n, u in KERNEL_HEADER_RULES))
 TRACKER_URL = "https://security-tracker.debian.org/tracker/data/json"
 SECDB_URL = "https://secdb.alpinelinux.org/v{branch}/{repo}.json"
+MAX_DB_BYTES = 512 << 20           # the Debian tracker was 103 MB on 2026-12-22
 
 
 # ------------------------------------------------------------------ data
@@ -81,11 +83,8 @@ def build_db(tracker: dict | None = None, secdb: list[dict] | None = None, relea
 
 def fetch(branches: list[str], out: str) -> dict:
     """Download the Debian tracker and Alpine secdb (network), record what was fetched, build the DB."""
-    import urllib.request
-
     def get(url):
-        with urllib.request.urlopen(url, timeout=300) as r:      # noqa: S310  (fixed https URLs)
-            raw = r.read()
+        raw = get_bytes(url, MAX_DB_BYTES)
         return raw, {"url": url, "sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw),
                      "fetched": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     sources = []

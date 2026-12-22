@@ -139,25 +139,25 @@ def scan(source: str, sources: Sources, literals_for, df: Mapping, params: Param
          go_literals_for=None, go_bg: GoBackground | None = None) -> dict:
     """Engine 4 with `v4` (it also needs the Go provider and background), else engine 3 with `v3` if given, else engine 2 with `v2`, else engine 1 (`params`). Engines 3 and
     4 expect `literals_for` to read the v3 source languages (UpstreamLiterals3)."""
-    res = open_source(source)
     out = {"components": [], "abstained": [], "elf_files_scanned": 0}
-    for f in res.elf_files():
-        out["elf_files_scanned"] += 1
-        data = f.read()
-        if v4 is not None:
-            d = core.identify(data, v4, sources, literals_for, df, generic or {},
-                              go_literals_for=go_literals_for, go_bg=go_bg)
-        elif v3 is not None:
-            d = identify_bytes_v3(data, sources, literals_for, df, generic or {}, v3)
-        elif v2 is not None:
-            d = identify_bytes_v2(data, sources, literals_for, df, generic or {}, v2)
-        else:
-            d = identify_bytes(data, sources, literals_for, df, params)
-        if d.top_b:
-            out["components"].append(component(f.location.path, f.sha256, d))
-        else:
-            out["abstained"].append({"path": f.location.path, "reason": d.abstain_b,
-                                     "proposal_only": d.top_a})
+    with open_source(source) as res:
+        for f in res.elf_files():
+            out["elf_files_scanned"] += 1
+            data = f.read()
+            if v4 is not None:
+                d = core.identify(data, v4, sources, literals_for, df, generic or {},
+                                  go_literals_for=go_literals_for, go_bg=go_bg)
+            elif v3 is not None:
+                d = identify_bytes_v3(data, sources, literals_for, df, generic or {}, v3)
+            elif v2 is not None:
+                d = identify_bytes_v2(data, sources, literals_for, df, generic or {}, v2)
+            else:
+                d = identify_bytes(data, sources, literals_for, df, params)
+            if d.top_b:
+                out["components"].append(component(f.location.path, f.sha256, d))
+            else:
+                out["abstained"].append({"path": f.location.path, "reason": d.abstain_b,
+                                         "proposal_only": d.top_a})
     return out
 
 

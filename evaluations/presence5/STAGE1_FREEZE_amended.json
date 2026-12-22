@@ -1,0 +1,15 @@
+{
+ "round.json": "a8c9f2fe5fa01cb38bf536846a2a1eed7644cce5e1068829114fc5f74e036d8b",
+ "src/binsbom/openworld/core.py": "543f1bae958cc7e11f83bd45dfbac4fc9885e6ddf24642593ed1217ce82630a4",
+ "src/binsbom/openworld/gofile.py": "15d7a0e978f9259394e3dafaf35882a8ec210678ff3484784eccb54d64e5116b",
+ "src/binsbom/openworld/hosts.py": "8121e4109e9ecfc55fb2b737065665efe7a378c4240931cc5e110e2cdc0474ca",
+ "src/binsbom/openworld/selfname2.py": "3fd2529eb55dee37a54da49a0fd23471b4d61d6d3ad60cb584e4f71fbb9b4afd",
+ "src/binsbom/openworld/lexer3.py": "92bacf0b50af333408a41ef1760df4cfc210ecbf918d509d2f488dc3fa9d00bc",
+ "src/binsbom/openworld/propose3.py": "f769a17e93c60aa49eafd79d8a1b5e3b1b8986c7ae427a988021ebdf9e173d76",
+ "src/binsbom/openworld/propose2.py": "9cc909215c4eca8491db83a4395d877b127573b87c7e3d3e24a0fe2b5b46a370",
+ "src/binsbom/openworld/engine.py": "5c49b89c9906d525be3875354ef9af4f29d4ac6a82f3c1ddb5afb4ae186466dd",
+ "src/binsbom/openworld/corroborate.py": "8d77875ed4973854a742f3704ccb85d7b06497f89f10e8ea6388699fc564dfaa",
+ "src/binsbom/openworld/strings.py": "14fbab8560780d3605e27ff07372ffd1b689f253ddabf6b205da8a2ec0d9e6f1",
+ "evaluations/openworld_round.py": "25ed1c79dfc6dc6b305888986fd818a564635d04f6727eaf207b93de8d9f84a4",
+ "evaluations/presence5/PLAN.md": "8d5a693e90715e933c7d9b382dc52f1a14722aed46b020c90e3ee2390e70ce8a"
+}

@@ -32,6 +32,7 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "evaluations" / "presence2"), str(
 import harness as H                                                        # noqa: E402  (presence2)
 import harness3 as H3                                                      # noqa: E402  (presence3)
 from binsbom.openworld import core                                         # noqa: E402
+from binsbom.openworld.corroborate import Unavailable                      # noqa: E402
 from binsbom.openworld.engine import UpstreamLiterals                      # noqa: E402
 from binsbom.openworld.gofile import GoBackground, UpstreamLiteralsGo, is_go, search_space  # noqa: E402
 from binsbom.openworld.propose3 import UpstreamLiterals3                   # noqa: E402
@@ -98,11 +99,35 @@ def _alarm(_sig, _frm):
     raise _Timeout()
 
 
-def decide_one(pv: Providers, f: core.Facts, cfg: core.Config, literals: str, ident: str) -> dict:
+def prefetch(pv: Providers, f: core.Facts, cfg: core.Config, literals: str, got: dict) -> None:
+    """Literals of every candidate into `got` (shared by all systems for one file), outside the
+    timeout: downloads and cache writes are never interrupted, no system pays for another's
+    downloads, and all systems see the same outcome for the same source."""
+    kind = "go" if "go" in cfg.proposers and f.blob else literals
+    for c in core.propose(f, pv.ctx.sources, pv.generic, cfg)[0]:
+        if (kind, c.source) not in got:
+            try:
+                got[kind, c.source] = pv.up[kind](c.source)
+            except Unavailable as e:
+                got[kind, c.source] = e
+
+
+def _lookup(got: dict, kind: str):
+    def literals_for(source: str) -> set[bytes]:
+        v = got[kind, source]
+        if isinstance(v, Unavailable):
+            raise v
+        return v
+    return literals_for
+
+
+def decide_one(pv: Providers, f: core.Facts, cfg: core.Config, literals: str, ident: str, got: dict) -> dict:
+    prefetch(pv, f, cfg, literals, got)
     signal.signal(signal.SIGALRM, _alarm)
     signal.alarm(TIMEOUT)
     try:
-        d = core.decide(f, cfg, pv.ctx.sources, pv.up[literals], pv.df, pv.generic, pv.up["go"], pv.gobg)
+        d = core.decide(f, cfg, pv.ctx.sources, _lookup(got, literals), pv.df, pv.generic,
+                        _lookup(got, "go"), pv.gobg)
         return H3._row(ident, d)
     except _Timeout:
         return {"id": ident, "top_a": None, "top_b": None, "abstain_a": "timeout", "abstain_b": "timeout",
@@ -116,13 +141,14 @@ def decisions(rd: Round, pv: Providers, work: Path, ids: list[str], systems: dic
     for n, ident in enumerate(ids):
         data = (work / "sample" / "samples" / f"{ident}.elf").read_bytes()
         f = core.facts(data, with_exports=True, with_go=True)
+        got: dict = {}
         for k, (cfg, lit) in systems.items():
             if f is None:
                 out[k][ident] = {"id": ident, "top_a": None, "top_b": None, "abstain_a": "not-elf",
                                  "abstain_b": "not-elf", "unconfirmed": [], "candidates": [], "checks": []}
                 continue
             ff = f if "go" in cfg.proposers else core.Facts(f.strings, f.soname, f.exports, f.path, f.imports)
-            out[k][ident] = decide_one(pv, ff, cfg, lit, ident)
+            out[k][ident] = decide_one(pv, ff, cfg, lit, ident, got)
         H.disk_guard()
         print(f"[{n + 1}/{len(ids)}] {ident[:12]}", flush=True)
     with open(work / "literals_log.jsonl", "a") as fh:
@@ -353,6 +379,8 @@ def record(rd: Round, w: Path, keyring: Path) -> dict:
     return {
         "stage1": rd.stage1_record(),
         "package_files": {f: H.sha256_file(ROOT / f) for f in rd.c["package_files"]},
+        "amendments": {p.name: H.sha256_file(p) for p in sorted(rd.dir.glob("*AMENDMENT*.md"))
+                       + sorted(rd.dir.glob("STAGE1_FREEZE_amended.json"))},
         "work_files": {f: H.sha256_file(w / f) for f in rd.c["work_files"]},
         "test_samples_sha256": hashlib.sha256("".join(
             H.sha256_file(w / "sample" / "samples" / f"{i}.elf") for i in ids["test"]).encode()).hexdigest(),
@@ -368,7 +396,8 @@ def check(rd: Round, w: Path, keyring: Path) -> None:
     fz = json.loads((rd.dir / rd.c["freeze_file"]).read_text())
     now = record(rd, w, keyring)
     bad = [k for k in fz if k not in ("frozen_at", "git") and fz[k] != now.get(k)]
-    s1 = json.loads((rd.dir / "STAGE1_FREEZE.json").read_text())
+    amended = rd.dir / "STAGE1_FREEZE_amended.json"       # the original stays as committed
+    s1 = json.loads((amended if amended.exists() else rd.dir / "STAGE1_FREEZE.json").read_text())
     if s1 != now["stage1"]:
         bad.append("stage1 vs STAGE1_FREEZE.json")
     if bad:

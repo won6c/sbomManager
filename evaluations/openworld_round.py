@@ -37,7 +37,7 @@ from binsbom.openworld.engine import UpstreamLiterals                      # noq
 from binsbom.openworld.gofile import GoBackground, UpstreamLiteralsGo, is_go, search_space  # noqa: E402
 from binsbom.openworld.propose3 import UpstreamLiterals3                   # noqa: E402
 
-TIMEOUT = 120
+TIMEOUT = 1800         # a guard against hangs only: no decision may depend on machine speed (amendment 2)
 
 
 class Round:

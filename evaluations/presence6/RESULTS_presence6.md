@@ -1,6 +1,6 @@
 # Results: engine 5 (string index) vs engine 4 on 400 fresh files (test5)
 
-One run, 2026-12-22/23, at tag `presence6-frozen`; the freeze check passed before the run, after it and before scoring. No
+One run, 2026-12-22, at tag `presence6-frozen`; the freeze check passed before the run, after it and before scoring. No
 timeout, no failed download, nothing retried, no amendment. Full output: `results/score_test5.json`.
 
 | | engine 4 | **engine 5** | index without the 0.05 rule |

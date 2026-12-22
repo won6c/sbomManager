@@ -103,3 +103,16 @@ test4 has now been looked at twice, so this is a weaker check than before; only 
 - The 64 sources missing from the index have share 0, so they can no longer be named from a string. Of the 97 right
   `word` answers on test4, 1 is such a source.
 - Go files are exempt: their strings are not separated, so no share exists.
+
+## Result of the last spent-data probe (2026-12-22, approved)
+
+| | right | gained / lost | precision | names given, truth absent |
+|---|---|---|---|---|
+| test3, w 0.05 (chosen here) | 265 of 400 (+16.75 points) | 68 / 1 | 98.51% | 9.00% |
+| test4, engine 4 | 230 of 400 | | 95.44% | 9.75% |
+| test4, w 0.05 | 278 (+12.00 points) | 53 / 5 | 97.20% | **10.75%** (43 files) |
+
+All three conditions hold (≤ 12%, ≥ 93%, ≥ +5 points). `core.decide` agreed on 40 of 40; w = 0 repeated the share probe
+on all 800. Lost against engine 4, all six now unnamed: littler; qabcs, digikam, threadscope, pandas, sooperlooper.
+digikam has share 0 (cause not looked into); the others hold 3–5% of their file.
+Tuning on spent data ends here.

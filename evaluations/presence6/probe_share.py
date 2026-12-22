@@ -78,7 +78,8 @@ def main():
     a = ap.parse_args()
     rows = json.loads((a.work / "probe_rows.json").read_text())
     ctx = R.H.Ctx(W5, W5 / "debian-archive-keyring.gpg")
-    G.update(work=a.work, sources=ctx.sources, index=StringIndex.load(a.work / "index.bin"),
+    G["work"] = a.work
+    G.update(sources=ctx.sources, index=StringIndex.load(a.work / "index.bin"),
              dirs={w.name: w for w in (W4, W5)}, lits=P.literals("v3"), golits=P.literals("go"),
              df=R.H.DfTable.load(W5 / "background" / "df.bin"), generic=R.H3.load_generic(W5),
              gobg=R.GoBackground.load(P.GO_BACKGROUND))

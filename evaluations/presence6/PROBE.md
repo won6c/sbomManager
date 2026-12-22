@@ -60,3 +60,38 @@ never reported as a component. The 15% limit is not raised.
 - **Headroom.** On test3, 24 of the 56 absent-truth names at 16 / 3 are not index names, a floor of 6%. The 12%
   target needs 8 of the 32 index names removed. Engine 4's own names stay as they are.
 - **Limit.** Relatives that really hold most of the file (psi4 → psicode) will still pass.
+
+## Result of the share rule (2026-12-22, approved; same 800 spent files)
+
+Chosen on test3: θ 8, margin 3, share 0.3. `core.decide` agreed on 40 of 40 re-decided files, and share 0 repeated
+the first probe on all 800. test4 was looked at once, at the chosen point.
+
+| | right | gained / lost | precision | names given, truth absent |
+|---|---|---|---|---|
+| test3, engine 4 | 198 of 400 | | 96.12% | 7.00% |
+| test3, 8 / 3 / 0.3 (chosen here) | 266 (+17.00 points) | 68 / 0 | 97.44% | 12.00% |
+| test4, engine 4 | 230 of 400 | | 95.44% | 9.75% |
+| test4, 8 / 3 / 0.3 | 283 (+13.25 points) | 53 / 0 | 95.61% | **15.00%** (60 files) |
+
+**It passes with nothing to spare:** 60 names where 60 are allowed. A set with the same true rate would go over
+15% about half the time (95% interval for 60 of 400: 11.8–18.8%). On test4 the rule took the same
+θ / margin from 19.00% to 15.00%, at the price of 8 right answers.
+
+Of the 60, 37 are engine 4's own names, 2 replace another name of engine 4, and 21 are new. By proposer: 28 `word`,
+23 `index`, 9 others. So most of what is left does not come from the index.
+
+## Next step, last one on spent data (not run, needs approval)
+
+**Why.** Engine 4 accepts a source the file merely names once 5 strings match, however much of the file stays
+unexplained. The share rule does not apply to it today.
+
+**Rule.** Index rule fixed at 8 / 3 / 0.3. A candidate proposed from a string (`word` and the five v1 rules) also needs
+share ≥ w. `soname`, `loader` and `go-path` candidates stay exempt: there the file declares its own name.
+This is a new engine; engines 1–4 do not change. It can now lose files engine 4 gets right, and those are counted.
+
+**Test.** w in {0.05, 0.1, 0.2, 0.3}. Choose on test3: the most right answers with absent-truth ≤ 10% and precision
+≥ 93%. Then test4 once at that point; go on only if absent-truth ≤ **12%**, precision ≥ 93%, net gain over
+engine 4 ≥ +5 points. 12% rather than 15%, because at a true 12% a fresh 400 exceeds 15% only about 3% of the time.
+test4 has now been looked at twice, so this is a weaker check than before; only fresh files settle it.
+
+**If it fails.** No more tuning on spent data: engine 4 stays the default, the index is a "similar source" hint only.

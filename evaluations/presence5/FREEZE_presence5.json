@@ -1,0 +1,65 @@
+{
+ "stage1": {
+  "round.json": "a8c9f2fe5fa01cb38bf536846a2a1eed7644cce5e1068829114fc5f74e036d8b",
+  "src/binsbom/openworld/core.py": "543f1bae958cc7e11f83bd45dfbac4fc9885e6ddf24642593ed1217ce82630a4",
+  "src/binsbom/openworld/gofile.py": "15d7a0e978f9259394e3dafaf35882a8ec210678ff3484784eccb54d64e5116b",
+  "src/binsbom/openworld/hosts.py": "8121e4109e9ecfc55fb2b737065665efe7a378c4240931cc5e110e2cdc0474ca",
+  "src/binsbom/openworld/selfname2.py": "3fd2529eb55dee37a54da49a0fd23471b4d61d6d3ad60cb584e4f71fbb9b4afd",
+  "src/binsbom/openworld/lexer3.py": "92bacf0b50af333408a41ef1760df4cfc210ecbf918d509d2f488dc3fa9d00bc",
+  "src/binsbom/openworld/propose3.py": "f769a17e93c60aa49eafd79d8a1b5e3b1b8986c7ae427a988021ebdf9e173d76",
+  "src/binsbom/openworld/propose2.py": "9cc909215c4eca8491db83a4395d877b127573b87c7e3d3e24a0fe2b5b46a370",
+  "src/binsbom/openworld/engine.py": "5c49b89c9906d525be3875354ef9af4f29d4ac6a82f3c1ddb5afb4ae186466dd",
+  "src/binsbom/openworld/corroborate.py": "8d77875ed4973854a742f3704ccb85d7b06497f89f10e8ea6388699fc564dfaa",
+  "src/binsbom/openworld/strings.py": "14fbab8560780d3605e27ff07372ffd1b689f253ddabf6b205da8a2ec0d9e6f1",
+  "evaluations/openworld_round.py": "20c4c8123286229882cfc3c1c57df3112019217952515351999620d8556d8a03",
+  "evaluations/presence5/PLAN.md": "8d5a693e90715e933c7d9b382dc52f1a14722aed46b020c90e3ee2390e70ce8a"
+ },
+ "package_files": {
+  "evaluations/presence5/PREREG_presence5.md": "36469c3512899fa1032aae154828e1b9f40103dc8c3b162a8d68fc8ee10b5850",
+  "evaluations/presence5/DEV4.md": "b5db805d176309571ebf1dcedf265abc209f2dd766b00440ef7198c0940f0d18",
+  "evaluations/presence5/STAGE1_FREEZE.json": "04d43e469a3b918f93742ff4530a3362b2d594fc59fde57542a425fa3cc5fdb6",
+  "evaluations/presence3/harness3.py": "70dcc0f5df74c93597798ce4cba02160d50cd6a2536701823e919f1888015692",
+  "evaluations/presence2/harness.py": "de819e21e77b724977e29acffdaa374e055fc62423e971d4c9281b041759336d",
+  "src/binsbom/openworld/selfname.py": "39f109e3dfdc6e1b119aa0a5ae5ddac61f8e90593aab9c224f46d331086c9549",
+  "src/binsbom/openworld/lexer.py": "1d393015bba5713196d4240581cfdbdec6ac75267bc329d4967d9703bbb06abd",
+  "src/binsbom/openworld/debian.py": "31a3f6845d52f5f41bc9e6bdb155c4505c5f51b4a2a9035cbf8066117ebb0c2f",
+  "src/binsbom/openworld/elfread.py": "b0a0f6cbd03e1b350b7416b1455a56ea6d3750b72e598ae93c1a7e354af51d48",
+  "src/binsbom/openworld/stream.py": "c54efc679887d621143c6613186f03f15e3b9e563c8d72b9186936ce6c0a7e92",
+  "src/binsbom/openworld/fetch.py": "30f46e8db08852660ad0deac5f3fd1df728c5c75bab775dfe1d19e98f2d1cccf",
+  "src/binsbom/openworld/spec.py": "2f354c55c153ebdf9d39f4572aeaa2193bec315a6796a937d8b20535f2394d6d",
+  "src/binsbom/openworld/propose.py": "239ca2d4eebce3ace2edff206d1da8235956a7cd92e55f44bc00d3c3ddd2a04a"
+ },
+ "amendments": {
+  "AMENDMENT_1.md": "c1f9361500f9a0416bad029a723573211a8f05f11ec9c92001df1e3a151c0f92",
+  "AMENDMENT_2.md": "941c2f60240587a94322be69f8f0b85974682eb6d52158f0311bcc54cccd2315",
+  "AMENDMENT_3.md": "a68e9088a81b92352c3231afb553d375c83be2c5c118f3ed760c239341c0c3f8",
+  "STAGE1_FREEZE_amended.json": "896da7d9786af3b8afc3403de645d307ff4b7388848154ab1be1753d165a2c19"
+ },
+ "work_files": {
+  "background/packages.tsv": "1c368643b93a06b1f3a5d213bd323d214b3cfe265b211ae44a50f590bd444a6b",
+  "background/df.bin": "35e685f210cd1349d09a90f2edc43224a15bf06dc110e502efd3dc5eccfb3f35",
+  "background/generic_words.tsv": "30d5d6ab1aece35e3a1b8d79d9f3812152b6bc0a448e5f7ab21d50a3664b171b",
+  "background/go_background.json": "d9b9b880b234167f431f6d290dbe874fa5a4ee490ae0a716880a9f5863023c60",
+  "sample/manifest.json": "c1b7b189f9f9bf65ba80dc40634f529d657a98ab56cbce6374360e9eb4988230",
+  "sample/truth_dev.json": "1df8dfd3abe74135b9799e281d097e600e5404f57b8ec8bd74931b15acbbc026",
+  "sample/truth_test.json": "e2910db67448aa531007c4c1d62b883505ee5f99a8c55cbae623a6dd5eed823f",
+  "sample/paths.json": "32a7a82183dfccad5dc46e30b006b15d4d3643fb0c9af644f484047d557771e1",
+  "sample/status.jsonl": "596b31a0e9b2003085fea0d383495f31a558a386c246f9a54da424e796e6dc8f",
+  "dev_selected.json": "45185ac5ba3b489f99740740c5d9fac768b58bf83d028c10714a043e9feeca97",
+  "dev_grid.json": "311577eab9e1223edd105e03464f282c51f71a99665d4a1e4fd3f0f751e2f9d4"
+ },
+ "test_samples_sha256": "4e59a8f0ffde7dc6a642c7620bf9e5726da72b84e70e850911b49d5cd2433066",
+ "selected": {
+  "ratio": [
+   2,
+   "3/10"
+  ],
+  "system": "v4",
+  "n": 100
+ },
+ "n_test": 400,
+ "inrelease_sha256": "77737fa4b34f2693e982cc9ee35736816c35a7778fc2d326cc1bbf5b301fe1aa",
+ "keyring_sha256": "506b815cbb32d9b6066b4a2aa524071e071761e7e7f68c3ac74f3061ba852017",
+ "python_env_sha256": "ad65827d2081a5621cbabc03afb978161be4e442da1bf5250a24856471470c2b",
+ "git": "0822fa1d382d9404d45bef320ecd8c429d02e2cc"
+}

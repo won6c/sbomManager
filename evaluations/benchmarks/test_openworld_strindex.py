@@ -73,3 +73,23 @@ def test_a_config_with_a_rule_needs_the_index():
     cfg = replace(core.ENGINES[4], index=core.IndexRule(Fraction(8), Fraction(2)))
     with pytest.raises(ValueError):
         core.decide(f, cfg, NoNames(), None, {}, {}, None, None)
+
+
+def test_share_keeps_strings_nobody_holds_and_drops_common_ones(tmp_path):
+    ix = index_of({f"s{i}": [b"common", b"own %d" % i] for i in range(4)}, max_sources=3)
+    ix.save(tmp_path / "i.bin")
+    ix = StringIndex.load(tmp_path / "i.bin")
+    assert ix.is_common(b"common") and not ix.is_common(b"own 1") and not ix.is_common(b"nobody")
+    assert ix.share([b"common", b"own 1", b"nobody"], "s1") == Fraction(1, 2)
+    assert ix.share([b"common"], "s1") == 0
+
+
+def test_a_relative_that_explains_little_of_the_file_is_not_named():
+    """20 of the file's 60 strings are the relative's; the other 40 are in no indexed source."""
+    strings = rare("copied", 20) + rare("unknown", 40)
+    sets = {"relative": rare("copied", 20)}
+    f = core.Facts({s: 0 for s in strings}, None, ())
+    for share, want in ((0, "relative"), (Fraction(1, 3), "relative"), (Fraction(2, 5), None)):
+        cfg = replace(core.ENGINES[4], index=core.IndexRule(Fraction(8), Fraction(2), share=Fraction(share)))
+        d = core.decide(f, cfg, NoNames(), lambda s: set(sets[s]), {}, {}, lambda s: set(), None, index_of(sets))
+        assert d.top_b == want

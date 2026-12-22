@@ -19,7 +19,8 @@ substring against Go background frequencies (`go`); hosts and frameworks the fil
 out cannot be the top-1 (`exclude`, hosts.py); small sources may be accepted on a share of V (`ratio`).
 With an index rule (`index`, presence6) the sources that share the most rare strings with the file join as
 extra candidates (strindex). They displace nobody, and are accepted only at a higher weight and with a margin
-over every other candidate, since the strings that ranked them also confirm them.
+over every other candidate, since the strings that ranked them also confirm them; `share` also asks that the
+candidate explain enough of the file, the only sign left when the true source is not indexed.
 Engine 1 (`corroborate.decide`, five rules, top 5, no tiers) is separate and unchanged.
 """
 from __future__ import annotations
@@ -71,6 +72,7 @@ class IndexRule:
     theta: Fraction                      # least weight of an index candidate
     margin: Fraction                     # weight >= margin * the weight of any other candidate
     top: int = 5
+    share: Fraction = Fraction(0)        # least part of the file's telling strings it must hold
 
 
 @dataclass(frozen=True)
@@ -170,11 +172,12 @@ def index_candidates(f: Facts, cfg: Config, index, known: list[Candidate2]) -> l
             for i, src in enumerate(index.rank(f.strings, cfg.index.top)) if src not in have]
 
 
-def _index_rule(checks: list[Check], rule: IndexRule) -> None:
+def _index_rule(checks: list[Check], rule: IndexRule, strings, index) -> None:
     for ch in checks:
         if ch.candidate.rule == "index" and ch.status == "accepted":
             rival = max((o.weight for o in checks if o is not ch), default=Fraction(0))
-            if ch.weight < rule.theta or ch.weight < rule.margin * rival:
+            if (ch.weight < rule.theta or ch.weight < rule.margin * rival
+                    or rule.share and index.share(strings, ch.candidate.source) < rule.share):
                 ch.status = "not-corroborated"
 
 
@@ -227,7 +230,7 @@ def decide(f: Facts, cfg: Config, sources: Sources, literals_for: Callable[[str]
                     ch.status = "accepted"
         d.checks.append(ch)
     if cfg.index:
-        _index_rule(d.checks, cfg.index)
+        _index_rule(d.checks, cfg.index, f.strings, index)
     accepted = [ch for ch in d.checks if ch.status == "accepted"]
     if go_file and accepted:
         # A Go binary links every dependency in statically, so their strings are all present; only the

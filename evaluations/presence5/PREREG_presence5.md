@@ -47,7 +47,8 @@ package. The runner reads only `<id>.elf`. Go background: Go files of the spent 
    rule and removed nginx, php and obs-studio from the exclusion table (PLAN rev3).
 2. Amendment 1: after sampling, before any dev4 decision — downloads moved out of the per-file timeout.
 3. Amendment 2: **after dev4 was seen**, before the freeze — timeout 120 s → 1,800 s. It can favour v4.
-4. The dev4 re-run after amendment 2 was first stopped by the 15 GiB disk guard and then repeated.
+4. The dev4 re-run after amendment 2 was first stopped by the 15 GiB disk guard and then repeated;
+   amendment 3 lowered that guard to 3 GiB. It decides only whether the run stops, not any answer.
 5. The plan and the code were reviewed by sub-agents of the same model family, not by outside people.
 6. The operator saw dev4 decisions. test4 truth and decisions are not opened before the run.
 7. Baselines (cve-bin-tool, Syft, fingerprint presence) are not re-run.

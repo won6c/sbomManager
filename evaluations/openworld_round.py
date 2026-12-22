@@ -37,6 +37,7 @@ from binsbom.openworld.engine import UpstreamLiterals                      # noq
 from binsbom.openworld.gofile import GoBackground, UpstreamLiteralsGo, is_go, search_space  # noqa: E402
 from binsbom.openworld.propose3 import UpstreamLiterals3                   # noqa: E402
 
+H.MIN_FREE = 3 * 1024 ** 3      # was 15 GiB (amendment 3, operator's decision); stops before the disk is full
 TIMEOUT = 1800         # a guard against hangs only: no decision may depend on machine speed (amendment 2)
 
 

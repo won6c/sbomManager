@@ -1,0 +1,19 @@
+{
+ "files": 400,
+ "differences": [],
+ "right": {
+  "v4": 230,
+  "v5": 278,
+  "v5_noname": 283
+ },
+ "absent_named": {
+  "v4": 39,
+  "v5": 43,
+  "v5_noname": 60
+ },
+ "decision_code_on_spent_data": {
+  "primary_ci_above_0": true,
+  "absent_within_limit": true,
+  "new_default": true
+ }
+}

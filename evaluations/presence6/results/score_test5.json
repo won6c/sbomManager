@@ -1,0 +1,1210 @@
+{
+ "v4": {
+  "point": {
+   "n": 400,
+   "accuracy_a": 0.4975,
+   "accuracy_b": 0.5075,
+   "diff": 0.01,
+   "precision_a": 0.6611295681063123,
+   "precision_b": 0.9441860465116279,
+   "coverage_a": 0.7525,
+   "coverage_b": 0.5375
+  },
+  "bootstrap": {
+   "reps": 2000,
+   "ci95": {
+    "accuracy_a": [
+     0.45,
+     0.5475
+    ],
+    "accuracy_b": [
+     0.4575,
+     0.5575
+    ],
+    "diff": [
+     -0.035,
+     0.05
+    ],
+    "precision_a": [
+     0.6078431372549019,
+     0.7133333333333334
+    ],
+    "precision_b": [
+     0.9107981220657277,
+     0.9720930232558139
+    ],
+    "coverage_a": [
+     0.71,
+     0.795
+    ],
+    "coverage_b": [
+     0.4875,
+     0.585
+    ]
+   },
+   "skipped": {}
+  },
+  "abstain_b": {
+   "no-proposal": 36,
+   "unmapped": 61,
+   "not-corroborated": 71,
+   "host-excluded": 8,
+   "no-orig": 6,
+   "no-strings": 2,
+   "go-dependency-only": 1
+  },
+  "wrong": [
+   [
+    "file-roller",
+    "caja-seahorse"
+   ],
+   [
+    "freesasa",
+    "python-freesasa"
+   ],
+   [
+    "vdr",
+    "vdr-plugin-streamdev"
+   ],
+   [
+    "iraf",
+    "iraf-mscred"
+   ],
+   [
+    "libosmium",
+    "osmcoastline"
+   ],
+   [
+    "libctl",
+    "mpb"
+   ],
+   [
+    "iraf",
+    "iraf-rvsao"
+   ],
+   [
+    "netgen",
+    "calculix-cgx"
+   ],
+   [
+    "graphicsmagick",
+    "python-pgmagick"
+   ],
+   [
+    "libvirt",
+    "ruby-libvirt"
+   ],
+   [
+    "orthanc",
+    "orthanc-neuro"
+   ],
+   [
+    "haskell-hledger",
+    "haskell-hledger-ui"
+   ]
+  ],
+  "wrong_host_table": 0,
+  "go_files": {
+   "n": 8,
+   "right": 7,
+   "wrong": 0
+  },
+  "right_by_proposer": {
+   "loader-r": 11,
+   "word": 86,
+   "loader-haskell": 18,
+   "soname": 33,
+   "error-prefix": 11,
+   "banner": 25,
+   "copyright": 5,
+   "loader-perl": 6,
+   "go-path": 7,
+   "loader-ruby": 1
+  },
+  "failures": []
+ },
+ "v5": {
+  "point": {
+   "n": 400,
+   "accuracy_a": 0.675,
+   "accuracy_b": 0.665,
+   "diff": -0.01,
+   "precision_a": 0.7012987012987013,
+   "precision_b": 0.9779411764705882,
+   "coverage_a": 0.9625,
+   "coverage_b": 0.68
+  },
+  "bootstrap": {
+   "reps": 2000,
+   "ci95": {
+    "accuracy_a": [
+     0.6275,
+     0.72
+    ],
+    "accuracy_b": [
+     0.6175,
+     0.7125
+    ],
+    "diff": [
+     -0.0675,
+     0.0475
+    ],
+    "precision_a": [
+     0.654639175257732,
+     0.7455012853470437
+    ],
+    "precision_b": [
+     0.9586466165413534,
+     0.9927797833935018
+    ],
+    "coverage_a": [
+     0.9425,
+     0.98
+    ],
+    "coverage_b": [
+     0.635,
+     0.725
+    ]
+   },
+   "skipped": {}
+  },
+  "abstain_b": {
+   "no-proposal": 12,
+   "host-excluded": 8,
+   "not-corroborated": 103,
+   "no-strings": 2,
+   "go-dependency-only": 1,
+   "unmapped": 1,
+   "no-orig": 1
+  },
+  "wrong": [
+   [
+    "ghc",
+    "haskell-debian"
+   ],
+   [
+    "freesasa",
+    "python-freesasa"
+   ],
+   [
+    "iraf",
+    "iraf-mscred"
+   ],
+   [
+    "libctl",
+    "mpb"
+   ],
+   [
+    "iraf",
+    "iraf-rvsao"
+   ],
+   [
+    "orthanc",
+    "orthanc-neuro"
+   ]
+  ],
+  "wrong_host_table": 0,
+  "go_files": {
+   "n": 8,
+   "right": 7,
+   "wrong": 0
+  },
+  "right_by_proposer": {
+   "loader-r": 11,
+   "index": 64,
+   "loader-haskell": 18,
+   "word": 85,
+   "soname": 33,
+   "error-prefix": 11,
+   "banner": 25,
+   "copyright": 5,
+   "loader-perl": 6,
+   "go-path": 7,
+   "loader-ruby": 1
+  },
+  "failures": []
+ },
+ "v5_noname": {
+  "point": {
+   "n": 400,
+   "accuracy_a": 0.675,
+   "accuracy_b": 0.6675,
+   "diff": -0.0075,
+   "precision_a": 0.7012987012987013,
+   "precision_b": 0.9638989169675091,
+   "coverage_a": 0.9625,
+   "coverage_b": 0.6925
+  },
+  "bootstrap": {
+   "reps": 2000,
+   "ci95": {
+    "accuracy_a": [
+     0.6275,
+     0.72
+    ],
+    "accuracy_b": [
+     0.62,
+     0.715
+    ],
+    "diff": [
+     -0.065,
+     0.05
+    ],
+    "precision_a": [
+     0.654639175257732,
+     0.7455012853470437
+    ],
+    "precision_b": [
+     0.9399293286219081,
+     0.9828767123287672
+    ],
+    "coverage_a": [
+     0.9425,
+     0.98
+    ],
+    "coverage_b": [
+     0.6475,
+     0.7375
+    ]
+   },
+   "skipped": {}
+  },
+  "abstain_b": {
+   "no-proposal": 12,
+   "not-corroborated": 99,
+   "host-excluded": 7,
+   "no-strings": 2,
+   "go-dependency-only": 1,
+   "unmapped": 1,
+   "no-orig": 1
+  },
+  "wrong": [
+   [
+    "ghc",
+    "haskell-debian"
+   ],
+   [
+    "file-roller",
+    "caja-seahorse"
+   ],
+   [
+    "freesasa",
+    "python-freesasa"
+   ],
+   [
+    "iraf",
+    "iraf-mscred"
+   ],
+   [
+    "libosmium",
+    "osmcoastline"
+   ],
+   [
+    "libctl",
+    "mpb"
+   ],
+   [
+    "iraf",
+    "iraf-rvsao"
+   ],
+   [
+    "graphicsmagick",
+    "python-pgmagick"
+   ],
+   [
+    "orthanc",
+    "orthanc-neuro"
+   ],
+   [
+    "haskell-hledger",
+    "haskell-hledger-ui"
+   ]
+  ],
+  "wrong_host_table": 0,
+  "go_files": {
+   "n": 8,
+   "right": 7,
+   "wrong": 0
+  },
+  "right_by_proposer": {
+   "loader-r": 11,
+   "word": 86,
+   "index": 64,
+   "loader-haskell": 18,
+   "soname": 33,
+   "error-prefix": 11,
+   "banner": 25,
+   "copyright": 5,
+   "loader-perl": 6,
+   "go-path": 7,
+   "loader-ruby": 1
+  },
+  "failures": []
+ },
+ "primary_v5_minus_v4": {
+  "diff": 0.1575,
+  "ci95": [
+   0.1225,
+   0.1925
+  ],
+  "reps": 2000,
+  "gained": [
+   [
+    "wmctrl",
+    null,
+    "wmctrl"
+   ],
+   [
+    "hexchat-otr",
+    null,
+    "hexchat-otr"
+   ],
+   [
+    "aoetools",
+    null,
+    "aoetools"
+   ],
+   [
+    "cdtool",
+    null,
+    "cdtool"
+   ],
+   [
+    "netstress",
+    null,
+    "netstress"
+   ],
+   [
+    "postgresql-hll",
+    null,
+    "postgresql-hll"
+   ],
+   [
+    "nsis",
+    null,
+    "nsis"
+   ],
+   [
+    "virtuoso-opensource",
+    null,
+    "virtuoso-opensource"
+   ],
+   [
+    "globus-gsi-callback",
+    null,
+    "globus-gsi-callback"
+   ],
+   [
+    "tslib",
+    null,
+    "tslib"
+   ],
+   [
+    "gkrellm-leds",
+    null,
+    "gkrellm-leds"
+   ],
+   [
+    "analog",
+    null,
+    "analog"
+   ],
+   [
+    "enum",
+    null,
+    "enum"
+   ],
+   [
+    "deepin-qt5dxcb-plugin",
+    null,
+    "deepin-qt5dxcb-plugin"
+   ],
+   [
+    "gzrt",
+    null,
+    "gzrt"
+   ],
+   [
+    "osmo-iuh",
+    null,
+    "osmo-iuh"
+   ],
+   [
+    "embassy-domainatrix",
+    null,
+    "embassy-domainatrix"
+   ],
+   [
+    "autocutsel",
+    null,
+    "autocutsel"
+   ],
+   [
+    "gnome-connections",
+    null,
+    "gnome-connections"
+   ],
+   [
+    "pd-comport",
+    null,
+    "pd-comport"
+   ],
+   [
+    "emacs-pdf-tools",
+    null,
+    "emacs-pdf-tools"
+   ],
+   [
+    "resource-agents",
+    null,
+    "resource-agents"
+   ],
+   [
+    "baycomepp",
+    null,
+    "baycomepp"
+   ],
+   [
+    "xlax",
+    null,
+    "xlax"
+   ],
+   [
+    "php-msgpack",
+    null,
+    "php-msgpack"
+   ],
+   [
+    "globus-gridftp-server",
+    null,
+    "globus-gridftp-server"
+   ],
+   [
+    "mesa-demos",
+    null,
+    "mesa-demos"
+   ],
+   [
+    "vtk-dicom",
+    null,
+    "vtk-dicom"
+   ],
+   [
+    "libapache2-mod-intercept-form-submit",
+    null,
+    "libapache2-mod-intercept-form-submit"
+   ],
+   [
+    "tclex",
+    null,
+    "tclex"
+   ],
+   [
+    "pd-plugin",
+    null,
+    "pd-plugin"
+   ],
+   [
+    "php-geos",
+    null,
+    "php-geos"
+   ],
+   [
+    "r-cran-rsclient",
+    null,
+    "r-cran-rsclient"
+   ],
+   [
+    "xserver-xorg-video-qxl",
+    null,
+    "xserver-xorg-video-qxl"
+   ],
+   [
+    "pydevd",
+    null,
+    "pydevd"
+   ],
+   [
+    "vdr-plugin-streamdev",
+    "vdr",
+    "vdr-plugin-streamdev"
+   ],
+   [
+    "kcc",
+    null,
+    "kcc"
+   ],
+   [
+    "cmospwd",
+    null,
+    "cmospwd"
+   ],
+   [
+    "sphde",
+    null,
+    "sphde"
+   ],
+   [
+    "obs-downstream-keyer",
+    null,
+    "obs-downstream-keyer"
+   ],
+   [
+    "calculix-cgx",
+    "netgen",
+    "calculix-cgx"
+   ],
+   [
+    "kodi-pvr-zattoo",
+    null,
+    "kodi-pvr-zattoo"
+   ],
+   [
+    "knot-resolver",
+    null,
+    "knot-resolver"
+   ],
+   [
+    "mig",
+    null,
+    "mig"
+   ],
+   [
+    "cc-tool",
+    null,
+    "cc-tool"
+   ],
+   [
+    "libnginx-mod-http-geoip2",
+    null,
+    "libnginx-mod-http-geoip2"
+   ],
+   [
+    "luit",
+    null,
+    "luit"
+   ],
+   [
+    "ruby-murmurhash3",
+    null,
+    "ruby-murmurhash3"
+   ],
+   [
+    "jack-stdio",
+    null,
+    "jack-stdio"
+   ],
+   [
+    "lua-expat",
+    null,
+    "lua-expat"
+   ],
+   [
+    "ruby-libvirt",
+    "libvirt",
+    "ruby-libvirt"
+   ],
+   [
+    "tf5",
+    null,
+    "tf5"
+   ],
+   [
+    "glam2",
+    null,
+    "glam2"
+   ],
+   [
+    "r-cran-haplo.stats",
+    null,
+    "r-cran-haplo.stats"
+   ],
+   [
+    "beep",
+    null,
+    "beep"
+   ],
+   [
+    "python-fisx",
+    null,
+    "python-fisx"
+   ],
+   [
+    "dsniff",
+    null,
+    "dsniff"
+   ],
+   [
+    "globus-io",
+    null,
+    "globus-io"
+   ],
+   [
+    "pd-pool",
+    null,
+    "pd-pool"
+   ],
+   [
+    "indi-talon6",
+    null,
+    "indi-talon6"
+   ],
+   [
+    "pd-purest-json",
+    null,
+    "pd-purest-json"
+   ],
+   [
+    "pg-rage-terminator",
+    null,
+    "pg-rage-terminator"
+   ],
+   [
+    "brickos",
+    null,
+    "brickos"
+   ],
+   [
+    "emacs-libvterm",
+    null,
+    "emacs-libvterm"
+   ]
+  ],
+  "lost": [
+   [
+    "pymatgen",
+    "pymatgen",
+    null
+   ]
+  ]
+ },
+ "ablation_v5_minus_v5_noname": {
+  "diff": -0.0025,
+  "ci95": [
+   -0.0075,
+   0.0
+  ],
+  "reps": 2000,
+  "gained": [],
+  "lost": [
+   [
+    "pymatgen",
+    "pymatgen",
+    null
+   ]
+  ]
+ },
+ "per_ecosystem_right_b": {
+  "other": {
+   "n": 314,
+   "v4": 157,
+   "v5": 215,
+   "v5_noname": 215
+  },
+  "R": {
+   "n": 14,
+   "v4": 10,
+   "v5": 12,
+   "v5_noname": 12
+  },
+  "Python": {
+   "n": 19,
+   "v4": 4,
+   "v5": 5,
+   "v5_noname": 6
+  },
+  "Haskell": {
+   "n": 28,
+   "v4": 18,
+   "v5": 18,
+   "v5_noname": 18
+  },
+  "Perl": {
+   "n": 12,
+   "v4": 6,
+   "v5": 6,
+   "v5_noname": 6
+  },
+  "Go": {
+   "n": 8,
+   "v4": 7,
+   "v5": 7,
+   "v5_noname": 7
+  },
+  "Ruby": {
+   "n": 3,
+   "v4": 1,
+   "v5": 3,
+   "v5_noname": 3
+  },
+  "Rust": {
+   "n": 2,
+   "v4": 0,
+   "v5": 0,
+   "v5_noname": 0
+  }
+ },
+ "truth_absent": {
+  "v4": {
+   "named": 30,
+   "n": 400,
+   "failures_counted": [],
+   "coverage_b": 0.075,
+   "bootstrap": [
+    0.05,
+    0.1025
+   ],
+   "names": [
+    [
+     "octave",
+     "snd"
+    ],
+    [
+     "libs3",
+     "haskell-aws"
+    ],
+    [
+     "fldigi",
+     "flmsg"
+    ],
+    [
+     "libseccomp",
+     "tor"
+    ],
+    [
+     "rapidjson",
+     "ccls"
+    ],
+    [
+     "gnucash",
+     "grisbi"
+    ],
+    [
+     "dmidecode",
+     "nwipe"
+    ],
+    [
+     "postgresql-15",
+     "pgcopydb"
+    ],
+    [
+     "mutter",
+     "gnome-control-center"
+    ],
+    [
+     "htslib",
+     "delly"
+    ],
+    [
+     "pybind11",
+     "wsclean"
+    ],
+    [
+     "file-roller",
+     "caja-seahorse"
+    ],
+    [
+     "freesasa",
+     "python-freesasa"
+    ],
+    [
+     "libosmium",
+     "osmium-tool"
+    ],
+    [
+     "vdr",
+     "vdr-plugin-streamdev"
+    ],
+    [
+     "ppp",
+     "slirp"
+    ],
+    [
+     "iraf",
+     "iraf-mscred"
+    ],
+    [
+     "hamlib",
+     "grig"
+    ],
+    [
+     "libxaw3dxft",
+     "xpaint"
+    ],
+    [
+     "libosmium",
+     "osmcoastline"
+    ],
+    [
+     "libctl",
+     "mpb"
+    ],
+    [
+     "iraf",
+     "iraf-rvsao"
+    ],
+    [
+     "netgen",
+     "calculix-cgx"
+    ],
+    [
+     "graphicsmagick",
+     "python-pgmagick"
+    ],
+    [
+     "gmsh",
+     "madlib"
+    ],
+    [
+     "libvirt",
+     "ruby-libvirt"
+    ],
+    [
+     "ldns",
+     "unbound"
+    ],
+    [
+     "abiword",
+     "wp2latex"
+    ],
+    [
+     "orthanc",
+     "orthanc-neuro"
+    ],
+    [
+     "haskell-hledger",
+     "haskell-hledger-ui"
+    ]
+   ]
+  },
+  "v5": {
+   "named": 29,
+   "n": 400,
+   "failures_counted": [],
+   "coverage_b": 0.0725,
+   "bootstrap": [
+    0.05,
+    0.0975
+   ],
+   "names": [
+    [
+     "ghc",
+     "haskell-debian"
+    ],
+    [
+     "chuck",
+     "liblo"
+    ],
+    [
+     "rsem",
+     "r-cran-spp"
+    ],
+    [
+     "fldigi",
+     "flmsg"
+    ],
+    [
+     "pinball",
+     "pinball-table-hurd"
+    ],
+    [
+     "mpich",
+     "ucx"
+    ],
+    [
+     "postgresql-15",
+     "pgcopydb"
+    ],
+    [
+     "mp3blaster",
+     "splay"
+    ],
+    [
+     "budgie-control-center",
+     "gnome-control-center"
+    ],
+    [
+     "diod",
+     "dbench"
+    ],
+    [
+     "glibc",
+     "libnsl"
+    ],
+    [
+     "elogind",
+     "systemd"
+    ],
+    [
+     "codeblocks",
+     "cbp2make"
+    ],
+    [
+     "pybind11",
+     "wsclean"
+    ],
+    [
+     "tulip",
+     "coinor-symphony"
+    ],
+    [
+     "freesasa",
+     "python-freesasa"
+    ],
+    [
+     "uim",
+     "sigscheme"
+    ],
+    [
+     "mew-beta",
+     "mew"
+    ],
+    [
+     "mame",
+     "lua-zlib"
+    ],
+    [
+     "vdr",
+     "vdr-plugin-streamdev"
+    ],
+    [
+     "ppp",
+     "slirp"
+    ],
+    [
+     "iraf",
+     "iraf-mscred"
+    ],
+    [
+     "libxaw3dxft",
+     "xpaint"
+    ],
+    [
+     "libctl",
+     "mpb"
+    ],
+    [
+     "iraf",
+     "iraf-rvsao"
+    ],
+    [
+     "gmsh",
+     "madlib"
+    ],
+    [
+     "libncl",
+     "r-cran-rncl"
+    ],
+    [
+     "synfigstudio",
+     "synfig"
+    ],
+    [
+     "orthanc",
+     "orthanc-neuro"
+    ]
+   ]
+  },
+  "v5_noname": {
+   "named": 46,
+   "n": 400,
+   "failures_counted": [],
+   "coverage_b": 0.115,
+   "bootstrap": [
+    0.085,
+    0.1475
+   ],
+   "names": [
+    [
+     "ghc",
+     "haskell-debian"
+    ],
+    [
+     "chuck",
+     "liblo"
+    ],
+    [
+     "octave",
+     "snd"
+    ],
+    [
+     "libs3",
+     "haskell-aws"
+    ],
+    [
+     "rsem",
+     "r-cran-spp"
+    ],
+    [
+     "fldigi",
+     "flmsg"
+    ],
+    [
+     "libseccomp",
+     "tor"
+    ],
+    [
+     "rapidjson",
+     "ccls"
+    ],
+    [
+     "pinball",
+     "pinball-table-hurd"
+    ],
+    [
+     "mpich",
+     "ucx"
+    ],
+    [
+     "gnucash",
+     "grisbi"
+    ],
+    [
+     "dmidecode",
+     "nwipe"
+    ],
+    [
+     "postgresql-15",
+     "pgcopydb"
+    ],
+    [
+     "mp3blaster",
+     "splay"
+    ],
+    [
+     "budgie-control-center",
+     "gnome-control-center"
+    ],
+    [
+     "diod",
+     "dbench"
+    ],
+    [
+     "glibc",
+     "libnsl"
+    ],
+    [
+     "elogind",
+     "systemd"
+    ],
+    [
+     "htslib",
+     "delly"
+    ],
+    [
+     "codeblocks",
+     "cbp2make"
+    ],
+    [
+     "pybind11",
+     "wsclean"
+    ],
+    [
+     "file-roller",
+     "caja-seahorse"
+    ],
+    [
+     "tulip",
+     "coinor-symphony"
+    ],
+    [
+     "freesasa",
+     "python-freesasa"
+    ],
+    [
+     "uim",
+     "sigscheme"
+    ],
+    [
+     "mew-beta",
+     "mew"
+    ],
+    [
+     "libosmium",
+     "osmium-tool"
+    ],
+    [
+     "mame",
+     "lua-zlib"
+    ],
+    [
+     "vdr",
+     "vdr-plugin-streamdev"
+    ],
+    [
+     "ppp",
+     "slirp"
+    ],
+    [
+     "iraf",
+     "iraf-mscred"
+    ],
+    [
+     "hamlib",
+     "grig"
+    ],
+    [
+     "libxaw3dxft",
+     "xpaint"
+    ],
+    [
+     "libosmium",
+     "osmcoastline"
+    ],
+    [
+     "libctl",
+     "mpb"
+    ],
+    [
+     "iraf",
+     "iraf-rvsao"
+    ],
+    [
+     "netgen",
+     "calculix-cgx"
+    ],
+    [
+     "graphicsmagick",
+     "python-pgmagick"
+    ],
+    [
+     "gmsh",
+     "madlib"
+    ],
+    [
+     "libvirt",
+     "ruby-libvirt"
+    ],
+    [
+     "libncl",
+     "r-cran-rncl"
+    ],
+    [
+     "ldns",
+     "unbound"
+    ],
+    [
+     "abiword",
+     "wp2latex"
+    ],
+    [
+     "synfigstudio",
+     "synfig"
+    ],
+    [
+     "orthanc",
+     "orthanc-neuro"
+    ],
+    [
+     "haskell-hledger",
+     "haskell-hledger-ui"
+    ]
+   ]
+  }
+ },
+ "decision": {
+  "primary_ci_above_0": true,
+  "absent_within_limit": true,
+  "new_default": true
+ }
+}

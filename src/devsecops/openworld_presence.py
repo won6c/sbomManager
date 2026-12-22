@@ -1,7 +1,9 @@
 """Open-world presence: name what built each ELF file without a fingerprint DB.
 
 binsbom's fingerprint DB only finds the libraries it was built from (closed world).
-This step proposes a name from the file itself — engine 3 (default): first the name a language
+This step proposes a name from the file itself. Engine 4 (default) is engine 3 plus: for a Go binary, the
+build path in `.go.buildinfo`, checked against Go literals; a rule that accepts small sources on a share
+of their literals; and a short table of hosts and frameworks a plugin is not named after. Engine 3: first the name a language
 runtime requires a loadable module to export (`R_init_<pkg>`, `PyInit_<mod>`, `Init_<name>`,
 `boot_<A>__<B>`, a GHC `libHS<pkg>-…` SONAME), then engine 2's tiers; it also reads Perl XS, Cython and
 Haskell sources in the upstream check. Engine 2: the DT_SONAME of a shared library, then the five
@@ -25,13 +27,16 @@ import argparse
 import array
 import bisect
 from collections.abc import Mapping
+from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
 
+from binsbom.openworld import core
 from binsbom.openworld.corroborate import Params
 from binsbom.openworld.debian import Sources
 from binsbom.openworld.engine import UpstreamLiterals, identify_bytes
 from binsbom.openworld.fetch import Archive, FetchError
+from binsbom.openworld.gofile import GoBackground, UpstreamLiteralsGo
 from binsbom.openworld.propose2 import Settings, identify_bytes_v2
 from binsbom.openworld.propose3 import TIES3, Settings3, UpstreamLiterals3, identify_bytes_v3
 from binsbom.source import open_source
@@ -48,8 +53,11 @@ DEFAULT_V2 = Settings(DEFAULT, G=10, N=10, tie="weight")
 # Engine 3: presence4 selected tie=weight, veto=off on its dev3 (all six points equal) and measured it
 # once on test3 (evaluations/presence4/RESULTS_presence4.md).
 DEFAULT_V3 = Settings3(DEFAULT_V2, tie="weight", veto=False)
-GENERIC = Path(__file__).resolve().parents[1] / "binsbom" / "openworld" / "data" / \
-    "generic_words.bookworm-20261220T204557Z.tsv"
+# Engine 4: core.ENGINES[4]; presence5 selected the small-source ratio on its dev4 and measured the engine
+# once on test4 (evaluations/presence5/RESULTS_presence5.md).
+DATA = Path(__file__).resolve().parents[1] / "binsbom" / "openworld" / "data"
+GENERIC = DATA / "generic_words.bookworm-20261220T204557Z.tsv"
+GO_BACKGROUND = DATA / "go_background.bookworm-20261220T204557Z.xz"
 
 
 def load_generic(path: Path) -> dict[str, int]:
@@ -127,15 +135,19 @@ def component(path: str, sha256: str, d) -> dict:
 
 def scan(source: str, sources: Sources, literals_for, df: Mapping, params: Params,
          v2: Settings | None = None, generic: Mapping[str, int] | None = None,
-         v3: Settings3 | None = None) -> dict:
-    """Engine 3 with `v3` if given, else engine 2 with `v2`, else engine 1 (`params`). Engine 3 expects
-    `literals_for` to read the v3 source languages (UpstreamLiterals3)."""
+         v3: Settings3 | None = None, v4: core.Config | None = None,
+         go_literals_for=None, go_bg: GoBackground | None = None) -> dict:
+    """Engine 4 with `v4` (it also needs the Go provider and background), else engine 3 with `v3` if given, else engine 2 with `v2`, else engine 1 (`params`). Engines 3 and
+    4 expect `literals_for` to read the v3 source languages (UpstreamLiterals3)."""
     res = open_source(source)
     out = {"components": [], "abstained": [], "elf_files_scanned": 0}
     for f in res.elf_files():
         out["elf_files_scanned"] += 1
         data = f.read()
-        if v3 is not None:
+        if v4 is not None:
+            d = core.identify(data, v4, sources, literals_for, df, generic or {},
+                              go_literals_for=go_literals_for, go_bg=go_bg)
+        elif v3 is not None:
             d = identify_bytes_v3(data, sources, literals_for, df, generic or {}, v3)
         elif v2 is not None:
             d = identify_bytes_v2(data, sources, literals_for, df, generic or {}, v2)
@@ -162,22 +174,23 @@ def main(argv=None) -> int:
     ap.add_argument("-D", type=int, default=DEFAULT.D)
     ap.add_argument("-k", type=int, default=DEFAULT.k)
     ap.add_argument("--theta", default=str(DEFAULT.theta))
-    ap.add_argument("--engine", type=int, choices=[1, 2, 3], default=3)
-    ap.add_argument("--generic", type=Path, default=GENERIC, help="engines 2 and 3: generic-word table")
+    ap.add_argument("--engine", type=int, choices=[1, 2, 3, 4], default=4)
+    ap.add_argument("--generic", type=Path, default=GENERIC, help="engines 2 to 4: generic-word table")
+    ap.add_argument("--go-background", type=Path, default=GO_BACKGROUND, help="engine 4: Go string background")
     ap.add_argument("-G", type=int, default=DEFAULT_V2.G)
     ap.add_argument("-N", type=int, default=DEFAULT_V2.N)
-    ap.add_argument("--tie", choices=list(TIES3), default=DEFAULT_V3.tie, help="ratio: engine 3 only")
+    ap.add_argument("--tie", choices=list(TIES3), default=DEFAULT_V3.tie, help="ratio: engines 3 and 4 only")
     ap.add_argument("--veto", action=argparse.BooleanOptionalAction, default=DEFAULT_V3.veto,
-                    help="engine 3: abstain when a declared self-name is rejected")
+                    help="engines 3 and 4: abstain when a declared self-name is rejected")
     a = ap.parse_args(argv)
-    if a.tie == "ratio" and a.engine != 3:
-        ap.error("--tie ratio needs --engine 3")
-    if a.veto and a.engine != 3:
-        ap.error("--veto needs --engine 3")
+    if a.tie == "ratio" and a.engine < 3:
+        ap.error("--tie ratio needs --engine 3 or 4")
+    if a.veto and a.engine < 3:
+        ap.error("--veto needs --engine 3 or 4")
     kw = {} if a.fetch else {"opener": _Offline(), "retries": 0}
     archive = Archive(a.snapshot, a.suite, a.keyring, a.cache / "archive", **kw)
     sources = Sources(archive.index("main/source/Sources.xz"))
-    if a.engine == 3:
+    if a.engine >= 3:
         up = UpstreamLiterals3(archive, sources, cache_dir=a.cache / "literals3")
     else:
         up = UpstreamLiterals(archive, sources, cache_dir=a.cache / "literals")
@@ -185,9 +198,16 @@ def main(argv=None) -> int:
     p = Params(a.D, a.k, Fraction(a.theta))
     v2 = Settings(p, a.G, a.N, a.tie) if a.engine >= 2 else None
     v3 = Settings3(v2, a.tie, a.veto) if a.engine == 3 else None
-    r = scan(a.source, sources, up, df, p, None if v3 else v2, load_generic(a.generic) if v2 else None, v3)
+    v4, go = None, {}
+    if a.engine == 4:
+        v4 = replace(core.ENGINES[4], params=p, G=a.G, N=a.N, tie=a.tie, veto=a.veto)
+        go = {"go_literals_for": UpstreamLiteralsGo(archive, sources, cache_dir=a.cache / "literals_go"),
+              "go_bg": GoBackground.load(a.go_background)}
+    r = scan(a.source, sources, up, df, p, v2 if a.engine == 2 else None,
+             load_generic(a.generic) if v2 else None, v3, v4, **go)
     params = {"engine": a.engine, "D": a.D, "k": a.k, "theta": a.theta,
-              **({"G": a.G, "N": a.N, "tie": a.tie} if v2 else {}), **({"veto": a.veto} if v3 else {})}
+              **({"G": a.G, "N": a.N, "tie": a.tie} if v2 else {}), **({"veto": a.veto} if a.engine >= 3 else {}),
+              **({"exclude": v4.exclude, "ratio": [v4.ratio[0], str(v4.ratio[1])]} if v4 else {})}
     write_json(a.out, {"source": a.source, "snapshot": a.snapshot, "suite": a.suite, "params": params, **r})
     return 0
 

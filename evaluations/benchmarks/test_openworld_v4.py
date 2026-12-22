@@ -51,3 +51,29 @@ def test_go_file_names_only_its_build_path():
     golits = lambda s: {b"dependency literal %02d" % i for i in range(10)} if s == "rcpp" else {b"other thing here"}
     d = core.decide(f, cfg, SOURCES, lits, {}, {}, golits, GoBackground([]))
     assert d.top_b is None and d.abstain_b == "go-dependency-only" and d.unconfirmed == ["rcpp"]
+
+
+def test_engine4_is_presence5s_frozen_selection():
+    e = core.ENGINES[4]
+    assert (e.ratio, e.exclude, e.tie, e.veto) == ((2, Fraction(3, 10)), True, "weight", False)
+    assert e.proposers == core.ENGINES[3].proposers + ("go",) and e.params == core.V1_PARAMS
+
+
+def test_reduced_go_background_keeps_every_weight():
+    import importlib.util
+    from pathlib import Path
+    p = Path(__file__).resolve().parents[2] / "scripts" / "build_go_background.py"
+    spec = importlib.util.spec_from_file_location("build_go_background", p)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    blobs = [b"aa shared runtime string bb\0only in the first one", b"zz shared runtime string yy", b"third blob, all alone"]
+    full, red = GoBackground(blobs), GoBackground(m.reduce_blobs(blobs))
+    runs = b"\0".join(blobs).split(b"\0")
+    subs = {r[i:j] for r in runs for i in range(len(r)) for j in range(i + 10, len(r) + 1)}
+    assert all(max(full.df(s), 1) == max(red.df(s), 1) for s in subs)
+    assert red.df(b"shared runtime string") == 2 and sum(map(len, red.blobs)) < sum(map(len, blobs))
+
+
+def test_shipped_go_background_loads():
+    from devsecops.openworld_presence import GO_BACKGROUND
+    assert len(GoBackground.load(GO_BACKGROUND)) == 42

@@ -1,6 +1,8 @@
 """Glue: upstream literals from a signed snapshot, eligible ELF files of a `.deb`, one decision per file."""
 from __future__ import annotations
 
+import lzma
+import tarfile
 import zlib
 from collections import OrderedDict
 from collections.abc import Callable, Iterator, Mapping
@@ -102,7 +104,8 @@ class UpstreamLiterals:
             except stream.CapExceeded as e:
                 self.log.append((source, orig.version, "cap-exceeded"))
                 return Unavailable("cap-exceeded", str(e))
-            except (stream.UnsupportedFormat, EOFError, OSError) as e:
+            except (stream.UnsupportedFormat, EOFError, OSError, AttributeError, ValueError,
+                    zlib.error, lzma.LZMAError, tarfile.TarError) as e:      # damaged or odd archives
                 self.log.append((source, orig.version, "unsupported-format"))
                 return Unavailable("unsupported-format", str(e))
             finally:

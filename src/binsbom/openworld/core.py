@@ -1,4 +1,4 @@
-"""Open-world identification, one decision flow for engines 2 and 3.
+"""Open-world identification, one decision flow for engines 2, 3 and 4.
 
 An engine is a `Config`: which proposers run, the corroboration parameters, how many candidates are
 checked, and the top-1 rule. `decide` is the only implementation of the flow
@@ -14,7 +14,7 @@ Proposers, in the order they are applied (a source keeps its smallest key; equal
   path    tier 4                 file base name (ablation only)
   loader  tier 1, order (-1, i)  names a language runtime requires a module to export (selfname2)
   go      tier 1, order (-2, i)  the build path in `.go.buildinfo` (gofile)
-Options (off in engines 2 and 3, presence5 PLAN §2): a Go file is corroborated with Go literals by
+Options (off in engines 2 and 3, on in engine 4; presence5 PLAN §2): a Go file is corroborated with Go literals by
 substring against Go background frequencies (`go`); hosts and frameworks the file's own symbols rule
 out cannot be the top-1 (`exclude`, hosts.py); small sources may be accepted on a share of V (`ratio`).
 Engine 1 (`corroborate.decide`, five rules, top 5, no tiers) is separate and unchanged.
@@ -86,6 +86,8 @@ V1_PARAMS = Params(5, 5, Fraction(8))                      # presence2's frozen 
 ENGINES = {
     2: Config(V1_PARAMS, 10, 10, ("soname", "rules", "words"), "weight"),             # presence3
     3: Config(V1_PARAMS, 10, 10, ("soname", "rules", "words", "loader"), "weight"),   # presence4
+    4: Config(V1_PARAMS, 10, 10, ("soname", "rules", "words", "loader", "go"), "weight",
+              exclude=True, ratio=(2, Fraction(3, 10))),                              # presence5
 }
 
 

@@ -12,6 +12,7 @@
 """
 from __future__ import annotations
 
+import lzma
 import re
 from collections.abc import Iterable
 from pathlib import Path
@@ -170,6 +171,11 @@ class GoBackground:
     def __init__(self, blobs: Iterable[bytes]):
         self.blobs = [b for b in blobs if b]
         self.memo: dict[bytes, int] = {}
+
+    @classmethod
+    def load(cls, path: Path) -> "GoBackground":
+        """The shipped table (scripts/build_go_background.py)."""
+        return cls(lzma.decompress(path.read_bytes()).split(b"\1"))
 
     def __len__(self) -> int:
         return len(self.blobs)

@@ -50,7 +50,7 @@ fi
 
 OW_ARG=()
 # open-world presence (no DB): only with a prepared offline cache; never downloads here.
-# OPENWORLD_CACHE (dir with archive/ and literals3/), OPENWORLD_SNAPSHOT, OPENWORLD_KEYRING, optional OPENWORLD_DF.
+# OPENWORLD_CACHE (dir with archive/, literals3/ and literals_go/), OPENWORLD_SNAPSHOT, OPENWORLD_KEYRING, optional OPENWORLD_DF.
 if [ -n "${OPENWORLD_CACHE:-}" ] && { [ -z "${OPENWORLD_SNAPSHOT:-}" ] || [ -z "${OPENWORLD_KEYRING:-}" ]; }; then
   echo "[4c] open-world skipped: OPENWORLD_CACHE needs OPENWORLD_SNAPSHOT and OPENWORLD_KEYRING (not assessed)"
 elif [ -n "${OPENWORLD_CACHE:-}" ]; then

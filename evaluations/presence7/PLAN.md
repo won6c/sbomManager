@@ -38,7 +38,8 @@ and bundled copies whose Debian name is partly informative but counts as false.
 ## rev2 (critic: Go-with-fixes)
 
 - **Repology checked** (names only, no package opened): `repology.packages` has repo, srcname and effname; every Alpine and
-  Debian 12 row has a srcname; no origin belongs to two projects. v3.25: 9,565 origins, 5,467 in A, 4,094 in B, 4 unknown.
+  Debian 12 row has a srcname; no origin belongs to two projects. v3.25: 9,565 origins, 5,467 in A, 4,094 in B, 4 unknown
+  (without origins that only have -dbg/-doc/-dev/-static packages: 9,562, 5,466, 4,092).
   v3.18: 6,852 origins, 4,482 / 2,366 / 4; 6,387 origins are in both. 34,278 of our 34,289 Debian sources are in it.
   The dump was read as a stream and only 275,394 name rows were kept; their hash goes into the freeze.
 - Origins unknown to Repology are left out and counted. If a stratum runs out of eligible files, its real n is used.

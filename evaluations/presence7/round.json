@@ -1,0 +1,70 @@
+{
+ "name": "presence7",
+ "seed": "presence7-2026-12-23",
+ "arms": {
+  "new": "v3.25",
+  "old": "v3.18"
+ },
+ "key": {
+  "name": "alpine-devel@lists.alpinelinux.org-6165ee59.rsa.pub",
+  "sha256": "207e4696d3c05f7cb05966aee557307151f1f00217af4143c1bcaf33b8df733f"
+ },
+ "excluded_suffixes": [
+  "-dbg",
+  "-doc",
+  "-dev",
+  "-static"
+ ],
+ "harness": 20,
+ "test": 300,
+ "systems": [
+  "v4",
+  "v5",
+  "v5_pack_alone"
+ ],
+ "decision": {
+  "min_precision": "9/10",
+  "max_false": "3/20",
+  "arm": "new",
+  "system": "v5"
+ },
+ "code_files": [
+  "evaluations/presence7/alpine.py",
+  "evaluations/presence7/round.json",
+  "evaluations/presence7/PLAN.md",
+  "evaluations/presence7/PREREG_presence7.md",
+  "evaluations/openworld_round.py",
+  "evaluations/presence2/harness.py",
+  "evaluations/presence3/harness3.py",
+  "src/devsecops/openworld_presence.py",
+  "src/binsbom/openworld/data/go_background.bookworm-20261220T204557Z.xz",
+  "src/binsbom/openworld/core.py",
+  "src/binsbom/openworld/pack.py",
+  "src/binsbom/openworld/strindex.py",
+  "src/binsbom/openworld/debian.py",
+  "src/binsbom/openworld/corroborate.py",
+  "src/binsbom/openworld/strings.py",
+  "src/binsbom/openworld/elfread.py",
+  "src/binsbom/openworld/stream.py",
+  "src/binsbom/openworld/fetch.py",
+  "src/binsbom/openworld/spec.py",
+  "src/binsbom/openworld/engine.py",
+  "src/binsbom/openworld/gofile.py",
+  "src/binsbom/openworld/hosts.py",
+  "src/binsbom/openworld/selfname.py",
+  "src/binsbom/openworld/selfname2.py",
+  "src/binsbom/openworld/lexer.py",
+  "src/binsbom/openworld/lexer3.py",
+  "src/binsbom/openworld/propose.py",
+  "src/binsbom/openworld/propose2.py",
+  "src/binsbom/openworld/propose3.py"
+ ],
+ "work_files": [
+  "rows.tsv",
+  "openworld-pack.bin",
+  "index/v3.25.main.tar.gz",
+  "index/v3.25.community.tar.gz",
+  "index/v3.18.main.tar.gz",
+  "index/v3.18.community.tar.gz"
+ ]
+}

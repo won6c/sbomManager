@@ -1,4 +1,4 @@
-# Plan: does engine 5 hold outside Debian? Alpine test (presence7, rev2, needs approval)
+# Plan: does engine 5 hold outside Debian? Alpine test (presence7, rev2, approved 2026-12-23)
 
 **Question.** Index from Debian 12, files built by Alpine: other compiler flags, other libc (musl), other versions.
 (1) How often is the project named when Debian has it? (2) How often is a false name given when Debian does not have it?

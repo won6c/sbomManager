@@ -4,9 +4,10 @@ A static DevSecOps pipeline for the artifact that ships, not only its source tre
 (Syft, Grype, Semgrep, Gitleaks, Trivy) run from pinned images; this repository adds what they leave out:
 
 - **What is inside a binary with no package record.** `openworld_presence` names the project that built an ELF
-  file from the file's own strings and checks the name against that project's source. On 400 fresh Debian files:
-  57.5% named correctly [52.75, 62.00], 95.4% of the names given were right, and it says nothing when the
-  evidence is thin ([method and results](evaluations/presence5/RESULTS_presence5.md)).
+  file from the file's own strings and checks the name against that project's source. On 400 fresh Debian files,
+  with a table built from the same Debian release: 66.5% named correctly [61.75, 71.25], 97.8% of the names given
+  were right, and it says nothing when the evidence is thin
+  ([method and results](evaluations/presence6/RESULTS_presence6.md)).
 - **Whether the package database tells the truth.** `catalog --verify` compares installed files with the
   checksums their packages recorded, so a swapped library is reported.
 - **A gate that fails closed.** Every version carries where it came from; missing provenance blocks.
@@ -32,7 +33,7 @@ is around them, for the artifact that actually ships rather than the source tree
 |---|---|
 | `buildinfo` | for outputs this repository builds: the GNU ld map says which Debian static archives the linker took members from; `dpkg` names the source package and version (Debian 12, GNU ld 2.40 only). The record is written inside the build, so it is **self-reported and review-only**: it does not prove package or distro provenance, the map extent is not proof that the code is in the final file, and Grype matches on it are warnings that never change the gate. Attached to a shipped file only when the bytes are identical. A map that is truncated or names another output, a thin archive, or duplicate member names make the record `parse-ambiguous` (no component). Outputs listed in `BUILDINFO_EXPECT` are reported as `build record missing` when no record attaches, including when the Dockerfile has no `buildinfo` stage at all |
 | `presence` | static libraries inside ELF files that have no package record (binsbom), as CycloneDX components **with no version and no CVE**: binsbom's version results did not transfer to external builds (below). It runs on every ELF file, whether or not a build record exists (both findings are kept; a build record names the same library through a pre-registered source-package table), and it only knows the 12 libraries in its DB. A release read from a version string (library name or a registered alias and the release in one string, e.g. zlib's ` deflate 1.2.13 Copyright …`) is added as a property, never as the version: a distro build keeps the upstream string after backporting fixes (Debian's `1.2.13.dfsg-1+deb12u1` still says `1.2.13`), so matching CVEs on it would report fixed bugs |
-| `openworld_presence` | **no DB**: names what built an ELF file from what it says about itself (DT_SONAME, source paths, banners, copyright lines, error prefixes, user agents, words naming a Debian package), maps the name to a Debian source package by rule only, and accepts it only when the upstream source of that package contains other literals found in the file — never the strings that proposed the name. Same contract as `presence` (no version, kept away from Grype). Offline unless `--fetch` (HTTPS to Debian only, signed indexes, sha256-checked). In the pipeline it runs only with a prepared offline cache (`OPENWORLD_CACHE`, `OPENWORLD_SNAPSHOT`, `OPENWORLD_KEYRING`, optional `OPENWORLD_DF`); merge then adds its names without a version and records `openworld: assessed`, otherwise `not assessed`. Pre-registered measurements: [presence2](evaluations/presence2/RESULTS_presence2.md), [presence3](evaluations/presence3/RESULTS_presence3.md), [presence4](evaluations/presence4/RESULTS_presence4.md) |
+| `openworld_presence` | names what built an ELF file, with **no hand-made list**: from what the file says about itself (DT_SONAME, source paths, banners, copyright lines, error prefixes, user agents, words naming a Debian package), maps the name to a Debian source package by rule only, and accepts it only when the upstream source of that package contains other literals found in the file — never the strings that proposed the name. With the open-world pack (below) it also looks the file's strings up in a table generated from 21,079 Debian sources (engine 5). Same contract as `presence` (no version, kept away from Grype). Offline unless `--fetch` (HTTPS to Debian only, signed indexes, sha256-checked). In the pipeline it runs with `OPENWORLD_PACK`, or with a prepared offline cache (`OPENWORLD_CACHE`, `OPENWORLD_SNAPSHOT`, `OPENWORLD_KEYRING`, optional `OPENWORLD_DF`; engine 4); merge then adds its names without a version and records `openworld: assessed`, otherwise `not assessed`. Pre-registered measurements: [presence2](evaluations/presence2/RESULTS_presence2.md), [presence3](evaluations/presence3/RESULTS_presence3.md), [presence4](evaluations/presence4/RESULTS_presence4.md), [presence5](evaluations/presence5/RESULTS_presence5.md), [presence6](evaluations/presence6/RESULTS_presence6.md) |
 | `merge` | Syft SBOM + presence + build records; every version labelled with its provenance (package metadata / read from a binary / self-reported build record / unknown), always derived here: provenance labels already present in the input are dropped; every versioned component except presence findings and crypto assets goes to Grype |
 | `drift` | source SBOM vs shipped-image SBOM by exact PURL (version dropped only): static-linked, base OS, expected, artifact-only, source-only, version mismatch, unresolved. Never joins by name |
 | `gate` | Critical/High on package-metadata versions block, whatever the fix state; matches on versions read from a binary, from a self-reported build record, or of unknown provenance warn instead (an explicit list; any other or missing provenance keeps blocking). Reports lookup coverage in tiers (not assessed / coverage unknown / no match / matched), so that zero matches is not read as "no vulnerabilities" |
@@ -53,6 +54,23 @@ BUILDINFO_EXPECT=/usr/local/bin/helper \
   scripts/devsecops_pipeline.sh examples/static-c static-c:local out/sc presence-db.json.gz  # with a build record
 scripts/firmware_pipeline.sh openwrt.img.gz out/fw presence-db.json.gz               # firmware image
 ```
+
+### Open-world pack
+
+Engine 5 needs one file, `openworld-pack.bin` (186 MB, 104 MB as the release asset `openworld-pack.bin.xz`, sha256 in
+[ci/openworld-pack.sha256](ci/openworld-pack.sha256)). It holds hashes of string constants, not source text.
+
+```sh
+xz -dk openworld-pack.bin.xz
+python -m devsecops.openworld_presence dir:rootfs -o names.json --pack openworld-pack.bin    # engine 5, offline
+OPENWORLD_PACK=openworld-pack.bin scripts/devsecops_pipeline.sh demo devsecops-demo:local out/ presence-db.json.gz
+```
+
+- On 800 spent files it gives engine 5's measured decisions exactly (names, reasons, matched strings, weights;
+  `evaluations/pack_equivalence.py`), in 0.03 s per file instead of 0.68 s (median, Go files apart).
+- Go files need the source text, which the pack does not have: without `--cache` they are listed as `go-needs-source`,
+  not named (17 of the 800 files). Sources outside the pack are `not-indexed`.
+- Without a pack the command runs engine 4 and says so. `scripts/build_openworld_pack.py` rebuilds the file.
 
 ### Own implementations of what the third-party tools do (cross-checks, not the main path)
 
@@ -246,16 +264,16 @@ patch presence; [2604.21278](https://arxiv.org/abs/2604.21278) shows hidden depe
 variants making scanners and VEX handling disagree.
 
 **Outside the DB** (built): `openworld_presence` addresses the closed-world limit above without a language
-model and without sending strings anywhere — only a source package name and version are requested from
-Debian. A name is proposed from the file itself (engine 2: DT_SONAME, then five fixed rules, then any word
+model and without sending strings anywhere: with the pack nothing is requested, without it only a source package
+name and version from Debian. A name is proposed from the file itself (engine 2: DT_SONAME, then five fixed rules, then any word
 of its strings that names a Debian source package, minus words common in 2,000 background packages) and
 accepted only by a deterministic overlap with that package's upstream source that excludes the proposing
 strings. It is prior art-adjacent to RelicBOM, not a claim of being better.
 
-Three pre-registered runs, each once, on fresh Debian 12 amd64 ELF files with upstream sources from the same
+Five pre-registered runs, each once, on fresh Debian 12 amd64 ELF files with upstream sources from the same
 snapshot (same-snapshot condition; [presence2](evaluations/presence2/RESULTS_presence2.md),
 [presence3](evaluations/presence3/RESULTS_presence3.md), [presence4](evaluations/presence4/RESULTS_presence4.md),
-[presence5](evaluations/presence5/RESULTS_presence5.md)):
+[presence5](evaluations/presence5/RESULTS_presence5.md), [presence6](evaluations/presence6/RESULTS_presence6.md)):
 
 | | files | named | right | accuracy | precision |
 |---|---|---|---|---|---|
@@ -270,6 +288,8 @@ snapshot (same-snapshot condition; [presence2](evaluations/presence2/RESULTS_pre
 | **engine 3** (presence4 test3) | 400 | 204 | 190 | **47.50%** [42.50, 52.50] | **93.1%** |
 | engine 3 (presence5 test4) | 400 | 210 | 197 | 49.25% [44.50, 54.00] | 93.8% |
 | **engine 4** (presence5 test4) | 400 | 241 | 230 | **57.50%** [52.75, 62.00] | **95.4%** |
+| engine 4 (presence6 test5) | 400 | 215 | 203 | 50.75% [45.75, 55.75] | 94.4% |
+| **engine 5** (presence6 test5) | 400 | 272 | 266 | **66.50%** [61.75, 71.25] | **97.8%** |
 
 - Corroboration keeps the hits and removes most wrong names (engine 1: 51 wrong → 5 in presence2).
 - Engine 2 vs engine 1 on the same 400 files: **+25.25 pt accuracy [+21.00, +29.50]** at the same precision;
@@ -284,9 +304,14 @@ snapshot (same-snapshot condition; [presence2](evaluations/presence2/RESULTS_pre
 - Engine 4 adds the Go build path with Go string matching, a rule for small sources, and a short table of hosts a
   plugin must not be named after. On the same 400 fresh files it is +8.25 points over engine 3
   [+5.75, +11.00]; 33 files right only under engine 4, none only under engine 3. It is the
-  default of the `openworld_presence` command. It gives the measured decisions on all 500 dev4 and test4
+  default of the `openworld_presence` command without a pack. It gives the measured decisions on all 500 dev4 and test4
   files. Its Go string background ships as a 1 MB table (`scripts/build_go_background.py`).
-- Engines 2, 3 and 4 share one decision flow (`openworld/core.py`); re-deciding all 2,800 recorded rows of
+- Engine 5 adds a table of the string constants of every Debian source that ships a program or library: a source that
+  shares many rare strings with the file is proposed even when the file never names it. On the same 400 fresh files
+  it is **+15.75 points** over engine 4 [+12.25, +19.25]: 64 gained, 1 lost. With the true source hidden from it, it names
+  something in 7.25% of the files (engine 4: 7.50%; limit set beforehand: 15%). Table and files are from one
+  Debian snapshot; other distributions are not measured yet.
+- Engines 2 to 5 share one decision flow (`openworld/core.py`); re-deciding all 2,800 recorded rows of
   presence3/presence4 with it gives 0 differences (`evaluations/openworld_regression.py`). Each round's
   freeze check runs from its git tag (`scripts/verify_frozen.sh`, tags `presence2-frozen` …), since the
   main tree changes after a round.

@@ -1,0 +1,120 @@
+"""The pack gives what the literal sets give: matched strings, weight, |V|, residue; and it says what it lacks."""
+import array
+import json
+import random
+import sys
+from dataclasses import replace
+from fractions import Fraction
+
+import pytest
+
+from binsbom.openworld import core
+from binsbom.openworld import pack as P
+from binsbom.openworld.corroborate import Unavailable, df_key
+from binsbom.openworld.debian import Sources
+from binsbom.openworld.strindex import StringIndex, key
+from devsecops import openworld_presence as OP
+from test_openworld_read import make_elf
+
+TEXT = "\n\n".join(f"Package: {s}\nBinary: {b}\nVersion: 1-1" for s, b in
+                   (("openssl", "libssl3, libssl-dev, openssl"), ("expat", "libexpat1, expat"), ("curl", "curl"),
+                    ("native", "native"), ("later", "later")))
+D = core.V1_PARAMS.D
+
+
+def make(tmp_path, sets, df):
+    src = Sources(TEXT)
+    ix = StringIndex.build({n: (lambda v=v: {key(s) for s in v}) for n, v in sets.items()}, max_sources=1 << 16)
+    names = src.names()
+    got = {}
+    for s, lits in sets.items():
+        mine = {n for n, owners in src.by_name.items() if s in owners}
+        got[s] = P.count_without([x for x in lits if df.get(df_key(x), 0) <= D], s, P.tokens_of(mine))
+    rows = sorted((int.from_bytes(k, "big"), n) for k, n in df.items())
+    head = {"meta": {"snapshot": "T", "suite": "x"}, "D": D, "sources": names, "indexed": ix.sources,
+            "status": {"native": "no-orig"}, "generic": {},
+            "names": {n: sorted(names.index(s) for s in v) for n, v in src.by_name.items()},
+            "counts": {s: n for s, (n, _) in got.items()}, "exceptions": {s: e for s, (_, e) in got.items() if e}}
+    P.write(tmp_path / "p.bin", head, ix.keys, ix.ids, array.array("Q", [k for k, _ in rows]),
+            array.array("I", [n for _, n in rows]))
+    return src, P.Pack.load(tmp_path / "p.bin")
+
+
+def corpus(rng):
+    words = ["libssl3", "openssl", "LIBSSL-dev", "expat", "libexpat1", "curl", "error", "cannot", "read", "frame", "ssl3"]
+    line = lambda: " ".join(rng.choice(words) for _ in range(rng.randint(2, 4))).encode()        # noqa: E731
+    pool = list({s for s in (line() for _ in range(400)) if len(s) >= 8})
+    sets = {n: set(rng.sample(pool, rng.randint(3, 120))) for n in ("openssl", "expat", "curl")}
+    df = {df_key(s): rng.randint(2, 12) for s in rng.sample(pool, 60)}
+    file = {s: i for i, s in enumerate(rng.sample(pool, 80))}
+    file |= {b"prefix of " + s: 1000 + i for i, s in enumerate(rng.sample(pool, 30))}            # suffix matches
+    return sets, df, file
+
+
+@pytest.mark.parametrize("seed", range(25))
+def test_pack_equals_literal_sets(tmp_path, seed):
+    sets, df, file = corpus(random.Random(seed))
+    src, pack = make(tmp_path, sets, df)
+    f = core.Facts(file, "libssl3.so.3", ())
+    cfg = replace(core.ENGINES[5], params=core.Params(D, 2, Fraction(1)))
+
+    def lits(s):
+        if s not in sets:
+            raise Unavailable("no-orig" if s == "native" else "not-indexed", s)
+        return sets[s]
+    old = StringIndex.build({n: (lambda v=v: {key(s) for s in v}) for n, v in sets.items()})
+    a = core.decide(f, cfg, src, lits, df, {}, lits, None, old)
+    b = core.decide(f, cfg, pack.sources, pack.literals_for, pack.df, {}, lits, None, pack.index)
+    show = lambda d: (d.top_a, d.top_b, d.unconfirmed, d.abstain_b, d.residue,                    # noqa: E731
+                      [(c.candidate, c.status, c.matched, c.weight, len(c.v)) for c in d.checks])
+    assert a.checks and show(a) == show(b)
+
+
+def test_counts_use_neither_the_token_nor_the_source_name():
+    lits = [b"libssl3 is here", b"openssl is here", b"libssl3 and OpenSSL", b"nothing named"]
+    assert P.count_without(lits, "openssl", {"libssl3", "openssl"}) == (2, {"libssl3": 1})
+
+
+def test_tokens_are_all_that_map():
+    src = Sources(TEXT)
+    toks = P.tokens_of({"openssl", "libssl3", "libssl-dev"})
+    assert {"ssl3", "ssl-dev", "libopenssl"} <= toks and all("openssl" in src.map_token(t) for t in toks)
+
+
+def test_pack_says_what_it_lacks(tmp_path):
+    _, pack = make(tmp_path, {"expat": {b"some literal"}}, {})
+    for s, why in (("native", "no-orig"), ("later", "not-indexed")):
+        with pytest.raises(Unavailable) as e:
+            pack.literals_for(s)
+        assert e.value.reason == why
+    asked = []
+    OP.with_fallback(pack, lambda s: asked.append(s) or set())("later")
+    with pytest.raises(Unavailable):
+        OP.with_fallback(pack, asked.append)("native")
+    assert asked == ["later"]
+    (tmp_path / "bad.bin").write_bytes((tmp_path / "p.bin").read_bytes()[:-1])
+    with pytest.raises(ValueError):
+        P.Pack.load(tmp_path / "bad.bin")
+
+
+def test_cli_with_a_pack_needs_nothing_else(tmp_path, capsys):
+    lits = {f"a rare message number {i}".encode() for i in range(30)}
+    make(tmp_path, {"later": lits}, {})
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "x").write_bytes(make_elf(64, True, 62, [(".rodata", 1, 2, b"\0" + b"\0".join(sorted(lits)) + b"\0")]))
+    out = tmp_path / "o.json"
+    assert OP.main([f"dir:{tmp_path / 'bin'}", "-o", str(out), "--pack", str(tmp_path / "p.bin")]) == 0
+    r = json.loads(out.read_text())
+    assert [c["name"] for c in r["components"]] == ["later"] and r["params"]["engine"] == 5
+    assert r["params"]["fallback"] == "none"
+    for bad in (["--engine", "5"], ["--pack", "p", "--engine", "4"], [], ["--pack", "p", "--cache", str(tmp_path)],
+                ["--pack", str(tmp_path / "p.bin"), "-D", "10"]):
+        with pytest.raises(SystemExit):
+            OP.main(["dir:/x", "-o", str(out), *bad])
+
+
+@pytest.mark.skipif(sys.byteorder != "little", reason="format")
+def test_a_go_file_is_not_silently_dropped():
+    with pytest.raises(Unavailable) as e:
+        OP._no_go_literals("etcd")
+    assert e.value.reason == P.GO_FILE

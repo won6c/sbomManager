@@ -13,7 +13,7 @@ STEPS = {
     "secrets": "secret scanning without Gitleaks (issuer token formats + generic high-entropy rule)",
     "loadpath": "what the image's entry point loads (static ELF closure), per package; ordering only",
     "presence": "static libraries inside ELF files (binsbom presence DB)",
-    "openworld_presence": "what built each ELF, without a DB: own strings -> name -> upstream source check",
+    "openworld_presence": "what built each ELF: own strings -> name -> check against that project's source",
     "buildinfo": "self-reported build records (linker map + dpkg), review-only",
     "merge": "Syft SBOM + presence + build records -> artifact SBOM and the scanner's input",
     "drift": "source SBOM vs shipped artifact SBOM",

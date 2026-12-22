@@ -49,12 +49,20 @@ if [ -n "${BUILDINFO_EXPECT:-}" ] || [ -n "$(ls -A "$OUT/buildinfo")" ]; then
 fi
 
 OW_ARG=()
-# open-world presence (no DB): only with a prepared offline cache; never downloads here.
+# open-world presence: only with a pack or a prepared offline cache; never downloads here.
 # OPENWORLD_CACHE (dir with archive/, literals3/ and literals_go/), OPENWORLD_SNAPSHOT, OPENWORLD_KEYRING, optional OPENWORLD_DF.
-if [ -n "${OPENWORLD_CACHE:-}" ] && { [ -z "${OPENWORLD_SNAPSHOT:-}" ] || [ -z "${OPENWORLD_KEYRING:-}" ]; }; then
+# OPENWORLD_PACK (a pack file) runs engine 5 without any of them.
+if [ -n "${OPENWORLD_PACK:-}" ]; then
+  echo "[4c] open-world names (engine 5, pack, offline, no version)"
+  if $PY -m devsecops.openworld_presence "tar:$OUT/rootfs.tar" -o "$OUT/openworld.json" --pack "$OPENWORLD_PACK"; then
+    OW_ARG=(--openworld "$OUT/openworld.json")
+  else
+    echo "open-world failed: reported as not assessed"
+  fi
+elif [ -n "${OPENWORLD_CACHE:-}" ] && { [ -z "${OPENWORLD_SNAPSHOT:-}" ] || [ -z "${OPENWORLD_KEYRING:-}" ]; }; then
   echo "[4c] open-world skipped: OPENWORLD_CACHE needs OPENWORLD_SNAPSHOT and OPENWORLD_KEYRING (not assessed)"
 elif [ -n "${OPENWORLD_CACHE:-}" ]; then
-  echo "[4c] open-world names (engine 3, offline cache, no version)"
+  echo "[4c] open-world names (engine 4, offline cache, no version)"
   DF_ARG=(); [ -n "${OPENWORLD_DF:-}" ] && DF_ARG=(--df "$OPENWORLD_DF")
   if $PY -m devsecops.openworld_presence "tar:$OUT/rootfs.tar" -o "$OUT/openworld.json" \
        --snapshot "$OPENWORLD_SNAPSHOT" --keyring "$OPENWORLD_KEYRING" --cache "$OPENWORLD_CACHE" "${DF_ARG[@]}"; then

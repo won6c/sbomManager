@@ -1,7 +1,11 @@
-"""Open-world presence: name what built each ELF file without a fingerprint DB.
+"""Open-world presence: name what built each ELF file without a hand-made fingerprint DB.
 
 binsbom's fingerprint DB only finds the libraries it was built from (closed world).
-This step proposes a name from the file itself. Engine 4 (default) is engine 3 plus: for a Go binary, the
+This step proposes a name from the file itself, and with a pack also from a table of strings generated from every
+Debian source that ships a program or library. Engine 5 (default with `--pack`) is engine 4 plus that table: a source
+that shares many rare strings with the file is proposed too, and a name found in a string must explain at least 5% of
+the file's telling strings. The pack holds hashes only and needs no network (binsbom.openworld.pack); for Go files and
+sources outside it, give `--cache` as well. Engine 4 (default without a pack) is engine 3 plus: for a Go binary, the
 build path in `.go.buildinfo`, checked against Go literals; a rule that accepts small sources on a share
 of their literals; and a short table of hosts and frameworks a plugin is not named after. Engine 3: first the name a language
 runtime requires a loadable module to export (`R_init_<pkg>`, `PyInit_<mod>`, `Init_<name>`,
@@ -25,18 +29,19 @@ from __future__ import annotations
 
 import argparse
 import array
-import bisect
+import sys
 from collections.abc import Mapping
 from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
 
 from binsbom.openworld import core
-from binsbom.openworld.corroborate import Params
+from binsbom.openworld.corroborate import Params, Unavailable
 from binsbom.openworld.debian import Sources
 from binsbom.openworld.engine import UpstreamLiterals, identify_bytes
 from binsbom.openworld.fetch import Archive, FetchError
 from binsbom.openworld.gofile import GoBackground, UpstreamLiteralsGo
+from binsbom.openworld.pack import GO_FILE, Background, Pack
 from binsbom.openworld.propose2 import Settings, identify_bytes_v2
 from binsbom.openworld.propose3 import TIES3, Settings3, UpstreamLiterals3, identify_bytes_v3
 from binsbom.source import open_source
@@ -55,6 +60,7 @@ DEFAULT_V2 = Settings(DEFAULT, G=10, N=10, tie="weight")
 DEFAULT_V3 = Settings3(DEFAULT_V2, tie="weight", veto=False)
 # Engine 4: core.ENGINES[4]; presence5 selected the small-source ratio on its dev4 and measured the engine
 # once on test4 (evaluations/presence5/RESULTS_presence5.md).
+# Engine 5: core.ENGINES[5], measured once on test5 (evaluations/presence6/RESULTS_presence6.md).
 DATA = Path(__file__).resolve().parents[1] / "binsbom" / "openworld" / "data"
 GENERIC = DATA / "generic_words.bookworm-20261220T204557Z.tsv"
 GO_BACKGROUND = DATA / "go_background.bookworm-20261220T204557Z.xz"
@@ -73,28 +79,32 @@ class _Offline:
         raise FetchError("download-failed", "offline: rerun with --fetch to download " + url)
 
 
-class DfFile(Mapping):
+class DfFile(Background):
     """The background table written by evaluations/presence2/harness.py (keys u64, counts u32)."""
 
     def __init__(self, path: Path):
         raw = path.read_bytes()
         n = len(raw) // 12
-        self._k, self._c = array.array("Q"), array.array("I")
-        self._k.frombytes(raw[:8 * n])
-        self._c.frombytes(raw[8 * n:])
+        keys, counts = array.array("Q"), array.array("I")
+        keys.frombytes(raw[:8 * n])
+        counts.frombytes(raw[8 * n:])
+        super().__init__(keys, counts)
 
-    def __getitem__(self, key: bytes) -> int:
-        x = int.from_bytes(key, "big")
-        i = bisect.bisect_left(self._k, x)
-        if i < len(self._k) and self._k[i] == x:
-            return self._c[i]
-        raise KeyError(key)
 
-    def __iter__(self):
-        return (x.to_bytes(8, "big") for x in self._k)
+def with_fallback(pack: Pack, other=None):
+    """The pack's provider; a source outside the pack goes to `other` when there is one."""
+    def literals_for(source: str):
+        try:
+            return pack.literals_for(source)
+        except Unavailable as e:
+            if other is None or e.reason != "not-indexed":
+                raise
+        return other(source)
+    return literals_for
 
-    def __len__(self) -> int:
-        return len(self._k)
+
+def _no_go_literals(source: str):
+    raise Unavailable(GO_FILE, source)
 
 
 def _why(c) -> str:
@@ -136,8 +146,8 @@ def component(path: str, sha256: str, d) -> dict:
 def scan(source: str, sources: Sources, literals_for, df: Mapping, params: Params,
          v2: Settings | None = None, generic: Mapping[str, int] | None = None,
          v3: Settings3 | None = None, v4: core.Config | None = None,
-         go_literals_for=None, go_bg: GoBackground | None = None) -> dict:
-    """Engine 4 with `v4` (it also needs the Go provider and background), else engine 3 with `v3` if given, else engine 2 with `v2`, else engine 1 (`params`). Engines 3 and
+         go_literals_for=None, go_bg: GoBackground | None = None, index=None) -> dict:
+    """Engine 4 or 5 with `v4` (it also needs the Go provider and background, engine 5 the string index), else engine 3 with `v3` if given, else engine 2 with `v2`, else engine 1 (`params`). Engines 3 and
     4 expect `literals_for` to read the v3 source languages (UpstreamLiterals3)."""
     out = {"components": [], "abstained": [], "elf_files_scanned": 0}
     with open_source(source) as res:
@@ -146,7 +156,7 @@ def scan(source: str, sources: Sources, literals_for, df: Mapping, params: Param
             data = f.read()
             if v4 is not None:
                 d = core.identify(data, v4, sources, literals_for, df, generic or {},
-                                  go_literals_for=go_literals_for, go_bg=go_bg)
+                                  go_literals_for=go_literals_for, go_bg=go_bg, index=index)
             elif v3 is not None:
                 d = identify_bytes_v3(data, sources, literals_for, df, generic or {}, v3)
             elif v2 is not None:
@@ -165,37 +175,65 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="devsecops.openworld_presence")
     ap.add_argument("source", help="dir:PATH | tar:PATH | file:PATH")
     ap.add_argument("-o", "--out", required=True)
-    ap.add_argument("--snapshot", required=True, help="snapshot.debian.org timestamp, e.g. 20261220T204557Z")
+    ap.add_argument("--pack", type=Path, help="open-world pack: engine 5, offline (README, Open-world pack)")
+    ap.add_argument("--snapshot", help="snapshot.debian.org timestamp, e.g. 20261220T204557Z")
     ap.add_argument("--suite", default="bookworm")
-    ap.add_argument("--keyring", required=True, type=Path, help="debian-archive-keyring.gpg")
-    ap.add_argument("--cache", required=True, type=Path, help="indexes and literal sets")
+    ap.add_argument("--keyring", type=Path, help="debian-archive-keyring.gpg")
+    ap.add_argument("--cache", type=Path, help="indexes and literal sets; needed without --pack, with --snapshot and --keyring")
     ap.add_argument("--df", type=Path, help="background table (df.bin); without it every string weighs 1")
     ap.add_argument("--fetch", action="store_true", help="allow HTTPS downloads from Debian")
     ap.add_argument("-D", type=int, default=DEFAULT.D)
     ap.add_argument("-k", type=int, default=DEFAULT.k)
     ap.add_argument("--theta", default=str(DEFAULT.theta))
-    ap.add_argument("--engine", type=int, choices=[1, 2, 3, 4], default=4)
-    ap.add_argument("--generic", type=Path, default=GENERIC, help="engines 2 to 4: generic-word table")
-    ap.add_argument("--go-background", type=Path, default=GO_BACKGROUND, help="engine 4: Go string background")
+    ap.add_argument("--engine", type=int, choices=[1, 2, 3, 4, 5], help="default: 5 with --pack, else 4")
+    ap.add_argument("--generic", type=Path, default=GENERIC, help="engines 2 to 4: generic-word table (engine 5: the pack's)")
+    ap.add_argument("--go-background", type=Path, default=GO_BACKGROUND, help="engines 4 and 5: Go string background")
     ap.add_argument("-G", type=int, default=DEFAULT_V2.G)
     ap.add_argument("-N", type=int, default=DEFAULT_V2.N)
-    ap.add_argument("--tie", choices=list(TIES3), default=DEFAULT_V3.tie, help="ratio: engines 3 and 4 only")
+    ap.add_argument("--tie", choices=list(TIES3), default=DEFAULT_V3.tie, help="ratio: engines 3 and up only")
     ap.add_argument("--veto", action=argparse.BooleanOptionalAction, default=DEFAULT_V3.veto,
-                    help="engines 3 and 4: abstain when a declared self-name is rejected")
+                    help="engines 3 and up: abstain when a declared self-name is rejected")
     a = ap.parse_args(argv)
+    a.engine = a.engine or (5 if a.pack else 4)
+    if (a.engine == 5) != bool(a.pack):
+        ap.error("--engine 5 and --pack go together")
+    if (a.cache or not a.pack) and not (a.cache and a.snapshot and a.keyring):
+        ap.error("--cache, --snapshot and --keyring are needed together" + ("" if a.pack else " (or give --pack)"))
+    if a.pack and a.df:
+        ap.error("--df is part of the pack")
     if a.tie == "ratio" and a.engine < 3:
-        ap.error("--tie ratio needs --engine 3 or 4")
+        ap.error("--tie ratio needs --engine 3 or higher")
     if a.veto and a.engine < 3:
-        ap.error("--veto needs --engine 3 or 4")
+        ap.error("--veto needs --engine 3 or higher")
     kw = {} if a.fetch else {"opener": _Offline(), "retries": 0}
-    archive = Archive(a.snapshot, a.suite, a.keyring, a.cache / "archive", **kw)
-    sources = Sources(archive.index("main/source/Sources.xz"))
+    p = Params(a.D, a.k, Fraction(a.theta))
+    up = None
+    if a.cache:
+        archive = Archive(a.snapshot, a.suite, a.keyring, a.cache / "archive", **kw)
+        sources = Sources(archive.index("main/source/Sources.xz"))
+    if a.engine == 5:
+        pack = Pack.load(a.pack)
+        if a.D != pack.D:
+            ap.error(f"the pack fixes -D {pack.D}")
+        if a.cache and (a.snapshot, a.suite) != (pack.meta["snapshot"], pack.meta["suite"]):
+            ap.error(f"the pack was built from {pack.meta['suite']} {pack.meta['snapshot']}")
+        up = UpstreamLiterals3(archive, sources, cache_dir=a.cache / "literals3") if a.cache else None
+        go = UpstreamLiteralsGo(archive, sources, cache_dir=a.cache / "literals_go") if a.cache else _no_go_literals
+        cfg = replace(core.ENGINES[5], params=p, G=a.G, N=a.N, tie=a.tie, veto=a.veto)
+        r = scan(a.source, pack.sources, with_fallback(pack, up), pack.df, p, None, pack.generic, None, cfg,
+                 go_literals_for=go, go_bg=GoBackground.load(a.go_background), index=pack.index)
+        params = {"engine": 5, "D": a.D, "k": a.k, "theta": a.theta, "G": a.G, "N": a.N, "tie": a.tie, "veto": a.veto,
+                  "pack": pack.meta, "fallback": "none" if not a.cache else "fetch" if a.fetch else "cache"}
+        write_json(a.out, {"source": a.source, "snapshot": pack.meta["snapshot"], "suite": pack.meta["suite"],
+                           "params": params, **r})
+        return 0
+    if a.engine == 4:
+        print("openworld_presence: engine 4 (no --pack: fewer names, see README)", file=sys.stderr)
     if a.engine >= 3:
         up = UpstreamLiterals3(archive, sources, cache_dir=a.cache / "literals3")
     else:
         up = UpstreamLiterals(archive, sources, cache_dir=a.cache / "literals")
     df = DfFile(a.df) if a.df else {}
-    p = Params(a.D, a.k, Fraction(a.theta))
     v2 = Settings(p, a.G, a.N, a.tie) if a.engine >= 2 else None
     v3 = Settings3(v2, a.tie, a.veto) if a.engine == 3 else None
     v4, go = None, {}

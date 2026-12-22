@@ -53,7 +53,24 @@ class Orig:
     files: tuple[tuple[str, int, str], ...]    # (sha256, size, name)
 
 
-class Sources:
+class NameMap:
+    """Lower-case package name -> the sources it belongs to."""
+
+    def __init__(self, by_name: dict[str, set[str]]):
+        self.by_name = by_name
+
+    def map_token(self, token: str) -> set[str]:
+        t = token.lower()
+        forms = {t, "lib" + t}
+        if t.startswith("lib") and len(t) > 3:
+            forms.add(t[3:])
+        out: set[str] = set()
+        for f in forms:
+            out |= self.by_name.get(f, set())
+        return out
+
+
+class Sources(NameMap):
     """A `Sources` index: every source package, and the token map."""
 
     def __init__(self, text: str):
@@ -69,23 +86,13 @@ class Sources:
                 b = b.strip()
                 if b:
                     names[b.lower()].add(src)
-        self._names = dict(names)
+        super().__init__(dict(names))
 
     def __contains__(self, source: str) -> bool:
         return source in self.entries
 
     def names(self) -> list[str]:
         return sorted(self.entries)
-
-    def map_token(self, token: str) -> set[str]:
-        t = token.lower()
-        forms = {t, "lib" + t}
-        if t.startswith("lib") and len(t) > 3:
-            forms.add(t[3:])
-        out: set[str] = set()
-        for f in forms:
-            out |= self._names.get(f, set())
-        return out
 
     def orig(self, source: str) -> Orig | None:
         """Upstream tarball(s) of the highest version (dpkg order) of `source`; None for a

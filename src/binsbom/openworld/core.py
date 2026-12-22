@@ -35,6 +35,7 @@ from .debian import Sources
 from .propose import PRIORITY, fired
 from .propose2 import Candidate2, _base_tokens, words
 from .selfname import soname, soname_tokens
+from .pack import HashedLiterals, HashedV, suffix_residue
 from .gofile import GoBackground, buildinfo_path, go_tokens, is_go, search_space
 from .selfname2 import exports, imports, loader_tokens
 from .strings import Index, strings_of
@@ -238,7 +239,10 @@ def decide(f: Facts, cfg: Config, sources: Sources, literals_for: Callable[[str]
         if go_file:
             ch = corroborate_go(c, lits, f.blob, removed, go_bg, cfg.params)
         else:
-            ch = corroborate(c, lits, target, removed, df, cfg.params)
+            if isinstance(lits, HashedLiterals):
+                ch = lits.corroborate(c, target, removed, df, cfg.params)
+            else:
+                ch = corroborate(c, lits, target, removed, df, cfg.params)
             if cfg.ratio and c.rule != "index" and ch.status == "not-corroborated" and 0 < len(ch.v) <= RATIO_VMAX:
                 m, r = cfg.ratio
                 if len(ch.matched) >= m and Fraction(len(ch.matched), len(ch.v)) >= r:
@@ -289,7 +293,10 @@ def decide(f: Facts, cfg: Config, sources: Sources, literals_for: Callable[[str]
             best = max(accepted, key=lambda ch: (ch.weight, -rank[ch.candidate.source]))
         d.top_b = best.candidate.source
         d.unconfirmed = [ch.candidate.source for ch in accepted if ch is not best] + held + deps
-        d.residue = None if go_file else target.residue(set(best.v) | removed)
+        if isinstance(best.v, HashedV):
+            d.residue = suffix_residue(target, lambda s: s in removed or s in best.v)
+        else:
+            d.residue = None if go_file else target.residue(set(best.v) | removed)
     else:
         statuses = {ch.status for ch in d.checks}
         d.abstain_b = "not-corroborated" if "not-corroborated" in statuses else sorted(statuses)[0]

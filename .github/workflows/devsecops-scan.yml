@@ -61,6 +61,19 @@ jobs:
           (cd "$RUNNER_TEMP" && sha256sum -c "$GITHUB_WORKSPACE/.trusted/ci/presence-db.sha256")
           gunzip "$RUNNER_TEMP/presence-db.json.gz"
 
+      # A missing asset leaves open-world names "not assessed"; a wrong one stops the job.
+      - name: open-world pack (release asset, checked against the base commit's sha256)
+        env:
+          URL: ${{ github.server_url }}/${{ github.repository }}/releases/download/openworld-pack-v1/openworld-pack.bin.xz
+        run: |
+          if [ -f .trusted/ci/openworld-pack.sha256 ] && curl -fsSL -o "$RUNNER_TEMP/openworld-pack.bin.xz" "$URL"; then
+            (cd "$RUNNER_TEMP" && sha256sum -c "$GITHUB_WORKSPACE/.trusted/ci/openworld-pack.sha256")
+            xz -d "$RUNNER_TEMP/openworld-pack.bin.xz"
+            echo "OPENWORLD_PACK=$RUNNER_TEMP/openworld-pack.bin" >> "$GITHUB_ENV"
+          else
+            echo "::warning::open-world pack not available: names from strings are not assessed"
+          fi
+
       - name: analyzer plugins (semgrep, gitleaks, trivy config)
         run: |
           PYTHONPATH=.trusted/src python -m devsecops.plugins --config .trusted/ci/plugins.json \

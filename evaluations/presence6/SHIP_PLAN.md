@@ -1,4 +1,4 @@
-# Plan: ship engine 5 as the default (rev2, needs approval)
+# Plan: ship engine 5 as the default (rev2, approved 2026-12-23)
 
 **Problem.** The index alone is not enough offline. `decide` corroborates every candidate against its upstream literals
 (`literals3`, 166 MB), needs the background table (`df.bin`) and the package map (`Sources.xz`). Today a user must
@@ -39,3 +39,11 @@ their condition (same snapshot). User uploads the release asset; Claude prepares
   their union. Binary package names are named explicitly as tokens.
 - |V| is compared in the acceptance test: an error there might not flip an answer on these 800 files.
 - Not taken: stored literal lengths for the residue. Trying every suffix gives the same result, for the winner only.
+
+## Result (2026-12-23): accepted
+
+- 800 spent files, pack with the cache as fallback against the literal sets: **0 files with a difference** in any field;
+  no literal set was missing. 544 right (278 on test4, 266 on test5), as measured.
+- Pack alone: 527 right; 17 answers change, all Go files that now go unnamed. No wrong name appears.
+- Median time per file, Go apart: 0.68 s with literal sets, 0.03 s with the pack. 186 MB (mapped), 104 MB as xz.
+- Rebuilding gives the same bytes. The estimate in the plan was 175 / 105 MB.

@@ -84,3 +84,13 @@ test after it and a measured false-naming rate.
   download), then move the work directory off C:.
 - **Time limit:** the application is due 2027-01-09. If the index is not built and probed by 2026-12-30, the round is
   dropped and engine 4 stays.
+
+## Pilot (2026-12-22, 300 random sources)
+
+299 built, 1 over 200 MB left out, 0 failed: 516 MB downloaded, 151 s with 8 processes, mean 769 literals per
+source (111 sources have none). Projected full build: about 2 h; keys 0.13 GB, literals 0.2 GB. Host disk use
+changed by 2 MB. It fits, so the full build runs with the 32 sources over 200 MB left out and tarballs
+kept in memory.
+
+Change to section 3: the index holds lexer3 literals only. A Go file's strings are not separated, so they cannot
+be looked up one by one, and engine 4 already reads the build path.

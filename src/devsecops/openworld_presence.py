@@ -16,6 +16,9 @@ a background of 2,000 popular packages; engine 1: the five rules only — maps i
 source package by rule, then checks that the upstream source of that package contains other literals
 found in the file — never the strings that named it. See src/binsbom/openworld/.
 
+Engine 5's names are components only on a system whose os-release says `ID=debian`; elsewhere they are listed as
+`similar` (measured on Alpine: evaluations/presence7/RESULTS_presence7.md).
+
 Output components follow presence.py: `devsecops:origin = binsbom-presence` (kept away
 from version matching by merge.py), no version, `devsecops:match_method = open-world`.
 Only the corroborated top-1 is a component; other corroborated names are listed as
@@ -143,6 +146,27 @@ def component(path: str, sha256: str, d) -> dict:
     }
 
 
+def os_id(res) -> str | None:
+    """`ID` of the source's os-release file (lower case); None when there is none."""
+    for p in ("/etc/os-release", "/usr/lib/os-release"):
+        real = res.resolve(p)
+        if real:
+            for line in res.by_path(real).read().decode("utf-8", "replace").splitlines():
+                if line.startswith("ID="):
+                    return line[3:].strip().strip("\"'").lower() or None
+    return None
+
+
+def hints_outside_debian(r: dict) -> dict:
+    """Engine 5's names as "similar to" hints, not components, unless the system says it is Debian. Decided by
+    presence7: of 300 Alpine files whose project Debian does not have, 17.7% got a name; the limit was 15%."""
+    if r["os_id"] == "debian":
+        return {**r, "similar": []}
+    hint = lambda c: {"path": c["evidence"]["occurrences"][0]["location"], "similar_to": c["name"],                # noqa: E731
+                      "why": c["evidence"]["identity"][0]["methods"][0]["value"]}
+    return {**r, "components": [], "similar": [hint(c) for c in r["components"]]}
+
+
 def scan(source: str, sources: Sources, literals_for, df: Mapping, params: Params,
          v2: Settings | None = None, generic: Mapping[str, int] | None = None,
          v3: Settings3 | None = None, v4: core.Config | None = None,
@@ -151,6 +175,7 @@ def scan(source: str, sources: Sources, literals_for, df: Mapping, params: Param
     4 expect `literals_for` to read the v3 source languages (UpstreamLiterals3)."""
     out = {"components": [], "abstained": [], "elf_files_scanned": 0}
     with open_source(source) as res:
+        out["os_id"] = os_id(res)
         for f in res.elf_files():
             out["elf_files_scanned"] += 1
             data = f.read()
@@ -225,7 +250,7 @@ def main(argv=None) -> int:
         params = {"engine": 5, "D": a.D, "k": a.k, "theta": a.theta, "G": a.G, "N": a.N, "tie": a.tie, "veto": a.veto,
                   "pack": pack.meta, "fallback": "none" if not a.cache else "fetch" if a.fetch else "cache"}
         write_json(a.out, {"source": a.source, "snapshot": pack.meta["snapshot"], "suite": pack.meta["suite"],
-                           "params": params, **r})
+                           "params": params, **hints_outside_debian(r)})
         return 0
     if a.engine == 4:
         print("openworld_presence: engine 4 (no --pack: fewer names, see README)", file=sys.stderr)

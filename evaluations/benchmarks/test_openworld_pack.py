@@ -100,12 +100,23 @@ def test_pack_says_what_it_lacks(tmp_path):
 def test_cli_with_a_pack_needs_nothing_else(tmp_path, capsys):
     lits = {f"a rare message number {i}".encode() for i in range(30)}
     make(tmp_path, {"later": lits}, {})
-    (tmp_path / "bin").mkdir()
-    (tmp_path / "bin" / "x").write_bytes(make_elf(64, True, 62, [(".rodata", 1, 2, b"\0" + b"\0".join(sorted(lits)) + b"\0")]))
+    root = tmp_path / "root"
+    (root / "bin").mkdir(parents=True)
+    (root / "etc").mkdir()
+    (root / "usr" / "lib").mkdir(parents=True)
+    (root / "etc" / "os-release").symlink_to("../usr/lib/os-release")
+    (root / "bin" / "x").write_bytes(make_elf(64, True, 62, [(".rodata", 1, 2, b"\0" + b"\0".join(sorted(lits)) + b"\0")]))
     out = tmp_path / "o.json"
-    assert OP.main([f"dir:{tmp_path / 'bin'}", "-o", str(out), "--pack", str(tmp_path / "p.bin")]) == 0
-    r = json.loads(out.read_text())
-    assert [c["name"] for c in r["components"]] == ["later"] and r["params"]["engine"] == 5
+
+    def run(release):
+        (root / "usr" / "lib" / "os-release").write_text(release)
+        assert OP.main([f"dir:{root}", "-o", str(out), "--pack", str(tmp_path / "p.bin")]) == 0
+        return json.loads(out.read_text())
+    for release in ('ID="alpine"\n', "ID_LIKE=debian\nID=ubuntu\n", ""):              # a hint, not a component
+        r = run(release)
+        assert r["components"] == [] and [(h["path"], h["similar_to"]) for h in r["similar"]] == [("/bin/x", "later")]
+    r = run("NAME=x\nID=debian\n")
+    assert [c["name"] for c in r["components"]] == ["later"] and r["params"]["engine"] == 5 and r["similar"] == []
     assert r["params"]["fallback"] == "none"
     for bad in (["--engine", "5"], ["--pack", "p", "--engine", "4"], [], ["--pack", "p", "--cache", str(tmp_path)],
                 ["--pack", str(tmp_path / "p.bin"), "-D", "10"]):

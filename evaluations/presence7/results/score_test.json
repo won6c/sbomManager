@@ -1,0 +1,1417 @@
+{
+ "new": {
+  "n": {
+   "A": 300,
+   "B": 300
+  },
+  "A_truth_in_pack": 284,
+  "go_files": {
+   "A": 5,
+   "B": 36
+  },
+  "v4": {
+   "A": {
+    "accuracy": {
+     "point": 0.46,
+     "ci95": [
+      0.4033333333333333,
+      0.5166666666666667
+     ]
+    },
+    "precision": {
+     "point": 0.965034965034965,
+     "ci95": [
+      0.9333333333333333,
+      0.9928057553956835
+     ]
+    },
+    "coverage": {
+     "point": 0.4766666666666667,
+     "ci95": [
+      0.42,
+      0.5333333333333333
+     ]
+    },
+    "right": 138,
+    "named": 143,
+    "right_by_proposer": {
+     "loader-perl": 8,
+     "soname": 35,
+     "banner": 10,
+     "word": 55,
+     "copyright": 7,
+     "go-path": 2,
+     "source-path": 8,
+     "error-prefix": 9,
+     "user-agent": 2,
+     "loader-python": 1,
+     "loader-ruby": 1
+    },
+    "wrong": [
+     [
+      "gnome-contacts",
+      "evolution-data-server",
+      [
+       "gnome-contacts"
+      ]
+     ],
+     [
+      "vulkan-validation-layers",
+      "vulkan-loader",
+      [
+       "vulkan-validationlayers"
+      ]
+     ],
+     [
+      "glib",
+      "dbus",
+      [
+       "glib2.0"
+      ]
+     ],
+     [
+      "flatpak",
+      "ostree",
+      [
+       "flatpak"
+      ]
+     ],
+     [
+      "make",
+      "remake",
+      [
+       "make-dfsg",
+       "make-doc-non-dfsg"
+      ]
+     ]
+    ],
+    "abstain": {
+     "not-corroborated": 65,
+     "unmapped": 42,
+     "host-excluded": 3,
+     "no-proposal": 44,
+     "go-dependency-only": 2,
+     "cap-exceeded": 1
+    }
+   },
+   "B": {
+    "n": 300,
+    "count": 42,
+    "share": 0.14,
+    "ci95": [
+     0.10333333333333333,
+     0.18333333333333332
+    ],
+    "names": [
+     [
+      "libupnpp",
+      "minidlna"
+     ],
+     [
+      "borogove-sdk",
+      "pcre2"
+     ],
+     [
+      "inputplumber",
+      "libyaml"
+     ],
+     [
+      "ruby-racc",
+      "racc"
+     ],
+     [
+      "pop-launcher",
+      "mimalloc"
+     ],
+     [
+      "chatty",
+      "chatty"
+     ],
+     [
+      "krita-kseexpr",
+      "kseexpr"
+     ],
+     [
+      "ofono-phonesim",
+      "ofono"
+     ],
+     [
+      "nsjail",
+      "audit"
+     ],
+     [
+      "cosmic-settings",
+      "renderdoc"
+     ],
+     [
+      "zola",
+      "libyaml"
+     ],
+     [
+      "pinentry-ui",
+      "pinentry"
+     ],
+     [
+      "open-lldp",
+      "lldpad"
+     ],
+     [
+      "headlines",
+      "websocketpp"
+     ],
+     [
+      "py3-curl",
+      "pycurl"
+     ],
+     [
+      "py3-pendulum",
+      "pendulum"
+     ],
+     [
+      "ormolu",
+      "ghc"
+     ],
+     [
+      "cabal-stage0",
+      "ghc"
+     ],
+     [
+      "sngtc_client",
+      "gsoap"
+     ],
+     [
+      "koka",
+      "mimalloc"
+     ],
+     [
+      "lighthouse",
+      "jemalloc"
+     ],
+     [
+      "swaylock-effects",
+      "swaylock"
+     ],
+     [
+      "networkmanager-openconnect",
+      "network-manager-openconnect"
+     ],
+     [
+      "shfmt",
+      "golang-mvdan-sh"
+     ],
+     [
+      "py3-protobuf",
+      "protobuf"
+     ],
+     [
+      "jql",
+      "mimalloc"
+     ],
+     [
+      "arturo",
+      "md4c"
+     ],
+     [
+      "aws-c-mqtt",
+      "libwebsockets"
+     ],
+     [
+      "lem",
+      "sbcl"
+     ],
+     [
+      "gleam",
+      "erlang"
+     ],
+     [
+      "cosmic-initial-setup",
+      "renderdoc"
+     ],
+     [
+      "php85-pecl-protobuf",
+      "protobuf"
+     ],
+     [
+      "nickel",
+      "tree-sitter"
+     ],
+     [
+      "py3-mpi4py",
+      "mpi4py"
+     ],
+     [
+      "jftui",
+      "mpv"
+     ],
+     [
+      "gtk4-layer-shell",
+      "gtk-layer-shell"
+     ],
+     [
+      "libretro-dosbox",
+      "dosbox"
+     ],
+     [
+      "rocksdb7",
+      "rocksdb"
+     ],
+     [
+      "py3-libselinux",
+      "libsepol"
+     ],
+     [
+      "chatterino2",
+      "libcommuni"
+     ],
+     [
+      "audiotube",
+      "pybind11"
+     ],
+     [
+      "cassandra-cpp-driver",
+      "http-parser"
+     ]
+    ]
+   },
+   "failures": []
+  },
+  "v5": {
+   "A": {
+    "accuracy": {
+     "point": 0.58,
+     "ci95": [
+      0.5233333333333333,
+      0.6366666666666667
+     ]
+    },
+    "precision": {
+     "point": 0.9942857142857143,
+     "ci95": [
+      0.9783783783783784,
+      1.0
+     ]
+    },
+    "coverage": {
+     "point": 0.5833333333333334,
+     "ci95": [
+      0.5266666666666666,
+      0.64
+     ]
+    },
+    "right": 174,
+    "named": 175,
+    "right_by_proposer": {
+     "loader-perl": 8,
+     "soname": 35,
+     "index": 41,
+     "banner": 9,
+     "word": 54,
+     "copyright": 4,
+     "go-path": 2,
+     "source-path": 8,
+     "error-prefix": 9,
+     "user-agent": 2,
+     "loader-python": 1,
+     "loader-ruby": 1
+    },
+    "wrong": [
+     [
+      "make",
+      "remake",
+      [
+       "make-dfsg",
+       "make-doc-non-dfsg"
+      ]
+     ]
+    ],
+    "abstain": {
+     "not-corroborated": 106,
+     "host-excluded": 3,
+     "go-dependency-only": 2,
+     "no-proposal": 11,
+     "unmapped": 3
+    }
+   },
+   "B": {
+    "n": 300,
+    "count": 53,
+    "share": 0.17666666666666667,
+    "ci95": [
+     0.13333333333333333,
+     0.22333333333333333
+    ],
+    "names": [
+     [
+      "wayback",
+      "xorg-server"
+     ],
+     [
+      "java-jffi",
+      "jffi"
+     ],
+     [
+      "lua-rex",
+      "lua-rexlib"
+     ],
+     [
+      "inputplumber",
+      "libyaml"
+     ],
+     [
+      "ruby-racc",
+      "racc"
+     ],
+     [
+      "py3-lxc",
+      "python3-lxc"
+     ],
+     [
+      "sipp",
+      "sip-tester"
+     ],
+     [
+      "iceauth",
+      "xauth"
+     ],
+     [
+      "chatty",
+      "chatty"
+     ],
+     [
+      "krita-kseexpr",
+      "kseexpr"
+     ],
+     [
+      "odbc-cpp-wrapper",
+      "qgis"
+     ],
+     [
+      "ofono-phonesim",
+      "ofono"
+     ],
+     [
+      "nsjail",
+      "audit"
+     ],
+     [
+      "cosmic-settings",
+      "renderdoc"
+     ],
+     [
+      "ocaml-labltk",
+      "labltk"
+     ],
+     [
+      "pinentry-ui",
+      "pinentry"
+     ],
+     [
+      "open-lldp",
+      "lldpad"
+     ],
+     [
+      "heimdall",
+      "heimdall-flash"
+     ],
+     [
+      "headlines",
+      "websocketpp"
+     ],
+     [
+      "aws-c-auth",
+      "aws-crt-python"
+     ],
+     [
+      "jellyfin-ffmpeg",
+      "ffmpeg"
+     ],
+     [
+      "py3-zope-proxy",
+      "zope.proxy"
+     ],
+     [
+      "libido3",
+      "ayatana-ido"
+     ],
+     [
+      "py3-curl",
+      "pycurl"
+     ],
+     [
+      "py3-pendulum",
+      "pendulum"
+     ],
+     [
+      "ormolu",
+      "ghc"
+     ],
+     [
+      "cabal-stage0",
+      "ghc"
+     ],
+     [
+      "py3-cffsubr",
+      "afdko"
+     ],
+     [
+      "sngtc_client",
+      "gsoap"
+     ],
+     [
+      "koka",
+      "mimalloc"
+     ],
+     [
+      "ruby-debug",
+      "ruby3.1"
+     ],
+     [
+      "lighthouse",
+      "jemalloc"
+     ],
+     [
+      "swaylock-effects",
+      "swaylock"
+     ],
+     [
+      "networkmanager-openconnect",
+      "network-manager-openconnect"
+     ],
+     [
+      "shfmt",
+      "golang-mvdan-sh"
+     ],
+     [
+      "py3-protobuf",
+      "protobuf"
+     ],
+     [
+      "purple-carbons",
+      "purple-xmpp-carbons"
+     ],
+     [
+      "jql",
+      "mimalloc"
+     ],
+     [
+      "py3-mysqlclient",
+      "python-mysqldb"
+     ],
+     [
+      "arturo",
+      "md4c"
+     ],
+     [
+      "aws-c-mqtt",
+      "aws-crt-python"
+     ],
+     [
+      "lem",
+      "sbcl"
+     ],
+     [
+      "ruby-rbs",
+      "ruby3.1"
+     ],
+     [
+      "cosmic-initial-setup",
+      "renderdoc"
+     ],
+     [
+      "php85-pecl-protobuf",
+      "protobuf"
+     ],
+     [
+      "edam",
+      "9base"
+     ],
+     [
+      "nickel",
+      "tree-sitter"
+     ],
+     [
+      "py3-mpi4py",
+      "paraview"
+     ],
+     [
+      "aws-c-compression",
+      "aws-crt-python"
+     ],
+     [
+      "gtk4-layer-shell",
+      "gtk-layer-shell"
+     ],
+     [
+      "libretro-dosbox",
+      "dosbox"
+     ],
+     [
+      "rocksdb7",
+      "rocksdb"
+     ],
+     [
+      "py3-libselinux",
+      "libsepol"
+     ]
+    ]
+   },
+   "failures": []
+  },
+  "v5_pack_alone": {
+   "A": {
+    "accuracy": {
+     "point": 0.5733333333333334,
+     "ci95": [
+      0.5166666666666667,
+      0.63
+     ]
+    },
+    "precision": {
+     "point": 0.9942196531791907,
+     "ci95": [
+      0.9781420765027322,
+      1.0
+     ]
+    },
+    "coverage": {
+     "point": 0.5766666666666667,
+     "ci95": [
+      0.52,
+      0.6333333333333333
+     ]
+    },
+    "right": 172,
+    "named": 173,
+    "right_by_proposer": {
+     "loader-perl": 8,
+     "soname": 35,
+     "index": 41,
+     "banner": 9,
+     "word": 54,
+     "copyright": 4,
+     "source-path": 8,
+     "error-prefix": 9,
+     "user-agent": 2,
+     "loader-python": 1,
+     "loader-ruby": 1
+    },
+    "wrong": [
+     [
+      "make",
+      "remake",
+      [
+       "make-dfsg",
+       "make-doc-non-dfsg"
+      ]
+     ]
+    ],
+    "abstain": {
+     "not-corroborated": 105,
+     "host-excluded": 3,
+     "go-needs-source": 5,
+     "no-proposal": 11,
+     "unmapped": 3
+    }
+   },
+   "B": {
+    "n": 300,
+    "count": 52,
+    "share": 0.17333333333333334,
+    "ci95": [
+     0.13,
+     0.22
+    ],
+    "names": [
+     [
+      "wayback",
+      "xorg-server"
+     ],
+     [
+      "java-jffi",
+      "jffi"
+     ],
+     [
+      "lua-rex",
+      "lua-rexlib"
+     ],
+     [
+      "inputplumber",
+      "libyaml"
+     ],
+     [
+      "ruby-racc",
+      "racc"
+     ],
+     [
+      "py3-lxc",
+      "python3-lxc"
+     ],
+     [
+      "sipp",
+      "sip-tester"
+     ],
+     [
+      "iceauth",
+      "xauth"
+     ],
+     [
+      "chatty",
+      "chatty"
+     ],
+     [
+      "krita-kseexpr",
+      "kseexpr"
+     ],
+     [
+      "odbc-cpp-wrapper",
+      "qgis"
+     ],
+     [
+      "ofono-phonesim",
+      "ofono"
+     ],
+     [
+      "nsjail",
+      "audit"
+     ],
+     [
+      "cosmic-settings",
+      "renderdoc"
+     ],
+     [
+      "ocaml-labltk",
+      "labltk"
+     ],
+     [
+      "pinentry-ui",
+      "pinentry"
+     ],
+     [
+      "open-lldp",
+      "lldpad"
+     ],
+     [
+      "heimdall",
+      "heimdall-flash"
+     ],
+     [
+      "headlines",
+      "websocketpp"
+     ],
+     [
+      "aws-c-auth",
+      "aws-crt-python"
+     ],
+     [
+      "jellyfin-ffmpeg",
+      "ffmpeg"
+     ],
+     [
+      "py3-zope-proxy",
+      "zope.proxy"
+     ],
+     [
+      "libido3",
+      "ayatana-ido"
+     ],
+     [
+      "py3-curl",
+      "pycurl"
+     ],
+     [
+      "py3-pendulum",
+      "pendulum"
+     ],
+     [
+      "ormolu",
+      "ghc"
+     ],
+     [
+      "cabal-stage0",
+      "ghc"
+     ],
+     [
+      "py3-cffsubr",
+      "afdko"
+     ],
+     [
+      "sngtc_client",
+      "gsoap"
+     ],
+     [
+      "koka",
+      "mimalloc"
+     ],
+     [
+      "ruby-debug",
+      "ruby3.1"
+     ],
+     [
+      "lighthouse",
+      "jemalloc"
+     ],
+     [
+      "swaylock-effects",
+      "swaylock"
+     ],
+     [
+      "networkmanager-openconnect",
+      "network-manager-openconnect"
+     ],
+     [
+      "py3-protobuf",
+      "protobuf"
+     ],
+     [
+      "purple-carbons",
+      "purple-xmpp-carbons"
+     ],
+     [
+      "jql",
+      "mimalloc"
+     ],
+     [
+      "py3-mysqlclient",
+      "python-mysqldb"
+     ],
+     [
+      "arturo",
+      "md4c"
+     ],
+     [
+      "aws-c-mqtt",
+      "aws-crt-python"
+     ],
+     [
+      "lem",
+      "sbcl"
+     ],
+     [
+      "ruby-rbs",
+      "ruby3.1"
+     ],
+     [
+      "cosmic-initial-setup",
+      "renderdoc"
+     ],
+     [
+      "php85-pecl-protobuf",
+      "protobuf"
+     ],
+     [
+      "edam",
+      "9base"
+     ],
+     [
+      "nickel",
+      "tree-sitter"
+     ],
+     [
+      "py3-mpi4py",
+      "paraview"
+     ],
+     [
+      "aws-c-compression",
+      "aws-crt-python"
+     ],
+     [
+      "gtk4-layer-shell",
+      "gtk-layer-shell"
+     ],
+     [
+      "libretro-dosbox",
+      "dosbox"
+     ],
+     [
+      "rocksdb7",
+      "rocksdb"
+     ],
+     [
+      "py3-libselinux",
+      "libsepol"
+     ]
+    ]
+   },
+   "failures": []
+  },
+  "A_v5_minus_v4": {
+   "diff": 0.12,
+   "ci95": [
+    0.07666666666666666,
+    0.16333333333333333
+   ],
+   "reps": 2000
+  }
+ },
+ "old": {
+  "n": {
+   "A": 231,
+   "B": 153
+  },
+  "A_truth_in_pack": 220,
+  "go_files": {
+   "A": 5,
+   "B": 11
+  },
+  "v4": {
+   "A": {
+    "accuracy": {
+     "point": 0.5194805194805194,
+     "ci95": [
+      0.45454545454545453,
+      0.5844155844155844
+     ]
+    },
+    "precision": {
+     "point": 0.975609756097561,
+     "ci95": [
+      0.9448818897637795,
+      1.0
+     ]
+    },
+    "coverage": {
+     "point": 0.5324675324675324,
+     "ci95": [
+      0.4675324675324675,
+      0.5974025974025974
+     ]
+    },
+    "right": 120,
+    "named": 123,
+    "right_by_proposer": {
+     "loader-perl": 6,
+     "soname": 31,
+     "banner": 9,
+     "word": 50,
+     "copyright": 6,
+     "go-path": 2,
+     "error-prefix": 8,
+     "source-path": 6,
+     "user-agent": 1,
+     "loader-ruby": 1
+    },
+    "wrong": [
+     [
+      "gnome-contacts",
+      "evolution-data-server",
+      [
+       "gnome-contacts"
+      ]
+     ],
+     [
+      "flatpak",
+      "ostree",
+      [
+       "flatpak"
+      ]
+     ],
+     [
+      "make",
+      "remake",
+      [
+       "make-dfsg",
+       "make-doc-non-dfsg"
+      ]
+     ]
+    ],
+    "abstain": {
+     "not-corroborated": 44,
+     "unmapped": 33,
+     "host-excluded": 1,
+     "no-proposal": 27,
+     "go-dependency-only": 2,
+     "cap-exceeded": 1
+    }
+   },
+   "B": {
+    "n": 153,
+    "count": 15,
+    "share": 0.09803921568627451,
+    "ci95": [
+     0.05228758169934641,
+     0.1503267973856209
+    ],
+    "names": [
+     [
+      "chatty",
+      "chatty"
+     ],
+     [
+      "ofono-phonesim",
+      "ofono"
+     ],
+     [
+      "zola",
+      "libyaml"
+     ],
+     [
+      "pinentry-ui",
+      "pinentry"
+     ],
+     [
+      "open-lldp",
+      "lldpad"
+     ],
+     [
+      "headlines",
+      "websocketpp"
+     ],
+     [
+      "py3-curl",
+      "pycurl"
+     ],
+     [
+      "cabal-stage0",
+      "ghc"
+     ],
+     [
+      "sngtc_client",
+      "gsoap"
+     ],
+     [
+      "swaylock-effects",
+      "swaylock"
+     ],
+     [
+      "shfmt",
+      "golang-mvdan-sh"
+     ],
+     [
+      "aws-c-mqtt",
+      "libwebsockets"
+     ],
+     [
+      "libretro-dosbox",
+      "dosbox"
+     ],
+     [
+      "audiotube",
+      "pybind11"
+     ],
+     [
+      "cassandra-cpp-driver",
+      "http-parser"
+     ]
+    ]
+   },
+   "failures": []
+  },
+  "v5": {
+   "A": {
+    "accuracy": {
+     "point": 0.6536796536796536,
+     "ci95": [
+      0.5930735930735931,
+      0.7186147186147186
+     ]
+    },
+    "precision": {
+     "point": 0.9869281045751634,
+     "ci95": [
+      0.9657534246575342,
+      1.0
+     ]
+    },
+    "coverage": {
+     "point": 0.6623376623376623,
+     "ci95": [
+      0.6017316017316018,
+      0.7272727272727273
+     ]
+    },
+    "right": 151,
+    "named": 153,
+    "right_by_proposer": {
+     "loader-perl": 6,
+     "soname": 31,
+     "banner": 9,
+     "index": 34,
+     "word": 49,
+     "copyright": 4,
+     "go-path": 2,
+     "error-prefix": 8,
+     "source-path": 6,
+     "user-agent": 1,
+     "loader-ruby": 1
+    },
+    "wrong": [
+     [
+      "make",
+      "remake",
+      [
+       "make-dfsg",
+       "make-doc-non-dfsg"
+      ]
+     ],
+     [
+      "gavl",
+      "gmerlin",
+      [
+       "gavl"
+      ]
+     ]
+    ],
+    "abstain": {
+     "not-corroborated": 67,
+     "host-excluded": 1,
+     "go-dependency-only": 2,
+     "unmapped": 5,
+     "no-proposal": 3
+    }
+   },
+   "B": {
+    "n": 153,
+    "count": 31,
+    "share": 0.20261437908496732,
+    "ci95": [
+     0.1437908496732026,
+     0.2679738562091503
+    ],
+    "names": [
+     [
+      "java-jffi",
+      "jffi"
+     ],
+     [
+      "lua-rex",
+      "lua-rexlib"
+     ],
+     [
+      "py3-lxc",
+      "python3-lxc"
+     ],
+     [
+      "sipp",
+      "sip-tester"
+     ],
+     [
+      "iceauth",
+      "xauth"
+     ],
+     [
+      "chatty",
+      "chatty"
+     ],
+     [
+      "odbc-cpp-wrapper",
+      "qgis"
+     ],
+     [
+      "ofono-phonesim",
+      "ofono"
+     ],
+     [
+      "zola",
+      "libyaml"
+     ],
+     [
+      "pinentry-ui",
+      "pinentry"
+     ],
+     [
+      "open-lldp",
+      "lldpad"
+     ],
+     [
+      "heimdall",
+      "heimdall-flash"
+     ],
+     [
+      "headlines",
+      "websocketpp"
+     ],
+     [
+      "aws-c-auth",
+      "aws-crt-python"
+     ],
+     [
+      "py3-zope-proxy",
+      "zope.proxy"
+     ],
+     [
+      "libido3",
+      "ayatana-ido"
+     ],
+     [
+      "py3-curl",
+      "pycurl"
+     ],
+     [
+      "cabal-stage0",
+      "ghc"
+     ],
+     [
+      "py3-cffsubr",
+      "afdko"
+     ],
+     [
+      "sngtc_client",
+      "gsoap"
+     ],
+     [
+      "ruby-debug",
+      "ruby3.1"
+     ],
+     [
+      "swaylock-effects",
+      "swaylock"
+     ],
+     [
+      "shfmt",
+      "golang-mvdan-sh"
+     ],
+     [
+      "purple-carbons",
+      "purple-xmpp-carbons"
+     ],
+     [
+      "py3-mysqlclient",
+      "python-mysqldb"
+     ],
+     [
+      "aws-c-mqtt",
+      "aws-crt-python"
+     ],
+     [
+      "ruby-rbs",
+      "ruby3.1"
+     ],
+     [
+      "mu",
+      "maildir-utils"
+     ],
+     [
+      "aws-c-compression",
+      "aws-crt-python"
+     ],
+     [
+      "libretro-dosbox",
+      "dosbox"
+     ],
+     [
+      "audiotube",
+      "pybind11"
+     ]
+    ]
+   },
+   "failures": []
+  },
+  "v5_pack_alone": {
+   "A": {
+    "accuracy": {
+     "point": 0.645021645021645,
+     "ci95": [
+      0.5844155844155844,
+      0.70995670995671
+     ]
+    },
+    "precision": {
+     "point": 0.9867549668874173,
+     "ci95": [
+      0.9652777777777778,
+      1.0
+     ]
+    },
+    "coverage": {
+     "point": 0.6536796536796536,
+     "ci95": [
+      0.5930735930735931,
+      0.7186147186147186
+     ]
+    },
+    "right": 149,
+    "named": 151,
+    "right_by_proposer": {
+     "loader-perl": 6,
+     "soname": 31,
+     "banner": 9,
+     "index": 34,
+     "word": 49,
+     "copyright": 4,
+     "error-prefix": 8,
+     "source-path": 6,
+     "user-agent": 1,
+     "loader-ruby": 1
+    },
+    "wrong": [
+     [
+      "make",
+      "remake",
+      [
+       "make-dfsg",
+       "make-doc-non-dfsg"
+      ]
+     ],
+     [
+      "gavl",
+      "gmerlin",
+      [
+       "gavl"
+      ]
+     ]
+    ],
+    "abstain": {
+     "not-corroborated": 67,
+     "host-excluded": 1,
+     "go-needs-source": 4,
+     "unmapped": 5,
+     "no-proposal": 3
+    }
+   },
+   "B": {
+    "n": 153,
+    "count": 30,
+    "share": 0.19607843137254902,
+    "ci95": [
+     0.13725490196078433,
+     0.26143790849673204
+    ],
+    "names": [
+     [
+      "java-jffi",
+      "jffi"
+     ],
+     [
+      "lua-rex",
+      "lua-rexlib"
+     ],
+     [
+      "py3-lxc",
+      "python3-lxc"
+     ],
+     [
+      "sipp",
+      "sip-tester"
+     ],
+     [
+      "iceauth",
+      "xauth"
+     ],
+     [
+      "chatty",
+      "chatty"
+     ],
+     [
+      "odbc-cpp-wrapper",
+      "qgis"
+     ],
+     [
+      "ofono-phonesim",
+      "ofono"
+     ],
+     [
+      "zola",
+      "libyaml"
+     ],
+     [
+      "pinentry-ui",
+      "pinentry"
+     ],
+     [
+      "open-lldp",
+      "lldpad"
+     ],
+     [
+      "heimdall",
+      "heimdall-flash"
+     ],
+     [
+      "headlines",
+      "websocketpp"
+     ],
+     [
+      "aws-c-auth",
+      "aws-crt-python"
+     ],
+     [
+      "py3-zope-proxy",
+      "zope.proxy"
+     ],
+     [
+      "libido3",
+      "ayatana-ido"
+     ],
+     [
+      "py3-curl",
+      "pycurl"
+     ],
+     [
+      "cabal-stage0",
+      "ghc"
+     ],
+     [
+      "py3-cffsubr",
+      "afdko"
+     ],
+     [
+      "sngtc_client",
+      "gsoap"
+     ],
+     [
+      "ruby-debug",
+      "ruby3.1"
+     ],
+     [
+      "swaylock-effects",
+      "swaylock"
+     ],
+     [
+      "purple-carbons",
+      "purple-xmpp-carbons"
+     ],
+     [
+      "py3-mysqlclient",
+      "python-mysqldb"
+     ],
+     [
+      "aws-c-mqtt",
+      "aws-crt-python"
+     ],
+     [
+      "ruby-rbs",
+      "ruby3.1"
+     ],
+     [
+      "mu",
+      "maildir-utils"
+     ],
+     [
+      "aws-c-compression",
+      "aws-crt-python"
+     ],
+     [
+      "libretro-dosbox",
+      "dosbox"
+     ],
+     [
+      "audiotube",
+      "pybind11"
+     ]
+    ]
+   },
+   "failures": []
+  },
+  "A_v5_minus_v4": {
+   "diff": 0.1341991341991342,
+   "ci95": [
+    0.08658008658008658,
+    0.18181818181818182
+   ],
+   "reps": 2000
+  }
+ },
+ "A_new_minus_old_v5": {
+  "n": 231,
+  "diff": -0.06060606060606061,
+  "ci95": [
+   -0.09523809523809523,
+   -0.025974025974025976
+  ],
+  "reps": 2000
+ },
+ "decision": {
+  "precision_ok": true,
+  "false_names_ok": false,
+  "names_as_components_outside_debian": false
+ }
+}

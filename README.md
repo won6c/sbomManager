@@ -70,6 +70,8 @@ OPENWORLD_PACK=openworld-pack.bin scripts/devsecops_pipeline.sh demo devsecops-d
   `evaluations/pack_equivalence.py`), in 0.03 s per file instead of 0.68 s (median, Go files apart).
 - Go files need the source text, which the pack does not have: without `--cache` they are listed as `go-needs-source`,
   not named (17 of the 800 files). Sources outside the pack are `not-indexed`.
+- On a system whose os-release is not `ID=debian`, or is missing, the names are listed as `similar` hints and stay out of the
+  SBOM. That was decided by a pre-registered test on Alpine ([presence7](evaluations/presence7/RESULTS_presence7.md)).
 - Without a pack the command runs engine 4 and says so. `scripts/build_openworld_pack.py` rebuilds the file.
 
 ### Own implementations of what the third-party tools do (cross-checks, not the main path)
@@ -270,7 +272,7 @@ of its strings that names a Debian source package, minus words common in 2,000 b
 accepted only by a deterministic overlap with that package's upstream source that excludes the proposing
 strings. It is prior art-adjacent to RelicBOM, not a claim of being better.
 
-Five pre-registered runs, each once, on fresh Debian 12 amd64 ELF files with upstream sources from the same
+Pre-registered runs, each once, on fresh Debian 12 amd64 ELF files with upstream sources from the same
 snapshot (same-snapshot condition; [presence2](evaluations/presence2/RESULTS_presence2.md),
 [presence3](evaluations/presence3/RESULTS_presence3.md), [presence4](evaluations/presence4/RESULTS_presence4.md),
 [presence5](evaluations/presence5/RESULTS_presence5.md), [presence6](evaluations/presence6/RESULTS_presence6.md)):
@@ -310,7 +312,10 @@ snapshot (same-snapshot condition; [presence2](evaluations/presence2/RESULTS_pre
   shares many rare strings with the file is proposed even when the file never names it. On the same 400 fresh files
   it is **+15.75 points** over engine 4 [+12.25, +19.25]: 64 gained, 1 lost. With the true source hidden from it, it names
   something in 7.25% of the files (engine 4: 7.50%; limit set beforehand: 15%). Table and files are from one
-  Debian snapshot; other distributions are not measured yet.
+  Debian snapshot.
+- **Outside Debian** ([presence7](evaluations/presence7/RESULTS_presence7.md), Alpine v3.25, same pack): of 300 files whose project
+  Debian also has, 58.0% named correctly [52.3, 63.7], 174 of 175 names right. Of 300 whose project Debian does not
+  have, 17.7% got a name anyway [13.3, 22.4]. That is over the 15% limit set beforehand, so outside Debian the names are hints.
 - Engines 2 to 5 share one decision flow (`openworld/core.py`); re-deciding all 2,800 recorded rows of
   presence3/presence4 with it gives 0 differences (`evaluations/openworld_regression.py`). Each round's
   freeze check runs from its git tag (`scripts/verify_frozen.sh`, tags `presence2-frozen` …), since the

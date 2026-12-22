@@ -95,3 +95,11 @@ engine 4 ≥ +5 points. 12% rather than 15%, because at a true 12% a fresh 400 e
 test4 has now been looked at twice, so this is a weaker check than before; only fresh files settle it.
 
 **If it fails.** No more tuning on spent data: engine 4 stays the default, the index is a "similar source" hint only.
+
+### rev2 of the next step (critic: Go; figures reproduced)
+
+- The share test on string-proposed candidates comes last: also for those the ratio rule accepted (2 of the names on
+  test4). A rejected candidate still counts as a rival in the index margin.
+- The 64 sources missing from the index have share 0, so they can no longer be named from a string. Of the 97 right
+  `word` answers on test4, 1 is such a source.
+- Go files are exempt: their strings are not separated, so no share exists.

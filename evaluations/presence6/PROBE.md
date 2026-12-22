@@ -48,3 +48,15 @@ Both sets are spent and the table above has been seen, so test4 is a check again
 
 **If it fails.** Engine 4 stays the default and the index is offered only as a "similar source" hint that is
 never reported as a component. The 15% limit is not raised.
+
+### rev2 (critic: Go-with-fixes; table and stop-rule reading reproduced)
+
+- **U cannot be computed from `index.bin` (accepted).** Strings with more than 20 holders are dropped at build
+  time, so "held by none" and "held by many" look the same. Fix: also store the keys of those common strings
+  (from the per-source key files already on disk, no download), and leave exactly them out of U.
+- **The critic's own fix, U = strings with at least one holder, is rejected.** It drops the strings nobody holds,
+  which are the evidence that the true source is missing. In the absent-truth test a string held only by
+  the hidden source must count as held by nobody; otherwise the test would use knowledge a real run lacks.
+- **Headroom.** On test3, 24 of the 56 absent-truth names at 16 / 3 are not index names, a floor of 6%. The 12%
+  target needs 8 of the 32 index names removed. Engine 4's own names stay as they are.
+- **Limit.** Relatives that really hold most of the file (psi4 → psicode) will still pass.

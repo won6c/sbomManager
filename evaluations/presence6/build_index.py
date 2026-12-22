@@ -10,7 +10,6 @@ cannot be looked up one by one, and engine 4 already reads the build path.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import multiprocessing as mp
 import random
@@ -24,14 +23,12 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(REPO / "evaluations"), str(REPO / "src")]
 
+from binsbom.openworld.strindex import key                   # noqa: E402
+
 SEED = "presence6-pilot"
 MIN_FREE = 3 << 30                          # stop when the host disk has less than this
 HOST_DISK = Path("/mnt/c")                  # the WSL disk file grows there
 _up = _keys = None
-
-
-def key(s: bytes) -> int:
-    return int.from_bytes(hashlib.blake2b(s, digest_size=8).digest(), "little")
 
 
 def universe(ctx) -> list[str]:

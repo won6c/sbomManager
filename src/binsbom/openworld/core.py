@@ -17,6 +17,9 @@ Proposers, in the order they are applied (a source keeps its smallest key; equal
 Options (off in engines 2 and 3, on in engine 4; presence5 PLAN §2): a Go file is corroborated with Go literals by
 substring against Go background frequencies (`go`); hosts and frameworks the file's own symbols rule
 out cannot be the top-1 (`exclude`, hosts.py); small sources may be accepted on a share of V (`ratio`).
+With an index rule (`index`, presence6) the sources that share the most rare strings with the file join as
+extra candidates (strindex). They displace nobody, and are accepted only at a higher weight and with a margin
+over every other candidate, since the strings that ranked them also confirm them.
 Engine 1 (`corroborate.decide`, five rules, top 5, no tiers) is separate and unchanged.
 """
 from __future__ import annotations
@@ -64,6 +67,13 @@ def facts(data: bytes, path: str | None = None, with_exports: bool = True,
 
 
 @dataclass(frozen=True)
+class IndexRule:
+    theta: Fraction                      # least weight of an index candidate
+    margin: Fraction                     # weight >= margin * the weight of any other candidate
+    top: int = 5
+
+
+@dataclass(frozen=True)
 class Config:
     params: Params
     G: int = 10
@@ -73,6 +83,7 @@ class Config:
     veto: bool = False
     exclude: bool = False
     ratio: tuple[int, Fraction] | None = None        # (m, r): accept |V| <= RATIO_VMAX, matched >= m, share >= r
+    index: IndexRule | None = None
 
     def __post_init__(self):
         if set(self.proposers) - set(PROPOSERS):
@@ -147,6 +158,26 @@ def propose(f: Facts, sources: Sources, generic: Mapping[str, int], cfg: Config)
     return ranked, removed, proposed_any
 
 
+def index_candidates(f: Facts, cfg: Config, index, known: list[Candidate2]) -> list[Candidate2]:
+    """Sources ranked by shared rare strings that no other proposer named. Not for Go files: their strings
+    are not separated, so they cannot be looked up."""
+    if cfg.index is None or f.blob:
+        return []
+    if index is None:
+        raise ValueError("a config with an index rule needs the index")
+    have = {c.source for c in known}
+    return [Candidate2(src, "index", 5, (i, 0), src, None)
+            for i, src in enumerate(index.rank(f.strings, cfg.index.top)) if src not in have]
+
+
+def _index_rule(checks: list[Check], rule: IndexRule) -> None:
+    for ch in checks:
+        if ch.candidate.rule == "index" and ch.status == "accepted":
+            rival = max((o.weight for o in checks if o is not ch), default=Fraction(0))
+            if ch.weight < rule.theta or ch.weight < rule.margin * rival:
+                ch.status = "not-corroborated"
+
+
 def _ratio(ch: Check) -> Fraction:
     return Fraction(len(ch.matched), max(len(ch.v), 1))
 
@@ -165,12 +196,13 @@ def corroborate_go(c: Candidate2, literals: set[bytes], blob: bytes, removed: se
 def decide(f: Facts, cfg: Config, sources: Sources, literals_for: Callable[[str], set[bytes]],
            df: Mapping[bytes, int], generic: Mapping[str, int],
            go_literals_for: Callable[[str], set[bytes]] | None = None,
-           go_bg: GoBackground | None = None) -> Decision:
+           go_bg: GoBackground | None = None, index=None) -> Decision:
     target = Index(dict(f.strings))
     go_file = "go" in cfg.proposers and bool(f.blob)
     if go_file and (go_literals_for is None or go_bg is None):
         raise ValueError("a Go config needs go_literals_for and go_bg")
     cands, removed, proposed_any = propose(f, sources, generic, cfg)
+    cands = cands + index_candidates(f, cfg, index, cands)
     if not cands:
         exports_seen = bool(f.exports) and "loader" in cfg.proposers
         if not f.strings and not f.soname and not exports_seen:
@@ -189,11 +221,13 @@ def decide(f: Facts, cfg: Config, sources: Sources, literals_for: Callable[[str]
             ch = corroborate_go(c, lits, f.blob, removed, go_bg, cfg.params)
         else:
             ch = corroborate(c, lits, target, removed, df, cfg.params)
-            if cfg.ratio and ch.status == "not-corroborated" and 0 < len(ch.v) <= RATIO_VMAX:
+            if cfg.ratio and c.rule != "index" and ch.status == "not-corroborated" and 0 < len(ch.v) <= RATIO_VMAX:
                 m, r = cfg.ratio
                 if len(ch.matched) >= m and Fraction(len(ch.matched), len(ch.v)) >= r:
                     ch.status = "accepted"
         d.checks.append(ch)
+    if cfg.index:
+        _index_rule(d.checks, cfg.index)
     accepted = [ch for ch in d.checks if ch.status == "accepted"]
     if go_file and accepted:
         # A Go binary links every dependency in statically, so their strings are all present; only the

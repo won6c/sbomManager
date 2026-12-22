@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sbom-manager"
+version = "0.1.0"
+description = "SBOM, SCA and SAST pipeline for shipped artifacts, with library identification inside ELF files"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "pyelftools>=0.32,<1",
+    "packageurl-python>=0.15,<1",
+    # SARIF / CycloneDX schema validation (devsecops/plugins.py)
+    "jsonschema>=4.26,<5",
+    "referencing>=0.37,<1",
+    # firmware certificate inventory (devsecops/firmware.py; not_valid_after_utc needs >=42)
+    "cryptography>=42,<51",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=9,<10"]
+
+[project.scripts]
+devsecops = "devsecops.__main__:main"
+binsbom = "binsbom.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+binsbom = ["data/*.json", "openworld/data/*"]
+devsecops = ["*.json", "schemas/*"]

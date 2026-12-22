@@ -37,10 +37,10 @@ MAX_RULES_BYTES = 32 << 20
 
 
 # ---------------------------------------------------------------- output checks
-# Full JSON-schema validation against the official schemas vendored in ci/schemas
+# Full JSON-schema validation against the official schemas vendored in schemas/
 # (SARIF 2.1.0 from OASIS, CycloneDX 1.6 from OWASP), plus the fields aggregation needs.
 
-SCHEMAS = Path(__file__).resolve().parents[2] / "ci" / "schemas"
+SCHEMAS = Path(__file__).with_name("schemas")
 
 
 @lru_cache(maxsize=None)

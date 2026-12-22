@@ -1,24 +1,9 @@
-# Runtime dependencies
-aiohttp>=3.13,<4
-fastapi>=0.136,<1
-loguru>=0.7,<1
-msgpack>=1.1,<2
-psutil>=5.9,<8
-pydantic>=2.12,<3
+# Same ranges as pyproject.toml. CI installs from this file and runs the code from src/.
 pyelftools>=0.32,<1
 packageurl-python>=0.15,<1
-python-dotenv>=1.2,<2
-requests>=2.32,<3
-urllib3>=2,<3
-uvicorn>=0.38,<1
-
-# SARIF / CycloneDX schema validation (src/devsecops/plugins.py)
 jsonschema>=4.26,<5
 referencing>=0.37,<1
-
-# Firmware certificate inventory (src/devsecops/firmware.py; not_valid_after_utc needs >=42)
 cryptography>=42,<51
 
-# Verification and benchmark scripts
-httpx>=0.28,<1
+# tests
 pytest>=9,<10

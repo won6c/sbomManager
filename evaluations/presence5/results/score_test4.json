@@ -1,0 +1,645 @@
+{
+ "v3": {
+  "point": {
+   "n": 400,
+   "accuracy_a": 0.55,
+   "accuracy_b": 0.4925,
+   "diff": -0.0575,
+   "precision_a": 0.6875,
+   "precision_b": 0.9380952380952381,
+   "coverage_a": 0.8,
+   "coverage_b": 0.525
+  },
+  "bootstrap": {
+   "reps": 2000,
+   "ci95": {
+    "accuracy_a": [
+     0.5025,
+     0.5975
+    ],
+    "accuracy_b": [
+     0.445,
+     0.54
+    ],
+    "diff": [
+     -0.1025,
+     -0.015
+    ],
+    "precision_a": [
+     0.637223974763407,
+     0.7353846153846154
+    ],
+    "precision_b": [
+     0.9025641025641026,
+     0.9701492537313433
+    ],
+    "coverage_a": [
+     0.76,
+     0.8375
+    ],
+    "coverage_b": [
+     0.4775,
+     0.5725
+    ]
+   },
+   "skipped": {}
+  },
+  "abstain_b": {
+   "not-corroborated": 107,
+   "unmapped": 39,
+   "no-proposal": 39,
+   "no-orig": 3,
+   "no-strings": 2
+  },
+  "wrong": [
+   [
+    "rcpp",
+    "r-cran-proc"
+   ],
+   [
+    "redis",
+    "php-redis"
+   ],
+   [
+    "glibc",
+    "libcap2"
+   ],
+   [
+    "lzip",
+    "plzip"
+   ],
+   [
+    "nethack",
+    "slashem"
+   ],
+   [
+    "mccs",
+    "ocaml-mccs"
+   ],
+   [
+    "cython",
+    "pandas"
+   ],
+   [
+    "libreoffice",
+    "lomiri-docviewer-app"
+   ],
+   [
+    "http-parser",
+    "ruby-http-parser"
+   ],
+   [
+    "fldigi",
+    "cqrlog"
+   ],
+   [
+    "cython",
+    "netcdf4-python"
+   ],
+   [
+    "gimp",
+    "vmg"
+   ],
+   [
+    "glibc",
+    "balboa"
+   ]
+  ],
+  "wrong_host_table": 3,
+  "go_files": {
+   "n": 14,
+   "right": 0,
+   "wrong": 0
+  }
+ },
+ "v4": {
+  "point": {
+   "n": 400,
+   "accuracy_a": 0.575,
+   "accuracy_b": 0.575,
+   "diff": 0.0,
+   "precision_a": 0.7142857142857143,
+   "precision_b": 0.9543568464730291,
+   "coverage_a": 0.805,
+   "coverage_b": 0.6025
+  },
+  "bootstrap": {
+   "reps": 2000,
+   "ci95": {
+    "accuracy_a": [
+     0.5275,
+     0.6225
+    ],
+    "accuracy_b": [
+     0.5275,
+     0.62
+    ],
+    "diff": [
+     -0.0375,
+     0.0375
+    ],
+    "precision_a": [
+     0.6666666666666666,
+     0.7641509433962265
+    ],
+    "precision_b": [
+     0.9274193548387096,
+     0.9788135593220338
+    ],
+    "coverage_a": [
+     0.765,
+     0.8425
+    ],
+    "coverage_b": [
+     0.555,
+     0.6475
+    ]
+   },
+   "skipped": {}
+  },
+  "abstain_b": {
+   "not-corroborated": 77,
+   "unmapped": 39,
+   "no-proposal": 37,
+   "no-orig": 3,
+   "no-strings": 2,
+   "go-dependency-only": 1
+  },
+  "wrong": [
+   [
+    "redis",
+    "php-redis"
+   ],
+   [
+    "glibc",
+    "libcap2"
+   ],
+   [
+    "lzip",
+    "plzip"
+   ],
+   [
+    "nethack",
+    "slashem"
+   ],
+   [
+    "mccs",
+    "ocaml-mccs"
+   ],
+   [
+    "libreoffice",
+    "lomiri-docviewer-app"
+   ],
+   [
+    "http-parser",
+    "ruby-http-parser"
+   ],
+   [
+    "fldigi",
+    "cqrlog"
+   ],
+   [
+    "netcdf",
+    "netcdf4-python"
+   ],
+   [
+    "gimp",
+    "vmg"
+   ],
+   [
+    "glibc",
+    "balboa"
+   ]
+  ],
+  "wrong_host_table": 0,
+  "go_files": {
+   "n": 14,
+   "right": 10,
+   "wrong": 0
+  }
+ },
+ "v4_nogo": {
+  "point": {
+   "n": 400,
+   "accuracy_a": 0.55,
+   "accuracy_b": 0.55,
+   "diff": 0.0,
+   "precision_a": 0.6875,
+   "precision_b": 0.9523809523809523,
+   "coverage_a": 0.8,
+   "coverage_b": 0.5775
+  },
+  "bootstrap": {
+   "reps": 2000,
+   "ci95": {
+    "accuracy_a": [
+     0.5025,
+     0.5975
+    ],
+    "accuracy_b": [
+     0.5025,
+     0.595
+    ],
+    "diff": [
+     -0.0375,
+     0.0375
+    ],
+    "precision_a": [
+     0.637223974763407,
+     0.7353846153846154
+    ],
+    "precision_b": [
+     0.923728813559322,
+     0.9778761061946902
+    ],
+    "coverage_a": [
+     0.76,
+     0.8375
+    ],
+    "coverage_b": [
+     0.53,
+     0.6225
+    ]
+   },
+   "skipped": {}
+  },
+  "abstain_b": {
+   "not-corroborated": 86,
+   "unmapped": 39,
+   "no-proposal": 39,
+   "no-orig": 3,
+   "no-strings": 2
+  },
+  "wrong": [
+   [
+    "redis",
+    "php-redis"
+   ],
+   [
+    "glibc",
+    "libcap2"
+   ],
+   [
+    "lzip",
+    "plzip"
+   ],
+   [
+    "nethack",
+    "slashem"
+   ],
+   [
+    "mccs",
+    "ocaml-mccs"
+   ],
+   [
+    "libreoffice",
+    "lomiri-docviewer-app"
+   ],
+   [
+    "http-parser",
+    "ruby-http-parser"
+   ],
+   [
+    "fldigi",
+    "cqrlog"
+   ],
+   [
+    "netcdf",
+    "netcdf4-python"
+   ],
+   [
+    "gimp",
+    "vmg"
+   ],
+   [
+    "glibc",
+    "balboa"
+   ]
+  ],
+  "wrong_host_table": 0,
+  "go_files": {
+   "n": 14,
+   "right": 0,
+   "wrong": 0
+  }
+ },
+ "v4_noex": {
+  "point": {
+   "n": 400,
+   "accuracy_a": 0.575,
+   "accuracy_b": 0.57,
+   "diff": -0.005,
+   "precision_a": 0.7142857142857143,
+   "precision_b": 0.946058091286307,
+   "coverage_a": 0.805,
+   "coverage_b": 0.6025
+  },
+  "bootstrap": {
+   "reps": 2000,
+   "ci95": {
+    "accuracy_a": [
+     0.5275,
+     0.6225
+    ],
+    "accuracy_b": [
+     0.5225,
+     0.615
+    ],
+    "diff": [
+     -0.0425,
+     0.0325
+    ],
+    "precision_a": [
+     0.6666666666666666,
+     0.7641509433962265
+    ],
+    "precision_b": [
+     0.915929203539823,
+     0.9741379310344828
+    ],
+    "coverage_a": [
+     0.765,
+     0.8425
+    ],
+    "coverage_b": [
+     0.555,
+     0.6475
+    ]
+   },
+   "skipped": {}
+  },
+  "abstain_b": {
+   "not-corroborated": 77,
+   "unmapped": 39,
+   "no-proposal": 37,
+   "no-orig": 3,
+   "no-strings": 2,
+   "go-dependency-only": 1
+  },
+  "wrong": [
+   [
+    "rcpp",
+    "r-cran-proc"
+   ],
+   [
+    "redis",
+    "php-redis"
+   ],
+   [
+    "glibc",
+    "libcap2"
+   ],
+   [
+    "lzip",
+    "plzip"
+   ],
+   [
+    "nethack",
+    "slashem"
+   ],
+   [
+    "mccs",
+    "ocaml-mccs"
+   ],
+   [
+    "cython",
+    "pandas"
+   ],
+   [
+    "libreoffice",
+    "lomiri-docviewer-app"
+   ],
+   [
+    "http-parser",
+    "ruby-http-parser"
+   ],
+   [
+    "fldigi",
+    "cqrlog"
+   ],
+   [
+    "cython",
+    "netcdf4-python"
+   ],
+   [
+    "gimp",
+    "vmg"
+   ],
+   [
+    "glibc",
+    "balboa"
+   ]
+  ],
+  "wrong_host_table": 3,
+  "go_files": {
+   "n": 14,
+   "right": 10,
+   "wrong": 0
+  }
+ },
+ "v4_noratio": {
+  "point": {
+   "n": 400,
+   "accuracy_a": 0.575,
+   "accuracy_b": 0.52,
+   "diff": -0.055,
+   "precision_a": 0.7142857142857143,
+   "precision_b": 0.9497716894977168,
+   "coverage_a": 0.805,
+   "coverage_b": 0.5475
+  },
+  "bootstrap": {
+   "reps": 2000,
+   "ci95": {
+    "accuracy_a": [
+     0.5275,
+     0.6225
+    ],
+    "accuracy_b": [
+     0.4725,
+     0.5675
+    ],
+    "diff": [
+     -0.1,
+     -0.0125
+    ],
+    "precision_a": [
+     0.6666666666666666,
+     0.7641509433962265
+    ],
+    "precision_b": [
+     0.92018779342723,
+     0.9766355140186916
+    ],
+    "coverage_a": [
+     0.765,
+     0.8425
+    ],
+    "coverage_b": [
+     0.5,
+     0.595
+    ]
+   },
+   "skipped": {}
+  },
+  "abstain_b": {
+   "not-corroborated": 98,
+   "unmapped": 39,
+   "host-excluded": 1,
+   "no-proposal": 37,
+   "no-orig": 3,
+   "no-strings": 2,
+   "go-dependency-only": 1
+  },
+  "wrong": [
+   [
+    "redis",
+    "php-redis"
+   ],
+   [
+    "glibc",
+    "libcap2"
+   ],
+   [
+    "lzip",
+    "plzip"
+   ],
+   [
+    "nethack",
+    "slashem"
+   ],
+   [
+    "mccs",
+    "ocaml-mccs"
+   ],
+   [
+    "libreoffice",
+    "lomiri-docviewer-app"
+   ],
+   [
+    "http-parser",
+    "ruby-http-parser"
+   ],
+   [
+    "fldigi",
+    "cqrlog"
+   ],
+   [
+    "netcdf",
+    "netcdf4-python"
+   ],
+   [
+    "gimp",
+    "vmg"
+   ],
+   [
+    "glibc",
+    "balboa"
+   ]
+  ],
+  "wrong_host_table": 0,
+  "go_files": {
+   "n": 14,
+   "right": 10,
+   "wrong": 0
+  }
+ },
+ "primary_v4_minus_v3": {
+  "diff": 0.0825,
+  "ci95": [
+   0.0575,
+   0.11
+  ],
+  "reps": 2000
+ },
+ "ablation_v4_minus_v4_nogo": {
+  "diff": 0.025,
+  "ci95": [
+   0.01,
+   0.0425
+  ],
+  "reps": 2000
+ },
+ "ablation_v4_minus_v4_noex": {
+  "diff": 0.005,
+  "ci95": [
+   0.0,
+   0.0125
+  ],
+  "reps": 2000
+ },
+ "ablation_v4_minus_v4_noratio": {
+  "diff": 0.055,
+  "ci95": [
+   0.0325,
+   0.0775
+  ],
+  "reps": 2000
+ },
+ "per_ecosystem_right_b": {
+  "other": {
+   "n": 295,
+   "v3": 155,
+   "v4": 161,
+   "v4_nogo": 161,
+   "v4_noex": 161,
+   "v4_noratio": 155
+  },
+  "Go": {
+   "n": 14,
+   "v3": 0,
+   "v4": 10,
+   "v4_nogo": 0,
+   "v4_noex": 10,
+   "v4_noratio": 10
+  },
+  "R": {
+   "n": 14,
+   "v3": 8,
+   "v4": 9,
+   "v4_nogo": 9,
+   "v4_noex": 8,
+   "v4_noratio": 8
+  },
+  "Python": {
+   "n": 22,
+   "v3": 9,
+   "v4": 11,
+   "v4_nogo": 11,
+   "v4_noex": 10,
+   "v4_noratio": 10
+  },
+  "Ruby": {
+   "n": 4,
+   "v3": 1,
+   "v4": 1,
+   "v4_nogo": 1,
+   "v4_noex": 1,
+   "v4_noratio": 1
+  },
+  "Haskell": {
+   "n": 35,
+   "v3": 18,
+   "v4": 29,
+   "v4_nogo": 29,
+   "v4_noex": 29,
+   "v4_noratio": 18
+  },
+  "Perl": {
+   "n": 15,
+   "v3": 6,
+   "v4": 9,
+   "v4_nogo": 9,
+   "v4_noex": 9,
+   "v4_noratio": 6
+  },
+  "Rust": {
+   "n": 1,
+   "v3": 0,
+   "v4": 0,
+   "v4_nogo": 0,
+   "v4_noex": 0,
+   "v4_noratio": 0
+  }
+ }
+}

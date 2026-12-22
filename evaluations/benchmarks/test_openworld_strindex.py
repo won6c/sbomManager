@@ -93,3 +93,22 @@ def test_a_relative_that_explains_little_of_the_file_is_not_named():
         cfg = replace(core.ENGINES[4], index=core.IndexRule(Fraction(8), Fraction(2), share=Fraction(share)))
         d = core.decide(f, cfg, NoNames(), lambda s: set(sets[s]), {}, {}, lambda s: set(), None, index_of(sets))
         assert d.top_b == want
+
+
+def test_a_merely_mentioned_source_must_explain_part_of_the_file():
+    """The file names `alpha` and holds 10 of its strings; 40 others are nobody's."""
+    class Names:
+        def map_token(self, t):
+            return {"alpha"} if t == "alpha" else set()
+    strings = [b"alpha: usage and options"] + rare("one", 10) + rare("unknown", 40)
+    f = core.Facts({s: 0 for s in strings}, None, ())
+    e4 = core.ENGINES[4]
+    run = lambda cfg: core.decide(f, cfg, Names(), lambda s: set(SETS[s]), {}, {}, lambda s: set(), None,  # noqa: E731
+                                  index_of(SETS))
+    d = run(e4)
+    assert d.top_b == "alpha" and d.checks[0].candidate.rule in core.STRING_RULES
+    on = replace(e4, index=core.IndexRule(Fraction(8), Fraction(3), share=Fraction(3, 10)))
+    assert run(replace(on, name_share=Fraction(1, 10))).top_b == "alpha"            # share 10/51
+    assert run(replace(on, name_share=Fraction(1, 5))).top_b is None
+    with pytest.raises(ValueError):
+        replace(e4, name_share=Fraction(1, 10))

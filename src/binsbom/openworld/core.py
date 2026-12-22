@@ -86,15 +86,19 @@ class Config:
     exclude: bool = False
     ratio: tuple[int, Fraction] | None = None        # (m, r): accept |V| <= RATIO_VMAX, matched >= m, share >= r
     index: IndexRule | None = None
+    name_share: Fraction = Fraction(0)   # least share (strindex) of a candidate proposed from a string
 
     def __post_init__(self):
         if set(self.proposers) - set(PROPOSERS):
             raise ValueError(f"unknown proposer in {self.proposers}")
         if self.tie not in TIES:
             raise ValueError(f"unknown tie rule {self.tie!r}")
+        if self.name_share and self.index is None:
+            raise ValueError("name_share needs an index rule")
 
 
 RATIO_VMAX = 200
+STRING_RULES = frozenset({"word", *PRIORITY})
 V1_PARAMS = Params(5, 5, Fraction(8))                      # presence2's frozen selection
 ENGINES = {
     2: Config(V1_PARAMS, 10, 10, ("soname", "rules", "words"), "weight"),             # presence3
@@ -181,6 +185,15 @@ def _index_rule(checks: list[Check], rule: IndexRule, strings, index) -> None:
                 ch.status = "not-corroborated"
 
 
+def _name_share_rule(checks: list[Check], least: Fraction, strings, index) -> None:
+    """A source the file merely mentions must also explain part of it. Not for soname and loader candidates:
+    there the file declares its own name. A source missing from the index has share 0."""
+    for ch in checks:
+        if (ch.candidate.rule in STRING_RULES and ch.status == "accepted"
+                and index.share(strings, ch.candidate.source) < least):
+            ch.status = "not-corroborated"
+
+
 def _ratio(ch: Check) -> Fraction:
     return Fraction(len(ch.matched), max(len(ch.v), 1))
 
@@ -231,6 +244,8 @@ def decide(f: Facts, cfg: Config, sources: Sources, literals_for: Callable[[str]
         d.checks.append(ch)
     if cfg.index:
         _index_rule(d.checks, cfg.index, f.strings, index)
+    if cfg.name_share and not go_file:                  # a Go file's strings are not separated: no share exists
+        _name_share_rule(d.checks, cfg.name_share, f.strings, index)
     accepted = [ch for ch in d.checks if ch.status == "accepted"]
     if go_file and accepted:
         # A Go binary links every dependency in statically, so their strings are all present; only the

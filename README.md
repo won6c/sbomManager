@@ -246,7 +246,8 @@ strings. It is prior art-adjacent to RelicBOM, not a claim of being better.
 
 Three pre-registered runs, each once, on fresh Debian 12 amd64 ELF files with upstream sources from the same
 snapshot (same-snapshot condition; [presence2](evaluations/presence2/RESULTS_presence2.md),
-[presence3](evaluations/presence3/RESULTS_presence3.md), [presence4](evaluations/presence4/RESULTS_presence4.md)):
+[presence3](evaluations/presence3/RESULTS_presence3.md), [presence4](evaluations/presence4/RESULTS_presence4.md),
+[presence5](evaluations/presence5/RESULTS_presence5.md)):
 
 | | files | named | right | accuracy | precision |
 |---|---|---|---|---|---|
@@ -259,6 +260,8 @@ snapshot (same-snapshot condition; [presence2](evaluations/presence2/RESULTS_pre
 | fingerprint-DB presence, lenient (presence3 test2) | 400 | 3 | 0 | – | – |
 | engine 2 (presence4 test3) | 400 | 172 | 155 | 38.75% [33.75, 43.50] | 90.1% |
 | **engine 3** (presence4 test3) | 400 | 204 | 190 | **47.50%** [42.50, 52.50] | **93.1%** |
+| engine 3 (presence5 test4) | 400 | 210 | 197 | 49.25% [44.50, 54.00] | 93.8% |
+| **v4, harness only** (presence5 test4) | 400 | 241 | 230 | **57.50%** [52.75, 62.00] | **95.4%** |
 
 - Corroboration keeps the hits and removes most wrong names (engine 1: 51 wrong → 5 in presence2).
 - Engine 2 vs engine 1 on the same 400 files: **+25.25 pt accuracy [+21.00, +29.50]** at the same precision;
@@ -272,6 +275,10 @@ snapshot (same-snapshot condition; [presence2](evaluations/presence2/RESULTS_pre
   sources once the names are candidates. Haskell 0 → 20 of 33, Perl XS 0 → 9 of 16; Go/Rust still 0 of 5.
   The `openworld_presence` command defaults to engine 3; the CLI gives the harness's decisions on the
   dev3 files it was checked on (25 of 25).
+- v4 adds the Go build path with Go string matching, a rule for small sources, and a short table of hosts a
+  plugin must not be named after. On the same 400 fresh files it is +8.25 points over engine 3
+  [+5.75, +11.00]; 33 files right only under v4, none only under engine 3. It is not in the
+  `openworld_presence` command yet.
 - Engines 2 and 3 now share one decision flow (`openworld/core.py`); re-deciding all 2,800 recorded rows of
   presence3/presence4 with it gives 0 differences (`evaluations/openworld_regression.py`). Each round's
   freeze check runs from its git tag (`scripts/verify_frozen.sh`, tags `presence2-frozen` …), since the
@@ -318,7 +325,8 @@ User -> Frontend -> API -> Core Harness / SystemCollector
 │   ├── binsbom/               # Docker corpus + rootfs, evaluate.py, compare_syft.py, results
 │   ├── presence2/             # pre-registered open-world measurement: stage-1 freeze, harness, baselines
 │   ├── presence3/             # engine 2 vs engine 1 on fresh files (same procedure)
-│   └── presence4/             # engine 3 vs engine 2 on fresh files (same procedure)
+│   ├── presence4/             # engine 3 vs engine 2 on fresh files (same procedure)
+│   └── presence5/             # v4 vs engine 3 on fresh files (evaluations/openworld_round.py)
 ├── memory/data/               # Local cache, scan history, test fixtures
 └── src/                       # Runnable source code
     ├── main.py                # FastAPI entrypoint

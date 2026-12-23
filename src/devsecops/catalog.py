@@ -201,7 +201,11 @@ def apk(res) -> list[Pkg]:
                 last_file = f"/{cur_dir}/{v}" if cur_dir else f"/{v}"
                 p.files.append(last_file)
             elif k == "Z" and last_file and v.startswith("Q1"):
-                p.checksums[last_file] = ("sha1", base64.b64decode(v[2:]).hex())
+                try:
+                    digest = base64.b64decode(v[2:]).hex()
+                except ValueError:
+                    digest = ""                  # unreadable checksum: matches no file, so never "verified"
+                p.checksums[last_file] = ("sha1", digest)
         if p and p.version:
             out.append(p)
     return out
@@ -273,6 +277,20 @@ def _actual(res, path: str, algo: str) -> str | None:
         return h(res.links[link].encode()).hexdigest()
     real = res.resolve(path)
     return h(res.by_path(real).read()).hexdigest() if real else None
+
+
+def unchanged_os_files(res, paths: set[str]) -> dict[str, str]:
+    """Which of these files an OS package installed and nobody changed since: {path: "deb:zlib1g 1:1.2.13"}.
+    The package database must list the file and its checksum must match the bytes on disk. A replaced file, one
+    without a checksum, and Python packages (a wheel may bundle anything) are left out."""
+    out: dict[str, str] = {}
+    div = _diversions(res)
+    for p in dpkg(res) + apk(res):
+        for listed, (algo, digest) in p.checksums.items():
+            at = res.resolve(div.get(listed, listed), follow_last=False)
+            if at in paths and at not in out and at not in res.links and _actual(res, at, algo) == digest.lower():
+                out[at] = f"{p.ecosystem}:{p.name} {p.version}"
+    return out
 
 
 def _upstream(version: str) -> str:

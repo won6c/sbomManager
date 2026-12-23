@@ -20,6 +20,9 @@ The role says what the name claims: `built-from`, or only `contains` when it exp
 telling strings (a library linked into another program). On a system whose os-release says `ID=debian` both are components.
 Elsewhere only `built-from` is; `contains` is listed as `similar` (evaluations/presence8/RESULTS_presence8.md).
 
+A file that an OS package installed and that still has the package's checksum is already in the SBOM under that package. A
+name found in it is listed under `packaged`, not as a component. If its bytes changed, the name stays a component.
+
 Output components follow presence.py: `devsecops:origin = binsbom-presence` (kept away
 from version matching by merge.py), no version, `devsecops:match_method = open-world`.
 Only the corroborated top-1 is a component; other corroborated names are listed as
@@ -52,6 +55,7 @@ from binsbom.openworld.role import BUILT_FROM, role
 from binsbom.source import open_source
 
 from . import labels as L
+from .catalog import unchanged_os_files
 from .jsonio import write_json
 
 # The setting presence2 selected on its dev split by the frozen rule and then measured once on the
@@ -176,6 +180,17 @@ def hints_outside_debian(r: dict) -> dict:
     return {**r, "components": kept, "similar": similar}
 
 
+def set_aside_packaged(r: dict) -> dict:
+    """Move names found in unchanged files of OS packages from `components` to `packaged`."""
+    where = lambda c: c["evidence"]["occurrences"][0]["location"]        # noqa: E731
+    with open_source(r["source"]) as res:
+        owner = unchanged_os_files(res, {where(c) for c in r["components"]})
+    return {**r, "components": [c for c in r["components"] if where(c) not in owner],
+            "packaged": [{"path": where(c), "name": c["name"], "package": owner[where(c)],
+                          **{"role": x["value"] for x in c["properties"] if x["name"] == P_ROLE}}
+                         for c in r["components"] if where(c) in owner]}
+
+
 def decide_with_role(data: bytes, cfg: core.Config, sources, literals_for, df, generic, go_literals_for, go_bg, index):
     """Engine 6: (engine 5's decision, role and share of its name)."""
     f = core.facts(data, with_exports=True, with_go=True)
@@ -275,8 +290,8 @@ def main(argv=None) -> int:
                  go_literals_for=go, go_bg=GoBackground.load(a.go_background), index=pack.index)
         params = {"engine": 6, "D": a.D, "k": a.k, "theta": a.theta, "G": a.G, "N": a.N, "tie": a.tie, "veto": a.veto,
                   "pack": pack.meta, "fallback": "none" if not a.cache else "fetch" if a.fetch else "cache"}
-        write_json(a.out, {"source": a.source, "snapshot": pack.meta["snapshot"], "suite": pack.meta["suite"],
-                           "params": params, **hints_outside_debian(r)})
+        write_json(a.out, set_aside_packaged({"source": a.source, "snapshot": pack.meta["snapshot"],
+                                              "suite": pack.meta["suite"], "params": params, **hints_outside_debian(r)}))
         return 0
     if a.engine == 4:
         print("openworld_presence: engine 4 (no --pack: fewer names, see README)", file=sys.stderr)
@@ -297,7 +312,7 @@ def main(argv=None) -> int:
     params = {"engine": a.engine, "D": a.D, "k": a.k, "theta": a.theta,
               **({"G": a.G, "N": a.N, "tie": a.tie} if v2 else {}), **({"veto": a.veto} if a.engine >= 3 else {}),
               **({"exclude": v4.exclude, "ratio": [v4.ratio[0], str(v4.ratio[1])]} if v4 else {})}
-    write_json(a.out, {"source": a.source, "snapshot": a.snapshot, "suite": a.suite, "params": params, **r})
+    write_json(a.out, set_aside_packaged({"source": a.source, "snapshot": a.snapshot, "suite": a.suite, "params": params, **r}))
     return 0
 
 

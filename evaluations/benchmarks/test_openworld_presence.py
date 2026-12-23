@@ -114,7 +114,7 @@ def test_merge_adds_openworld_names_away_from_grype_and_reports_status():
     assert [c["name"] for c in full["components"]] == ["zlib", "expat"]
     assert [c["name"] for c in grype_in["components"]] == ["zlib"]
     assert stats["openworld"] == {"status": "assessed", "added": 1, "already_reported": 1, "abstained": 1,
-                                  "elf_files_scanned": 3, "params": {"engine": 3}}
+                                  "in_unchanged_package_files": 0, "elf_files_scanned": 3, "params": {"engine": 3}}
     assert merge.merge(syft, {"components": []})[2]["openworld"] == {"status": "not assessed"}
     cov = gate.coverage(full, {"matches": []})
     assert {"component": "pkg:generic/expat", "name": "expat", "why": "open-world name only"} in cov["not_assessed"]["items"]

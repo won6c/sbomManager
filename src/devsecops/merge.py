@@ -161,6 +161,7 @@ def merge(syft_doc: dict, presence: dict, build: dict | None = None,
              "openworld": ({"status": "assessed", "added": ow_added, "already_reported": ow_skipped,
                             "abstained": len(openworld.get("abstained", [])),
                             **({"similar_only": len(openworld["similar"])} if openworld.get("similar") else {}),
+                            "in_unchanged_package_files": len(openworld.get("packaged", [])),
                             "elf_files_scanned": openworld.get("elf_files_scanned"),
                             "params": openworld.get("params")} if openworld is not None
                            else {"status": "not assessed"}),

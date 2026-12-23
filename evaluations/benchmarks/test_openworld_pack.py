@@ -1,8 +1,11 @@
 """The pack gives what the literal sets give: matched strings, weight, |V|, residue; and it says what it lacks."""
 import array
+import base64
+import hashlib
 import json
 import random
 import sys
+import tarfile
 from dataclasses import replace
 from fractions import Fraction
 
@@ -14,6 +17,7 @@ from binsbom.openworld.corroborate import Unavailable, df_key
 from binsbom.openworld.debian import Sources
 from binsbom.openworld.strindex import StringIndex, key
 from devsecops import openworld_presence as OP
+from devsecops.merge import merge
 from test_openworld_read import make_elf
 
 TEXT = "\n\n".join(f"Package: {s}\nBinary: {b}\nVersion: 1-1" for s, b in
@@ -135,3 +139,37 @@ def test_a_go_file_is_not_silently_dropped():
     with pytest.raises(Unavailable) as e:
         OP._no_go_literals("etcd")
     assert e.value.reason == P.GO_FILE
+
+
+def test_names_in_unchanged_package_files_are_set_aside(tmp_path):
+    lits = {f"a rare message number {i}".encode() for i in range(30)}
+    make(tmp_path, {"later": lits}, {})
+    elf = make_elf(64, True, 62, [(".rodata", 1, 2, b"\0" + b"\0".join(sorted(lits)) + b"\0")])
+    good, q1 = hashlib.md5(elf).hexdigest(), base64.b64encode(hashlib.sha1(elf).digest()).decode()
+    root = tmp_path / "root"
+    info = root / "var/lib/dpkg/info"
+    for d in ("usr/lib", "usr/local", "opt", "etc", "var/lib/dpkg/info", "usr/lib/apk/db", "opt/x.dist-info"):
+        (root / d).mkdir(parents=True, exist_ok=True)
+    (root / "lib").symlink_to("usr/lib")                                   # merged /usr: the database says /lib/...
+    for f in ("usr/lib/same.so", "usr/lib/replaced.so", "usr/lib/nosum.so", "usr/lib/apk.so", "usr/lib/badsum.so", "usr/local/own", "opt/wheel.so"):
+        (root / f).write_bytes(elf)
+    (root / "usr/lib/link.so").symlink_to("../local/own")                  # a packaged link does not cover its target
+    (root / "etc/os-release").write_text("ID=debian\n")
+    (root / "var/lib/dpkg/status").write_text("Package: p\nStatus: install ok installed\nArchitecture: amd64\nVersion: 1-1\n")
+    (info / "p.list").write_text("/lib/same.so\n/lib/replaced.so\n/lib/nosum.so\n/lib/link.so\n")
+    (info / "p.md5sums").write_text(f"{good}  lib/same.so\n{'0' * 32}  lib/replaced.so\n{good}  lib/link.so\n")
+    (root / "usr/lib/apk/db/installed").write_text(f"P:q\nV:2-r0\nF:lib\nR:apk.so\nZ:Q1{q1}\nR:badsum.so\nZ:Q1abc\n")
+    (root / "opt/x.dist-info/METADATA").write_text("Name: x\nVersion: 1\n")
+    (root / "opt/x.dist-info/RECORD").write_text(
+        f"wheel.so,sha256={base64.urlsafe_b64encode(hashlib.sha256(elf).digest()).decode().rstrip('=')},1\n")
+    with tarfile.open(tmp_path / "root.tar", "w") as t:
+        t.add(root, ".")
+    for source in (f"dir:{root}", f"tar:{tmp_path / 'root.tar'}"):
+        assert OP.main([source, "-o", str(tmp_path / "o.json"), "--pack", str(tmp_path / "p.bin")]) == 0
+        r = json.loads((tmp_path / "o.json").read_text())
+        assert [(x["path"], x["name"], x["package"], x["role"]) for x in r["packaged"]] == [
+            ("/usr/lib/apk.so", "later", "apk:q 2-r0", "built-from"), ("/usr/lib/same.so", "later", "deb:p 1-1", "built-from")]
+        assert {c["evidence"]["occurrences"][0]["location"] for c in r["components"]} == {
+            "/usr/lib/replaced.so", "/usr/lib/nosum.so", "/usr/lib/badsum.so", "/usr/local/own", "/opt/wheel.so"}
+        _, _, stats = merge({"components": []}, {"components": []}, openworld=r)
+        assert (stats["openworld"]["added"], stats["openworld"]["in_unchanged_package_files"]) == (5, 2)

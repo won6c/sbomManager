@@ -89,6 +89,8 @@ OPENWORLD_PACK=openworld-pack.bin scripts/devsecops_pipeline.sh demo devsecops-d
 - A name that explains less than a fifth of the file's telling strings is marked `contains`, not `built-from`. On a system
   whose os-release is not `ID=debian`, or is missing, `contains` names are only listed as `similar` hints and stay out of the SBOM
   ([presence8](evaluations/presence8/RESULTS_presence8.md)).
+- A name found in a file that an OS package installed and that still matches the package's checksum is listed under `packaged` and stays out
+  of the SBOM, because the package record already covers the file. If the file was changed after installation, the name stays in.
 - Without a pack the command runs engine 4 and says so. `scripts/build_openworld_pack.py` rebuilds the file.
 
 ## More

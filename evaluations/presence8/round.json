@@ -1,0 +1,16 @@
+{
+ "name": "presence8",
+ "seed": "presence8-2026-12-23",
+ "split_seed": "presence8-archive-split",
+ "arm": "v3.25",
+ "skip": 320,
+ "test_role": 300,
+ "dev_built": 100,
+ "test_built": 200,
+ "max_static_bytes": 20000000,
+ "margins": ["3/2", "2", "3"],
+ "margin": null,
+ "decision": {"min_precision": "9/10", "max_false": "3/20"},
+ "code_files": [],
+ "work_files": []
+}

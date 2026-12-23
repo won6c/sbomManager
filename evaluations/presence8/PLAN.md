@@ -1,4 +1,4 @@
-# Plan: "built from" and "contains" as two claims (engine 6, presence8, rev2, needs approval)
+# Plan: "built from" and "contains" as two claims (engine 6, presence8, rev3; rev2 approved 2026-12-23)
 
 **Problem.** Engine 5 has one kind of answer, "this file is X". When a program has a library linked in, it can say the library's name
 as if it were the program (presence7: koka / mimalloc, lighthouse / jemalloc, inputplumber / libyaml, nickel / tree-sitter).
@@ -70,3 +70,11 @@ archive. Test 2 shows what the method can do, not a rate on real products. x86-6
 - **What a versionless `contains` is for:** licence review and "which products hold this library". It never reaches CVE matching.
 - The dev/test split of the archives uses its own seed. Wrong names caused by a copy inside an archive are found by reading the wrong
   names after scoring; they are described, not moved.
+
+## rev3 (during implementation, before any dev file was scored)
+
+A synthetic test showed that rev2's "the rival's weight is taken over the whole residual" is wrong: two different libraries in one
+file would be each other's rival, and both would be ambiguous. The rival's weight is taken over the strings the best source
+matched, which is what "on the same strings" in the design meant. After an ambiguous group only the best source's strings
+are removed. Also fixed here: `-static` packages over 20 MB (LLVM, clang and a few more) are left out; an origin's
+archives are pooled; the joined files are stripped. Limits and pass rules are unchanged.

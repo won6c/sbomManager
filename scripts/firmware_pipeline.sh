@@ -36,7 +36,7 @@ echo "[1/7] extract (unblob)"
 # instead of filling the runner's disk; the result leaves the container as a tar stream.
 rm -rf "$OUT/extract"; mkdir -p "$OUT/extract"
 if timeout 1200 docker run --rm --network none --memory "$((MAX_EXTRACT_MB + 2048))m" --cpus 2 --pids-limit 512 \
-     --user "$U" --tmpfs /tmp:rw,mode=1777 --tmpfs "/work:rw,size=${MAX_EXTRACT_MB}m,mode=1777" \
+     --user "$U" -w /tmp --tmpfs /tmp:rw,mode=1777 --tmpfs "/work:rw,size=${MAX_EXTRACT_MB}m,mode=1777" \
      -v "$(dirname "$FW"):/in:ro" --entrypoint sh "$(img unblob)" \
      -c 'mkdir /work/x; unblob -e /work/x -d 8 --report /work/x/unblob-report.json "$1" >&2; rc=$?
          echo "extract_used_mb=$(du -sm /work | cut -f1)" >&2; [ $rc -eq 0 ] && tar -C /work/x -cf - .; exit $rc' \

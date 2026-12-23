@@ -97,7 +97,7 @@ def test_pack_says_what_it_lacks(tmp_path):
         P.Pack.load(tmp_path / "bad.bin")
 
 
-def test_cli_with_a_pack_needs_nothing_else(tmp_path, capsys):
+def test_cli_with_a_pack_needs_nothing_else(tmp_path, monkeypatch):
     lits = {f"a rare message number {i}".encode() for i in range(30)}
     make(tmp_path, {"later": lits}, {})
     root = tmp_path / "root"
@@ -112,11 +112,17 @@ def test_cli_with_a_pack_needs_nothing_else(tmp_path, capsys):
         (root / "usr" / "lib" / "os-release").write_text(release)
         assert OP.main([f"dir:{root}", "-o", str(out), "--pack", str(tmp_path / "p.bin")]) == 0
         return json.loads(out.read_text())
-    for release in ('ID="alpine"\n', "ID_LIKE=debian\nID=ubuntu\n", ""):              # a hint, not a component
+    said = lambda r: [(c["name"], next(p["value"] for p in c["properties"] if p["name"] == OP.P_ROLE)) for c in r["components"]]   # noqa: E731,E501
+    for release in ('ID="alpine"\n', "ID_LIKE=debian\nID=ubuntu\n", "", "NAME=x\nID=debian\n"):
         r = run(release)
-        assert r["components"] == [] and [(h["path"], h["similar_to"]) for h in r["similar"]] == [("/bin/x", "later")]
+        assert said(r) == [("later", "built-from")] and r["similar"] == [] and r["params"]["engine"] == 6
+    monkeypatch.setattr("binsbom.openworld.role.BUILT_FROM_SHARE", 2)                    # now the name explains too little
+    for release in ('ID="alpine"\n', "ID_LIKE=debian\nID=ubuntu\n", ""):
+        r = run(release)
+        assert r["components"] == [] and [(h["path"], h["similar_to"], h["role"]) for h in r["similar"]] == [
+            ("/bin/x", "later", "contains")]
     r = run("NAME=x\nID=debian\n")
-    assert [c["name"] for c in r["components"]] == ["later"] and r["params"]["engine"] == 5 and r["similar"] == []
+    assert said(r) == [("later", "contains")] and r["similar"] == []
     assert r["params"]["fallback"] == "none"
     for bad in (["--engine", "5"], ["--pack", "p", "--engine", "4"], [], ["--pack", "p", "--cache", str(tmp_path)],
                 ["--pack", str(tmp_path / "p.bin"), "-D", "10"]):

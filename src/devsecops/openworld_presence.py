@@ -2,7 +2,7 @@
 
 binsbom's fingerprint DB only finds the libraries it was built from (closed world).
 This step proposes a name from the file itself, and with a pack also from a table of strings generated from every
-Debian source that ships a program or library. Engine 5 (default with `--pack`) is engine 4 plus that table: a source
+Debian source that ships a program or library. Engine 6 (default with `--pack`) is engine 5 plus the role of its name; engine 5 is engine 4 plus that table: a source
 that shares many rare strings with the file is proposed too, and a name found in a string must explain at least 5% of
 the file's telling strings. The pack holds hashes only and needs no network (binsbom.openworld.pack); for Go files and
 sources outside it, give `--cache` as well. Engine 4 (default without a pack) is engine 3 plus: for a Go binary, the
@@ -16,8 +16,9 @@ a background of 2,000 popular packages; engine 1: the five rules only — maps i
 source package by rule, then checks that the upstream source of that package contains other literals
 found in the file — never the strings that named it. See src/binsbom/openworld/.
 
-Engine 5's names are components only on a system whose os-release says `ID=debian`; elsewhere they are listed as
-`similar` (measured on Alpine: evaluations/presence7/RESULTS_presence7.md).
+The role says what the name claims: `built-from`, or only `contains` when it explains less than a fifth of the file's
+telling strings (a library linked into another program). On a system whose os-release says `ID=debian` both are components.
+Elsewhere only `built-from` is; `contains` is listed as `similar` (evaluations/presence8/RESULTS_presence8.md).
 
 Output components follow presence.py: `devsecops:origin = binsbom-presence` (kept away
 from version matching by merge.py), no version, `devsecops:match_method = open-world`.
@@ -47,6 +48,7 @@ from binsbom.openworld.gofile import GoBackground, UpstreamLiteralsGo
 from binsbom.openworld.pack import GO_FILE, Background, Pack
 from binsbom.openworld.propose2 import Settings, identify_bytes_v2
 from binsbom.openworld.propose3 import TIES3, Settings3, UpstreamLiterals3, identify_bytes_v3
+from binsbom.openworld.role import BUILT_FROM, role
 from binsbom.source import open_source
 
 from . import labels as L
@@ -64,6 +66,8 @@ DEFAULT_V3 = Settings3(DEFAULT_V2, tie="weight", veto=False)
 # Engine 4: core.ENGINES[4]; presence5 selected the small-source ratio on its dev4 and measured the engine
 # once on test4 (evaluations/presence5/RESULTS_presence5.md).
 # Engine 5: core.ENGINES[5], measured once on test5 (evaluations/presence6/RESULTS_presence6.md).
+# Engine 6: engine 5's names with a role (binsbom.openworld.role; evaluations/presence8/RESULTS_presence8.md).
+P_ROLE = "devsecops:openworld_role"
 DATA = Path(__file__).resolve().parents[1] / "binsbom" / "openworld" / "data"
 GENERIC = DATA / "generic_words.bookworm-20261220T204557Z.tsv"
 GO_BACKGROUND = DATA / "go_background.bookworm-20261220T204557Z.xz"
@@ -158,20 +162,34 @@ def os_id(res) -> str | None:
 
 
 def hints_outside_debian(r: dict) -> dict:
-    """Engine 5's names as "similar to" hints, not components, unless the system says it is Debian. Decided by
-    presence7: of 300 Alpine files whose project Debian does not have, 17.7% got a name; the limit was 15%."""
-    if r["os_id"] == "debian":
-        return {**r, "similar": []}
-    hint = lambda c: {"path": c["evidence"]["occurrences"][0]["location"], "similar_to": c["name"],                # noqa: E731
-                      "why": c["evidence"]["identity"][0]["methods"][0]["value"]}
-    return {**r, "components": [], "similar": [hint(c) for c in r["components"]]}
+    """Which names are components is set by two pre-registered tests on Alpine files. On a system that says it is Debian: all.
+    Elsewhere, or when unknown: `built-from` names (presence8: given to 11.0% of files whose project Debian lacks, limit
+    15%); `contains` names are listed as "similar to" hints."""
+    kept, similar = [], []
+    for c in r["components"]:
+        said = next(x["value"] for x in c["properties"] if x["name"] == P_ROLE)
+        if r["os_id"] == "debian" or said == BUILT_FROM:
+            kept.append(c)
+        else:
+            similar.append({"path": c["evidence"]["occurrences"][0]["location"], "similar_to": c["name"], "role": said,
+                            "why": c["evidence"]["identity"][0]["methods"][0]["value"]})
+    return {**r, "components": kept, "similar": similar}
+
+
+def decide_with_role(data: bytes, cfg: core.Config, sources, literals_for, df, generic, go_literals_for, go_bg, index):
+    """Engine 6: (engine 5's decision, role and share of its name)."""
+    f = core.facts(data, with_exports=True, with_go=True)
+    if f is None:
+        return core.identify(data, cfg, sources, literals_for, df, generic), (None, None)
+    d = core.decide(f, cfg, sources, literals_for, df, generic, go_literals_for, go_bg, index)
+    return d, role(f, d, index)
 
 
 def scan(source: str, sources: Sources, literals_for, df: Mapping, params: Params,
          v2: Settings | None = None, generic: Mapping[str, int] | None = None,
          v3: Settings3 | None = None, v4: core.Config | None = None,
          go_literals_for=None, go_bg: GoBackground | None = None, index=None) -> dict:
-    """Engine 4 or 5 with `v4` (it also needs the Go provider and background, engine 5 the string index), else engine 3 with `v3` if given, else engine 2 with `v2`, else engine 1 (`params`). Engines 3 and
+    """Engine 4 with `v4` (it also needs the Go provider and background), engine 6 with `v4` and the string index, else engine 3 with `v3` if given, else engine 2 with `v2`, else engine 1 (`params`). Engines 3 and
     4 expect `literals_for` to read the v3 source languages (UpstreamLiterals3)."""
     out = {"components": [], "abstained": [], "elf_files_scanned": 0}
     with open_source(source) as res:
@@ -179,9 +197,12 @@ def scan(source: str, sources: Sources, literals_for, df: Mapping, params: Param
         for f in res.elf_files():
             out["elf_files_scanned"] += 1
             data = f.read()
-            if v4 is not None:
+            said = share = None
+            if index is not None:
+                d, (said, share) = decide_with_role(data, v4, sources, literals_for, df, generic or {}, go_literals_for, go_bg, index)
+            elif v4 is not None:
                 d = core.identify(data, v4, sources, literals_for, df, generic or {},
-                                  go_literals_for=go_literals_for, go_bg=go_bg, index=index)
+                                  go_literals_for=go_literals_for, go_bg=go_bg)
             elif v3 is not None:
                 d = identify_bytes_v3(data, sources, literals_for, df, generic or {}, v3)
             elif v2 is not None:
@@ -189,7 +210,12 @@ def scan(source: str, sources: Sources, literals_for, df: Mapping, params: Param
             else:
                 d = identify_bytes(data, sources, literals_for, df, params)
             if d.top_b:
-                out["components"].append(component(f.location.path, f.sha256, d))
+                c = component(f.location.path, f.sha256, d)
+                if said:
+                    c["properties"].append({"name": P_ROLE, "value": said})
+                if share is not None:
+                    c["properties"].append({"name": "devsecops:openworld_share", "value": f"{float(share):.3f}"})
+                out["components"].append(c)
             else:
                 out["abstained"].append({"path": f.location.path, "reason": d.abstain_b,
                                          "proposal_only": d.top_a})
@@ -200,7 +226,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="devsecops.openworld_presence")
     ap.add_argument("source", help="dir:PATH | tar:PATH | file:PATH")
     ap.add_argument("-o", "--out", required=True)
-    ap.add_argument("--pack", type=Path, help="open-world pack: engine 5, offline (README, Open-world pack)")
+    ap.add_argument("--pack", type=Path, help="open-world pack: engine 6, offline (README, Open-world pack)")
     ap.add_argument("--snapshot", help="snapshot.debian.org timestamp, e.g. 20261220T204557Z")
     ap.add_argument("--suite", default="bookworm")
     ap.add_argument("--keyring", type=Path, help="debian-archive-keyring.gpg")
@@ -210,18 +236,18 @@ def main(argv=None) -> int:
     ap.add_argument("-D", type=int, default=DEFAULT.D)
     ap.add_argument("-k", type=int, default=DEFAULT.k)
     ap.add_argument("--theta", default=str(DEFAULT.theta))
-    ap.add_argument("--engine", type=int, choices=[1, 2, 3, 4, 5], help="default: 5 with --pack, else 4")
-    ap.add_argument("--generic", type=Path, default=GENERIC, help="engines 2 to 4: generic-word table (engine 5: the pack's)")
-    ap.add_argument("--go-background", type=Path, default=GO_BACKGROUND, help="engines 4 and 5: Go string background")
+    ap.add_argument("--engine", type=int, choices=[1, 2, 3, 4, 6], help="default: 6 with --pack, else 4")
+    ap.add_argument("--generic", type=Path, default=GENERIC, help="engines 2 to 4: generic-word table (engine 6: the pack's)")
+    ap.add_argument("--go-background", type=Path, default=GO_BACKGROUND, help="engines 4 and 6: Go string background")
     ap.add_argument("-G", type=int, default=DEFAULT_V2.G)
     ap.add_argument("-N", type=int, default=DEFAULT_V2.N)
     ap.add_argument("--tie", choices=list(TIES3), default=DEFAULT_V3.tie, help="ratio: engines 3 and up only")
     ap.add_argument("--veto", action=argparse.BooleanOptionalAction, default=DEFAULT_V3.veto,
                     help="engines 3 and up: abstain when a declared self-name is rejected")
     a = ap.parse_args(argv)
-    a.engine = a.engine or (5 if a.pack else 4)
-    if (a.engine == 5) != bool(a.pack):
-        ap.error("--engine 5 and --pack go together")
+    a.engine = a.engine or (6 if a.pack else 4)
+    if (a.engine == 6) != bool(a.pack):
+        ap.error("--engine 6 and --pack go together")
     if (a.cache or not a.pack) and not (a.cache and a.snapshot and a.keyring):
         ap.error("--cache, --snapshot and --keyring are needed together" + ("" if a.pack else " (or give --pack)"))
     if a.pack and a.df:
@@ -236,7 +262,7 @@ def main(argv=None) -> int:
     if a.cache:
         archive = Archive(a.snapshot, a.suite, a.keyring, a.cache / "archive", **kw)
         sources = Sources(archive.index("main/source/Sources.xz"))
-    if a.engine == 5:
+    if a.engine == 6:
         pack = Pack.load(a.pack)
         if a.D != pack.D:
             ap.error(f"the pack fixes -D {pack.D}")
@@ -247,7 +273,7 @@ def main(argv=None) -> int:
         cfg = replace(core.ENGINES[5], params=p, G=a.G, N=a.N, tie=a.tie, veto=a.veto)
         r = scan(a.source, pack.sources, with_fallback(pack, up), pack.df, p, None, pack.generic, None, cfg,
                  go_literals_for=go, go_bg=GoBackground.load(a.go_background), index=pack.index)
-        params = {"engine": 5, "D": a.D, "k": a.k, "theta": a.theta, "G": a.G, "N": a.N, "tie": a.tie, "veto": a.veto,
+        params = {"engine": 6, "D": a.D, "k": a.k, "theta": a.theta, "G": a.G, "N": a.N, "tie": a.tie, "veto": a.veto,
                   "pack": pack.meta, "fallback": "none" if not a.cache else "fetch" if a.fetch else "cache"}
         write_json(a.out, {"source": a.source, "snapshot": pack.meta["snapshot"], "suite": pack.meta["suite"],
                            "params": params, **hints_outside_debian(r)})

@@ -53,7 +53,7 @@ OW_ARG=()
 # OPENWORLD_CACHE (dir with archive/, literals3/ and literals_go/), OPENWORLD_SNAPSHOT, OPENWORLD_KEYRING, optional OPENWORLD_DF.
 # OPENWORLD_PACK (a pack file) runs engine 5 without any of them.
 if [ -n "${OPENWORLD_PACK:-}" ]; then
-  echo "[4c] open-world names (engine 5, pack, offline, no version)"
+  echo "[4c] open-world names (engine 6, pack, offline, no version)"
   if $PY -m devsecops.openworld_presence "tar:$OUT/rootfs.tar" -o "$OUT/openworld.json" --pack "$OPENWORLD_PACK"; then
     OW_ARG=(--openworld "$OUT/openworld.json")
   else

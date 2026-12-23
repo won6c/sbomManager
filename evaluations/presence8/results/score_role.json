@@ -1,0 +1,515 @@
+{
+ "n": {
+  "A": 300,
+  "B": 300
+ },
+ "A": {
+  "built-from": {
+   "right": 177,
+   "named": 177,
+   "accuracy": {
+    "point": 0.59,
+    "ci95": [
+     0.5366666666666666,
+     0.6433333333333333
+    ]
+   },
+   "precision": {
+    "point": 1.0,
+    "ci95": [
+     1.0,
+     1.0
+    ]
+   },
+   "names_wrong": []
+  },
+  "contains": {
+   "right": 17,
+   "named": 21,
+   "accuracy": {
+    "point": 0.056666666666666664,
+    "ci95": [
+     0.03333333333333333,
+     0.08333333333333333
+    ]
+   },
+   "precision": {
+    "point": 0.8095238095238095,
+    "ci95": [
+     0.6363636363636364,
+     0.96
+    ]
+   },
+   "names_wrong": [
+    [
+     "supertuxkart",
+     "angelscript",
+     [
+      "supertuxkart"
+     ]
+    ],
+    [
+     "hlint",
+     "ghc",
+     [
+      "hlint"
+     ]
+    ],
+    [
+     "dqlite",
+     "raft",
+     [
+      "dqlite"
+     ]
+    ],
+    [
+     "tcl9",
+     "tdbc",
+     [
+      "tcl8.6"
+     ]
+    ]
+   ]
+  },
+  "any": {
+   "right": 194,
+   "named": 198,
+   "accuracy": {
+    "point": 0.6466666666666666,
+    "ci95": [
+     0.5933333333333334,
+     0.7
+    ]
+   },
+   "precision": {
+    "point": 0.9797979797979798,
+    "ci95": [
+     0.9587628865979382,
+     0.9951690821256038
+    ]
+   },
+   "names_wrong": [
+    [
+     "supertuxkart",
+     "angelscript",
+     [
+      "supertuxkart"
+     ]
+    ],
+    [
+     "hlint",
+     "ghc",
+     [
+      "hlint"
+     ]
+    ],
+    [
+     "dqlite",
+     "raft",
+     [
+      "dqlite"
+     ]
+    ],
+    [
+     "tcl9",
+     "tdbc",
+     [
+      "tcl8.6"
+     ]
+    ]
+   ]
+  },
+  "weakened": [
+   "kamailio",
+   "seahorse",
+   "bird2",
+   "perl-ev",
+   "hfd-service",
+   "glibmm",
+   "gexiv2-0.16",
+   "glirc",
+   "openblas",
+   "sioyek",
+   "libvirt-glib",
+   "perl-crypt-openssl-rsa",
+   "fcitx5-rime",
+   "gvpe",
+   "alex",
+   "docopt-cpp",
+   "tnef"
+  ]
+ },
+ "B": {
+  "built-from": {
+   "n": 300,
+   "count": 33,
+   "share": 0.11,
+   "ci95": [
+    0.07666666666666666,
+    0.14666666666666667
+   ],
+   "names": [
+    [
+     "xrandr",
+     "kodi"
+    ],
+    [
+     "php85-pecl-xdebug",
+     "xdebug"
+    ],
+    [
+     "py3-libvirt",
+     "libvirt-python"
+    ],
+    [
+     "coeurl",
+     "nheko"
+    ],
+    [
+     "minizip-ng",
+     "dolphin-emu"
+    ],
+    [
+     "py3-pyqt6-sip",
+     "sip4"
+    ],
+    [
+     "sofia-sip-linphone",
+     "sofia-sip"
+    ],
+    [
+     "linuxconsoletools",
+     "joystick"
+    ],
+    [
+     "skiasharp",
+     "harfbuzz"
+    ],
+    [
+     "py3-netifaces",
+     "netifaces"
+    ],
+    [
+     "sbcl-stage0",
+     "sbcl"
+    ],
+    [
+     "noise-repellent",
+     "juce"
+    ],
+    [
+     "raft",
+     "raft"
+    ],
+    [
+     "gzdoom",
+     "glslang"
+    ],
+    [
+     "py3-pycups",
+     "python-cups"
+    ],
+    [
+     "iipsrv",
+     "iipimage"
+    ],
+    [
+     "quickjs-ng",
+     "giac"
+    ],
+    [
+     "py3-lazy-object-proxy",
+     "lazy-object-proxy"
+    ],
+    [
+     "irssi-xmpp",
+     "irssi-plugin-xmpp"
+    ],
+    [
+     "emacspeak-server-eflite",
+     "eflite"
+    ],
+    [
+     "dansguardian",
+     "e2guardian"
+    ],
+    [
+     "raptor2",
+     "raptor2"
+    ],
+    [
+     "perl-syntax-operator-in",
+     "libxs-parse-keyword-perl"
+    ],
+    [
+     "cargo-tarpaulin",
+     "libgit2"
+    ],
+    [
+     "gpgmepp",
+     "gnupg2"
+    ],
+    [
+     "libretro-mgba",
+     "mgba"
+    ],
+    [
+     "sushi",
+     "gnome-sushi"
+    ],
+    [
+     "py3-pyrsistent",
+     "pyrsistent"
+    ],
+    [
+     "pdal",
+     "freecad"
+    ],
+    [
+     "cramfs",
+     "util-linux"
+    ],
+    [
+     "py3-pillow",
+     "pillow"
+    ],
+    [
+     "py3-smbc",
+     "pysmbc"
+    ],
+    [
+     "libxft",
+     "xft"
+    ]
+   ]
+  },
+  "contains": {
+   "n": 300,
+   "count": 8,
+   "share": 0.02666666666666667,
+   "ci95": [
+    0.01,
+    0.043333333333333335
+   ],
+   "names": [
+    [
+     "tic-80",
+     "mruby"
+    ],
+    [
+     "onnxruntime",
+     "onnx"
+    ],
+    [
+     "cosmic-monitor",
+     "renderdoc"
+    ],
+    [
+     "libfossil",
+     "sqlite3"
+    ],
+    [
+     "libgedit-amtk",
+     "amtk"
+    ],
+    [
+     "kglobalacceld",
+     "kglobalaccel"
+    ],
+    [
+     "xplr",
+     "libyaml"
+    ],
+    [
+     "rustnet",
+     "libbpf"
+    ]
+   ]
+  },
+  "any": {
+   "n": 300,
+   "count": 41,
+   "share": 0.13666666666666666,
+   "ci95": [
+    0.1,
+    0.17666666666666667
+   ],
+   "names": [
+    [
+     "tic-80",
+     "mruby"
+    ],
+    [
+     "xrandr",
+     "kodi"
+    ],
+    [
+     "php85-pecl-xdebug",
+     "xdebug"
+    ],
+    [
+     "py3-libvirt",
+     "libvirt-python"
+    ],
+    [
+     "coeurl",
+     "nheko"
+    ],
+    [
+     "onnxruntime",
+     "onnx"
+    ],
+    [
+     "minizip-ng",
+     "dolphin-emu"
+    ],
+    [
+     "cosmic-monitor",
+     "renderdoc"
+    ],
+    [
+     "py3-pyqt6-sip",
+     "sip4"
+    ],
+    [
+     "sofia-sip-linphone",
+     "sofia-sip"
+    ],
+    [
+     "linuxconsoletools",
+     "joystick"
+    ],
+    [
+     "skiasharp",
+     "harfbuzz"
+    ],
+    [
+     "py3-netifaces",
+     "netifaces"
+    ],
+    [
+     "sbcl-stage0",
+     "sbcl"
+    ],
+    [
+     "noise-repellent",
+     "juce"
+    ],
+    [
+     "raft",
+     "raft"
+    ],
+    [
+     "gzdoom",
+     "glslang"
+    ],
+    [
+     "py3-pycups",
+     "python-cups"
+    ],
+    [
+     "iipsrv",
+     "iipimage"
+    ],
+    [
+     "quickjs-ng",
+     "giac"
+    ],
+    [
+     "libfossil",
+     "sqlite3"
+    ],
+    [
+     "py3-lazy-object-proxy",
+     "lazy-object-proxy"
+    ],
+    [
+     "libgedit-amtk",
+     "amtk"
+    ],
+    [
+     "irssi-xmpp",
+     "irssi-plugin-xmpp"
+    ],
+    [
+     "kglobalacceld",
+     "kglobalaccel"
+    ],
+    [
+     "emacspeak-server-eflite",
+     "eflite"
+    ],
+    [
+     "dansguardian",
+     "e2guardian"
+    ],
+    [
+     "raptor2",
+     "raptor2"
+    ],
+    [
+     "perl-syntax-operator-in",
+     "libxs-parse-keyword-perl"
+    ],
+    [
+     "cargo-tarpaulin",
+     "libgit2"
+    ],
+    [
+     "xplr",
+     "libyaml"
+    ],
+    [
+     "gpgmepp",
+     "gnupg2"
+    ],
+    [
+     "libretro-mgba",
+     "mgba"
+    ],
+    [
+     "rustnet",
+     "libbpf"
+    ],
+    [
+     "sushi",
+     "gnome-sushi"
+    ],
+    [
+     "py3-pyrsistent",
+     "pyrsistent"
+    ],
+    [
+     "pdal",
+     "freecad"
+    ],
+    [
+     "cramfs",
+     "util-linux"
+    ],
+    [
+     "py3-pillow",
+     "pillow"
+    ],
+    [
+     "py3-smbc",
+     "pysmbc"
+    ],
+    [
+     "libxft",
+     "xft"
+    ]
+   ]
+  }
+ },
+ "decision": {
+  "precision_ok": true,
+  "false_names_ok": true,
+  "built_from_is_component_outside_debian": true
+ },
+ "go_files": {
+  "A": 6,
+  "B": 36
+ },
+ "unfetched": []
+}

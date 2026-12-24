@@ -1,0 +1,6 @@
+<td><details><summary>{{ r.review.get_status_display|default:"확인 필요" }}</summary>
+<form method="post" action="{% url 'review' scan.pk %}">{% csrf_token %}
+<input type="hidden" name="key" value="{{ r.key }}"><input type="hidden" name="tab" value="{{ tab }}"><input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="page" value="{{ page.number }}">{% if only_open %}<input type="hidden" name="open" value="1">{% endif %}
+<select name="status" aria-label="검토 상태">{% for value, label in statuses %}<option value="{{ value }}"{% if r.review.status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+<input name="note" maxlength="500" placeholder="메모" aria-label="메모" value="{{ r.review.note|default:'' }}"><button>저장</button></form></details>
+{% if r.review.note %}<div class="quiet">{{ r.review.note }}</div>{% endif %}</td>

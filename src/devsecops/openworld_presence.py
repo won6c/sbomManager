@@ -181,11 +181,15 @@ def hints_outside_debian(r: dict) -> dict:
 
 
 def set_aside_packaged(r: dict) -> dict:
-    """Move names found in unchanged files of OS packages from `components` to `packaged`."""
+    """Move names found in unchanged files of OS packages from `components` to `packaged`. Files without a name, and hints,
+    say which package installed them, so that what is left is the files nothing explains."""
     where = lambda c: c["evidence"]["occurrences"][0]["location"]        # noqa: E731
     with open_source(r["source"]) as res:
-        owner = unchanged_os_files(res, {where(c) for c in r["components"]})
-    return {**r, "components": [c for c in r["components"] if where(c) not in owner],
+        owner = unchanged_os_files(res, {where(c) for c in r["components"]}
+                                   | {x["path"] for k in ("abstained", "similar") for x in r.get(k, [])})
+    said = {k: [{**x, "package": owner[x["path"]]} if x["path"] in owner else x for x in r[k]]
+            for k in ("abstained", "similar") if k in r}
+    return {**r, **said, "components": [c for c in r["components"] if where(c) not in owner],
             "packaged": [{"path": where(c), "name": c["name"], "package": owner[where(c)],
                           **{"role": x["value"] for x in c["properties"] if x["name"] == P_ROLE}}
                          for c in r["components"] if where(c) in owner]}

@@ -29,3 +29,4 @@ data/intelligence_cache.db
 build/
 *.egg-info/
 memory/
+/dashboard/data/

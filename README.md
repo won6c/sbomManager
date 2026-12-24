@@ -93,6 +93,21 @@ OPENWORLD_PACK=openworld-pack.bin scripts/devsecops_pipeline.sh demo devsecops-d
   of the SBOM, because the package record already covers the file. If the file was changed after installation, the name stays in.
 - Without a pack the command runs engine 4 and says so. `scripts/build_openworld_pack.py` rebuilds the file.
 
+## Dashboard
+
+A Django app for one's own machine: it keeps past scans, shows what is new since the last one, and lets you mark each finding as reviewed.
+
+```sh
+pip install -e '.[dashboard]'
+python dashboard/manage.py migrate
+python dashboard/manage.py createsuperuser          # a login is required for every page
+python dashboard/manage.py import_scans out/        # a pipeline output folder, or an openworld_presence file
+python dashboard/manage.py runserver                # http://127.0.0.1:8000, localhost only
+```
+
+A step that did not run is shown as not run, not as zero findings. A review never changes the gate, and it no longer applies when the
+package version or the file changes (a file without a name is tracked by path only). The pages are in Korean and contain no script.
+
 ## More
 
 - [The pipeline step by step](docs/PIPELINE.md), with this repository's own versions of what the standard tools do (cross-checks only)
@@ -107,6 +122,7 @@ ci/                  trusted configuration: pinned tools, plugins, gate exceptio
 demo/  examples/     small images the pipeline runs on
 scripts/             pipeline entry points, frozen-round checks, table builder
 src/devsecops/       pipeline steps, one command each
+dashboard/           Django app over scan results
 src/binsbom/         ELF identification (see src/binsbom/ARCHITECTURE.md)
 evaluations/         pre-registered measurements with their plans, freezes and results; unit tests in benchmarks/
 ```

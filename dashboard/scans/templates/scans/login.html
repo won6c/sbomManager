@@ -1,0 +1,6 @@
+{% extends "scans/base.html" %}
+{% block title %}로그인 – sbomManager{% endblock %}
+{% block main %}<div class="login"><h1>sbomManager</h1>
+{% if form.errors %}<p class="bad">아이디나 비밀번호가 맞지 않습니다.</p>{% endif %}
+<form method="post">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+<label>아이디 {{ form.username }}</label><label>비밀번호 {{ form.password }}</label><button>로그인</button></form></div>{% endblock %}

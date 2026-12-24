@@ -1,0 +1,14 @@
+{% extends "scans/base.html" %}
+{% block main %}
+<h1>검사 대상</h1>
+{% if scans %}
+<p class="quiet">대상마다 가장 최근 검사입니다. 숫자는 아직 ‘문제 없음’으로 닫지 않은 항목입니다.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">대상</th><th scope="col">최근 검사</th><th scope="col">게이트</th><th class="num" scope="col">취약점</th><th class="num" scope="col">이름을 찾은 파일</th><th class="num" scope="col">출처를 모르는 파일</th><th class="num" scope="col">소스와 다른 점</th><th class="num" scope="col">검사 횟수</th></tr></thead>
+<tbody>{% for s in scans %}<tr>
+<td><a href="{% url 'scan' s.scan.pk %}">{{ s.scan.target }}</a></td><td class="short">{{ s.scan.scanned_at|date:"Y-m-d H:i" }}</td>
+<td class="short">{% include "scans/gate.html" with gate=s.gate blocked=s.blocked %}</td>
+{% for n in s.open %}<td class="num">{% if n is None %}<span class="quiet">실행 안 함</span>{% else %}{{ n }}{% endif %}</td>{% endfor %}
+<td class="num">{{ s.count }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<p>아직 검사 결과가 없습니다. 터미널에서 불러오세요.</p><code>python dashboard/manage.py import_scans 결과폴더</code>{% endif %}
+{% endblock %}

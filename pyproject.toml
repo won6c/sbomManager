@@ -20,6 +20,7 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["pytest>=9,<10"]
+dashboard = ["django>=5.2,<6"]
 
 [project.scripts]
 devsecops = "devsecops.__main__:main"

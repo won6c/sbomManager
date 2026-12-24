@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}sbomManager{% endblock %}</title>
+<link rel="stylesheet" href="{% url 'style' %}">
+</head>
+<body>
+{% if user.is_authenticated %}<header><a href="{% url 'index' %}">sbomManager 검사 결과</a>
+<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>로그아웃</button></form></header>{% endif %}
+<main>{% block main %}{% endblock %}</main>
+</body>
+</html>

@@ -23,6 +23,27 @@ def rows(data: dict) -> dict[str, list[dict] | None]:
 
 
 def annotate(found: list[dict], reviews: dict, before: list[dict] | None) -> list[dict]:
-    """Adds `review` (or None) and `new` (not in the previous scan; False when there is nothing to compare with)."""
+    """Adds `reviews` (newest first), `open` (nobody closed it, or the decision has ended) and `new` (not in the previous
+    scan; False when there is nothing to compare with)."""
     old = None if before is None else {r["key"] for r in before}
-    return [{**r, "review": reviews.get(r["key"]), "new": old is not None and r["key"] not in old} for r in found]
+    out = []
+    for r in found:
+        mine = reviews.get(r["key"], [])
+        out.append({**r, "reviews": mine, "open": not (mine and mine[0].closed), "new": old is not None and r["key"] not in old})
+    return out
+
+
+SEVERITIES = ("critical", "high", "medium", "low")
+
+
+def by_severity(rows: list[dict]) -> list[int]:
+    """Counts for SEVERITIES, then everything else (negligible, unknown)."""
+    got = [str(r["severity"]).lower() for r in rows]
+    return [got.count(s) for s in SEVERITIES] + [sum(g not in SEVERITIES for g in got)]
+
+
+def urgency(r: dict) -> tuple:
+    """Sort key: known to be exploited, then severity, then how likely exploitation is (EPSS), then CVSS."""
+    s = str(r["severity"]).lower()
+    return (not r.get("kev"), SEVERITIES.index(s) if s in SEVERITIES else 9, -(r.get("epss") or 0),
+            -((r.get("cvss") or {}).get("score") or 0), str(r["id"]))

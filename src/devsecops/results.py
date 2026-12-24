@@ -11,7 +11,7 @@ from .merge import is_presence
 from .openworld_presence import P_ROLE
 
 FILES = {"artifact": "artifact.cdx.json", "gate": "gate.json", "drift": "drift.json", "openworld": "openworld.json",
-         "status": "status.json"}
+         "status": "status.json", "grype": "grype.json"}
 MAX_BYTES = 200 * 1024 * 1024
 SEVERITY = ("critical", "high", "medium", "low", "negligible")
 
@@ -44,16 +44,48 @@ def _name_row(c: dict) -> dict:
             "evidence": (get("openworld_evidence_sample") or "").split(" | ")[:6] if how == "strings" else []}
 
 
-def _vulnerabilities(gate: dict) -> list[dict]:
-    out = []
+def _score(records: list[dict]) -> dict | None:
+    """The CVSS base score to show: the advisory's own record before a related one (Grype's severity comes from the
+    former), then v3 before v4 before v2, then the primary source."""
+    for rec in records:
+        found = [c for c in rec.get("cvss") or [] if (c.get("metrics") or {}).get("baseScore") is not None]
+        if found:
+            c = min(found, key=lambda c: ({"3": 0, "4": 1}.get(str(c.get("version"))[:1], 2), c.get("type") != "Primary"))
+            return {"score": c["metrics"]["baseScore"], "version": c.get("version"), "vector": c.get("vector")}
+    return None
+
+
+def _details(grype: dict) -> dict:
+    """(id, package, version) -> what the scanner's data says about how bad and how likely exploited it is."""
+    out = {}
+    for m in grype.get("matches", []):
+        v, a = m.get("vulnerability") or {}, m.get("artifact") or {}
+        records = [v, *(m.get("relatedVulnerabilities") or [])]
+        epss = [e["epss"] for r in records for e in r.get("epss") or [] if e.get("epss") is not None]
+        out[(v.get("id"), a.get("name"), a.get("version"))] = {
+            "cvss": _score(records), "epss": max(epss, default=None), "kev": any(r.get("knownExploited") for r in records),
+            "about": next((r["description"] for r in records if r.get("description")), None), "link": v.get("dataSource"),
+            "aliases": ", ".join(sorted({r["id"] for r in records[1:] if r.get("id") and r["id"] != v.get("id")}))}
+    return out
+
+
+def _licenses(c: dict) -> str:
+    got = [x.get("expression") or (x.get("license") or {}).get("id") or (x.get("license") or {}).get("name") for x in c.get("licenses") or []]
+    return ", ".join(dict.fromkeys(str(x) for x in got if x))
+
+
+def _vulnerabilities(gate: dict, grype: dict) -> list[dict]:
+    out, details = [], _details(grype)
     for verdict in ("block", "warn", "ignored"):
         for r in gate.get(verdict, []):
             out.append({"verdict": verdict, "id": r.get("id"), "severity": r.get("severity"), "package": r.get("package"),
                         "version": r.get("version"), "fixed_in": ", ".join(map(str, r.get("fixed_in") or [])),
-                        "note": r.get("reason") or r.get("why") or r.get("basis")})
+                        "note": r.get("reason") or r.get("why") or r.get("basis"),
+                        **details.get((r.get("id"), r.get("package"), r.get("version")), {})})
     rank = {s: i for i, s in enumerate(SEVERITY)}
     order = {"block": 0, "warn": 1, "ignored": 2}
-    return sorted(out, key=lambda r: (order[r["verdict"]], rank.get(str(r["severity"]).lower(), 9), str(r["id"])))
+    return sorted(out, key=lambda r: (order[r["verdict"]], not r.get("kev"), rank.get(str(r["severity"]).lower(), 9),
+                                      -((r.get("cvss") or {}).get("score") or 0), str(r["id"])))
 
 
 def load(path: Path) -> dict:
@@ -71,7 +103,7 @@ def load(path: Path) -> dict:
         except (OSError, ValueError):
             docs.pop(key, None)
             unreadable.append(f.name)
-    art, gate, drift, names, status = (docs.get(k) for k in FILES)
+    art, gate, drift, names, status, grype = (docs.get(k) for k in FILES)
     comps = [c for c in walk((art or names or {}).get("components", []), SKIP_TYPES)]
     found = [_name_row(c) for c in comps if is_presence(c)]
     abstained = (names or {}).get("abstained", [])
@@ -83,7 +115,7 @@ def load(path: Path) -> dict:
         "unreadable": unreadable,
         "failed_steps": [f"{k}: {v}" for k, v in ((status or {}).get("steps") or {}).items() if not str(v).startswith("ok")],
         "gate": None if gate is None else {
-            "pass": bool(gate.get("pass")), "rows": _vulnerabilities(gate),
+            "pass": bool(gate.get("pass")), "rows": _vulnerabilities(gate, grype or {}),
             "coverage": {k: v["count"] for k, v in (gate.get("coverage") or {}).items()}},
         "names": None if names is None and art is None else {
             "assessed": names is not None, "found": found,
@@ -99,6 +131,7 @@ def load(path: Path) -> dict:
                       "where": ", ".join(map(str, e.get("locations", [])[:3]))}
                      for e in drift.get("entries", []) if not e.get("expected")]},
         "components": None if art is None else sorted(
-            ({"name": c.get("name"), "version": c.get("version"), "origin": prop(c, L.P_ORIGIN) or prop(c, "syft:package:type") or c.get("type")}
+            ({"name": c.get("name"), "version": c.get("version"), "license": _licenses(c),
+              "origin": prop(c, L.P_ORIGIN) or prop(c, "syft:package:type") or c.get("type")}
              for c in comps), key=lambda r: (str(r["name"]).lower(), str(r["version"]))),
     }

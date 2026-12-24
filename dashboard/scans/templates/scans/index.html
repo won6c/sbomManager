@@ -1,8 +1,14 @@
 {% extends "scans/base.html" %}
 {% block main %}
-<h1>검사 대상</h1>
 {% if scans %}
-<p class="quiet">대상마다 가장 최근 검사입니다. 숫자는 아직 ‘문제 없음’으로 닫지 않은 항목입니다.</p>
+{% if looked %}<h1>열린 취약점</h1>
+<p class="quiet">대상 {{ looked }}개의 최근 검사에서 아직 닫지 않은 취약점입니다.{% if not_looked %} 취약점을 조회하지 않은 대상 {{ not_looked }}개는 빠져 있습니다.{% endif %}</p>
+<div class="tiles">{% for name, n in severities %}<div class="tile"><span>{{ name }}</span><b>{{ n }}</b></div>{% endfor %}<div class="tile"><span>실제 악용됨</span><b>{{ kev }}</b></div></div>
+{% if first %}<h2>먼저 볼 취약점</h2><p class="quiet">실제 악용 여부, 심각도, 악용 확률 순입니다.</p>
+<div class="scroll"><table><thead><tr><th>대상</th><th>판정</th><th>취약점</th><th>심각도</th><th class="num">CVSS</th><th class="num">악용 확률</th><th>패키지</th><th>수정된 버전</th></tr></thead>
+<tbody>{% for r in first %}<tr><td><a href="{% url 'scan' r.scan.pk %}?tab=vuln#{{ r.key }}">{{ r.scan.target }}</a></td><td>{% include "scans/verdict.html" %}</td><td>{% include "scans/vuln.html" %}</td><td>{{ r.severity|default:"–" }}</td>{% include "scans/scores.html" %}<td class="path">{{ r.package }}</td><td class="path">{{ r.fixed_in|default:"–" }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}{% endif %}
+<h1 class="next">검사 대상</h1>
+<p class="quiet">대상마다 가장 최근 검사입니다. 숫자는 아직 닫지 않은 항목이며, 게이트에서 예외 처리한 것은 뺍니다.</p>
 <div class="scroll"><table>
 <thead><tr><th scope="col">대상</th><th scope="col">최근 검사</th><th scope="col">게이트</th><th class="num" scope="col">취약점</th><th class="num" scope="col">이름을 찾은 파일</th><th class="num" scope="col">출처를 모르는 파일</th><th class="num" scope="col">소스와 다른 점</th><th class="num" scope="col">검사 횟수</th></tr></thead>
 <tbody>{% for s in scans %}<tr>
@@ -10,5 +16,5 @@
 <td class="short">{% include "scans/gate.html" with gate=s.gate blocked=s.blocked %}</td>
 {% for n in s.open %}<td class="num">{% if n is None %}<span class="quiet">실행 안 함</span>{% else %}{{ n }}{% endif %}</td>{% endfor %}
 <td class="num">{{ s.count }}</td></tr>{% endfor %}</tbody></table></div>
-{% else %}<p>아직 검사 결과가 없습니다. 터미널에서 불러오세요.</p><code>python dashboard/manage.py import_scans 결과폴더</code>{% endif %}
+{% else %}<h1>검사 대상</h1><p>아직 검사 결과가 없습니다. 터미널에서 불러오세요.</p><code>python dashboard/manage.py import_scans 결과폴더</code>{% endif %}
 {% endblock %}

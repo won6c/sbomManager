@@ -105,8 +105,11 @@ python dashboard/manage.py import_scans out/        # a pipeline output folder, 
 python dashboard/manage.py runserver                # http://127.0.0.1:8000, localhost only
 ```
 
+The first page counts open vulnerabilities by severity and lists the ones to look at first: known to be exploited (KEV), then severity,
+then EPSS. Each vulnerability shows its CVSS score. Closing a finding needs a reason and an end date, and every decision is kept.
+
 A step that did not run is shown as not run, not as zero findings. A review never changes the gate, and it no longer applies when the
-package version or the file changes (a file without a name is tracked by path only). The pages are in Korean and contain no script.
+package version or the file changes (a file without a name is tracked by path only). After an update, run `migrate` again. The pages are in Korean and contain no script.
 
 ## More
 

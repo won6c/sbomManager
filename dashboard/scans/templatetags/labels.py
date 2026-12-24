@@ -19,6 +19,12 @@ def label(value):
 
 
 @register.filter
+def safe_link(value):
+    """Only a web address may become a link: the value comes from a scan result."""
+    return isinstance(value, str) and value.startswith("https://")
+
+
+@register.filter
 def percent(value):
     try:
         return f"{100 * float(value):.1f}%"

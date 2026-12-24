@@ -6,27 +6,27 @@
 <p>{% include "scans/gate.html" with gate=data.gate %} <span class="quiet">· {{ scan.scanned_at|date:"Y-m-d H:i" }} 검사{% if data.source %} · {{ data.source }}{% endif %}</span></p>
 {% for f in data.unreadable %}<p class="bad">✕ {{ f }} 파일을 읽지 못했습니다. 이 결과는 빠져 있습니다.</p>{% endfor %}
 {% for f in data.failed_steps %}<p class="bad">✕ 실패한 단계: {{ f }}</p>{% endfor %}
-{% if history|length > 1 %}<details><summary>이 대상의 검사 {{ history|length }}회</summary>{% for h in history %}<div>{% if h.pk == scan.pk %}{{ h.scanned_at|date:"Y-m-d H:i" }} (지금 보는 검사){% else %}<a href="{% url 'scan' h.pk %}">{{ h.scanned_at|date:"Y-m-d H:i" }}</a>{% endif %}</div>{% endfor %}</details>{% endif %}
+{% if history|length > 1 %}<details><summary>검사 기록과 추이 ({{ history|length }}회)</summary><div class="scroll log"><table><thead><tr><th>검사</th><th class="num">Critical</th><th class="num">High</th><th class="num">Medium</th><th class="num">Low</th><th class="num">그 밖</th></tr></thead><tbody>{% for h in history %}<tr><td class="short">{% if h.scan.pk == scan.pk %}{{ h.scan.scanned_at|date:"Y-m-d H:i" }} (지금 보는 검사){% else %}<a href="{% url 'scan' h.scan.pk %}">{{ h.scan.scanned_at|date:"Y-m-d H:i" }}</a>{% endif %}</td>{% if h.severity is None %}<td class="quiet" colspan="5">실행 안 함</td>{% else %}{% for n in h.severity %}<td class="num">{{ n }}</td>{% endfor %}{% endif %}</tr>{% endfor %}</tbody></table></div></details>{% endif %}
 <nav class="tabs">{% for t in tabs %}<a href="?tab={{ t.id }}"{% if t.id == tab %} aria-current="page"{% endif %}>{{ t.label }}{% if not t.ran %} –{% elif t.open is not None %} {{ t.open }}{% endif %}</a>{% endfor %}</nav>
 {% if not ran %}<p class="quiet">이 단계는 실행하지 않았거나 결과를 읽지 못했습니다. 문제가 없다는 뜻이 아닙니다.</p>{% else %}
 {% if tab == "name" %}<p class="quiet">OS 패키지 기록으로 확인되지 않아 파일 내용으로 이름을 찾았습니다. 버전을 알 수 없어 취약점은 조회하지 않으니 직접 확인해야 합니다.{% if not data.names.assessed %} 이번 검사에서 문자열로 이름 찾기는 실행하지 않았습니다.{% endif %}</p>
 {% elif tab == "unknown" %}<p class="quiet">OS 패키지 기록으로 확인되지 않고 이름도 찾지 못한 파일입니다. OS 패키지가 설치했고 내용이 바뀌지 않은 파일 {{ data.names.in_packages }}개는 뺐습니다.</p>
-{% elif tab == "vuln" and coverage %}<p class="quiet">조회 범위: {% for label, n in coverage %}{{ label }} {{ n }}{% if not forloop.last %} · {% endif %}{% endfor %}. 매치가 없다는 것은 취약점이 없다는 뜻이 아닙니다.</p>{% endif %}
+{% elif tab == "vuln" and coverage %}<p class="quiet">조회 범위: {% for label, n in coverage %}{{ label }} {{ n }}{% if not forloop.last %} · {% endif %}{% endfor %}. 매치가 없다는 것은 취약점이 없다는 뜻이 아닙니다.<br>악용 확률은 EPSS가 추정한 앞으로 30일 안에 공격에 쓰일 가능성입니다.</p>{% endif %}
 {% if before and tab != "all" %}<p>지난 검사({{ before.scanned_at|date:"Y-m-d H:i" }})와 비교: 새로 생긴 항목 {{ new }}개, 사라진 항목 {{ gone }}개</p>{% endif %}
 <form class="filter" method="get"><input type="hidden" name="tab" value="{{ tab }}"><input type="search" name="q" value="{{ q }}" placeholder="검색" aria-label="검색">
-{% if tab != "all" %}<label><input type="checkbox" name="open" value="1"{% if only_open %} checked{% endif %}> ‘문제 없음’ 숨기기</label>{% endif %}<button>적용</button></form>
-{% if page.object_list %}<div class="scroll"><table>
-<thead><tr>{% if tab == "vuln" %}<th>판정</th><th>취약점</th><th>심각도</th><th>패키지</th><th>현재 버전</th><th>수정된 버전</th><th>비고</th><th>검토</th>
+{% if tab != "all" %}<label><input type="checkbox" name="open" value="1"{% if only_open %} checked{% endif %}> 닫은 항목 숨기기</label>{% endif %}<button>적용</button></form>
+{% if page.object_list %}<div class="scroll"><table{% if tab == "vuln" %} class="vulns"{% endif %}>
+<thead><tr>{% if tab == "vuln" %}<th>판정</th><th>취약점</th><th>심각도</th><th class="num">CVSS</th><th class="num">악용 확률</th><th>패키지</th><th>현재 버전</th><th>수정된 버전</th><th>비고</th><th>검토</th>
 {% elif tab == "name" %}<th>이름</th><th>파일</th><th>뜻</th><th class="num">설명한 비율</th><th class="num">일치한 문자열</th><th>증거</th><th>검토</th>
 {% elif tab == "unknown" %}<th>파일</th><th>이유</th><th>검토</th>
 {% elif tab == "drift" %}<th>구분</th><th>구성요소</th><th>버전</th><th>위치</th><th>검토</th>
-{% else %}<th>이름</th><th>버전</th><th>출처</th>{% endif %}</tr></thead>
+{% else %}<th>이름</th><th>버전</th><th>라이선스</th><th>출처</th>{% endif %}</tr></thead>
 <tbody>{% for r in page %}<tr{% if r.key %} id="{{ r.key }}"{% endif %}>
-{% if tab == "vuln" %}<td class="short{% if r.verdict == 'block' %} bad{% endif %}">{{ r.verdict|label }}</td><td class="short">{{ r.id }} {% if r.new %}<span class="new">새 항목</span>{% endif %}</td><td>{{ r.severity|default:"–" }}</td><td class="path">{{ r.package }}</td><td class="path">{{ r.version|default:"–" }}</td><td class="path">{{ r.fixed_in|default:"–" }}</td><td>{{ r.note|default:"" }}</td>
+{% if tab == "vuln" %}<td>{% include "scans/verdict.html" %}</td><td>{% include "scans/vuln.html" %}</td><td>{{ r.severity|default:"–" }}</td>{% include "scans/scores.html" %}<td class="path">{{ r.package }}</td><td class="path">{{ r.version|default:"–" }}</td><td class="path">{{ r.fixed_in|default:"–" }}</td><td>{{ r.note|default:"" }}</td>
 {% elif tab == "name" %}<td>{{ r.name }} {% if r.new %}<span class="new">새 항목</span>{% endif %}</td><td class="path">{{ r.path }}</td><td class="short">{% if r.how == "fingerprint" %}이게 들어 있음 (지문){% else %}{{ r.role|label }}{% endif %}</td><td class="num">{{ r.share|percent }}</td><td class="num">{{ r.matched|default:"–" }}</td><td>{% if r.evidence %}<details><summary>보기</summary>{% for e in r.evidence %}<code>{{ e }}</code>{% endfor %}</details>{% endif %}</td>
 {% elif tab == "unknown" %}<td class="path">{{ r.path }} {% if r.new %}<span class="new">새 항목</span>{% endif %}</td><td>{{ r.reason|label }}</td>
 {% elif tab == "drift" %}<td class="short">{{ r.class|label }}</td><td class="path">{{ r.name }}{% if r.count > 1 %} ×{{ r.count }}{% endif %} {% if r.new %}<span class="new">새 항목</span>{% endif %}</td><td>{% if r.source_versions %}소스 {{ r.source_versions }}, 배포물 {% endif %}{{ r.versions }}</td><td class="path">{{ r.where|default:"–" }}</td>
-{% else %}<td class="path">{{ r.name }}</td><td class="path">{{ r.version|default:"–" }}</td><td>{{ r.origin|label }}</td>{% endif %}
+{% else %}<td class="path">{{ r.name }}</td><td class="path">{{ r.version|default:"–" }}</td><td class="path">{{ r.license|default:"모름" }}</td><td>{{ r.origin|label }}</td>{% endif %}
 {% if tab != "all" %}{% include "scans/review.html" %}{% endif %}</tr>{% endfor %}</tbody></table></div>
 {% if page.paginator.num_pages > 1 %}<p class="pages">{% if page.has_previous %}<a href="?{{ keep }}&amp;page={{ page.previous_page_number }}">이전</a>{% endif %} {{ page.number }} / {{ page.paginator.num_pages }} ({{ page.paginator.count }}개) {% if page.has_next %}<a href="?{{ keep }}&amp;page={{ page.next_page_number }}">다음</a>{% endif %}</p>{% endif %}
 {% else %}<p class="quiet">{% if q or only_open %}조건에 맞는 항목이 없습니다.{% else %}해당하는 항목이 없습니다.{% endif %}</p>{% endif %}

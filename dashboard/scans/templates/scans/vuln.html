@@ -1,0 +1,3 @@
+{% load labels %}{% if r.link|safe_link %}<a class="short" href="{{ r.link }}" rel="noreferrer">{{ r.id }}</a>{% else %}<span class="short">{{ r.id }}</span>{% endif %}
+{% if r.kev %}<span class="chip block">실제 악용됨</span>{% endif %} {% if r.new %}<span class="new">새 항목</span>{% endif %}
+{% if r.about or r.aliases %}<details><summary>설명</summary><div class="about">{% if r.aliases %}<p class="quiet">다른 이름: {{ r.aliases }}</p>{% endif %}{{ r.about|default:"" }}</div></details>{% endif %}

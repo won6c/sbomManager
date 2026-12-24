@@ -1,0 +1,1 @@
+{% load labels %}<td class="num short"{% if r.cvss.vector %} title="{{ r.cvss.vector }}"{% endif %}>{% if r.cvss %}{{ r.cvss.score }} <span class="quiet">v{{ r.cvss.version }}</span>{% else %}–{% endif %}</td><td class="num">{{ r.epss|percent }}</td>

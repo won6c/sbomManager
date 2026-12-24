@@ -1,6 +1,9 @@
-<td><details><summary>{{ r.review.get_status_display|default:"확인 필요" }}</summary>
+{% with last=r.reviews.0 %}<td><details{% if need == r.key %} open{% endif %}><summary>{% if last.expired %}확인 필요{% else %}{{ last.get_status_display|default:"확인 필요" }}{% endif %}</summary>
+{% if need == r.key %}<p class="bad">‘문제 없음’과 ‘오탐’은 이유와 오늘 이후의 기한이 필요합니다. 저장하지 않았습니다.</p>{% endif %}
 <form method="post" action="{% url 'review' scan.pk %}">{% csrf_token %}
 <input type="hidden" name="key" value="{{ r.key }}"><input type="hidden" name="tab" value="{{ tab }}"><input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="page" value="{{ page.number }}">{% if only_open %}<input type="hidden" name="open" value="1">{% endif %}
-<select name="status" aria-label="검토 상태">{% for value, label in statuses %}<option value="{{ value }}"{% if r.review.status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-<input name="note" maxlength="500" placeholder="메모" aria-label="메모" value="{{ r.review.note|default:'' }}"><button>저장</button></form></details>
-{% if r.review.note %}<div class="quiet">{{ r.review.note }}</div>{% endif %}</td>
+<select name="status" aria-label="검토 상태">{% for value, label in statuses %}<option value="{{ value }}"{% if last.status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+<input name="note" maxlength="500" placeholder="이유" aria-label="이유" value="{{ last.note|default:'' }}">
+<label class="quiet">닫을 때의 기한 <input type="date" name="until" value="{{ until }}"></label><button>저장</button></form>
+{% if r.reviews %}<ul class="log">{% for v in r.reviews %}<li>{{ v.at|date:"Y-m-d H:i" }} {{ v.user.username|default:"" }}: {{ v.get_status_display }}{% if v.note %}, {{ v.note }}{% endif %}</li>{% endfor %}</ul>{% endif %}</details>
+{% if last.expired %}<div class="quiet">‘{{ last.get_status_display }}’ 기한이 {{ last.until|date:"Y-m-d" }}에 끝남</div>{% elif last.note %}<div class="quiet">{{ last.note }}{% if last.until %} ({{ last.until|date:"Y-m-d" }}까지){% endif %}</div>{% endif %}</td>{% endwith %}

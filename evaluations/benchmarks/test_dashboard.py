@@ -118,10 +118,10 @@ def test_reviews_hold_for_the_same_finding_only(dj, client, tmp_path):
     dj("import_scans", str(write(d, 1000, gate=gate(vuln("CVE-1"), vuln("CVE-2")), artifact={"components": [named("curl")]})))
     first = scan_id()
     rows = {r["id"]: r["key"] for r in client.get(f"/scan/{first}/").context["page"]}
-    r = client.post(f"/scan/{first}/review/", {"key": rows["CVE-1"], "status": "ok", "note": "쓰지 않음", "tab": "vuln"})
+    r = client.post(f"/scan/{first}/review/", {"key": rows["CVE-1"], "status": "ok", "note": "쓰지 않음", "until": "2999-01-01", "tab": "vuln"})
     assert r.status_code == 302 and r["Location"] == f"/scan/{first}/?tab=vuln#{rows['CVE-1']}"
     key = client.get(f"/scan/{first}/", {"tab": "name"}).context["page"][0]["key"]
-    client.post(f"/scan/{first}/review/", {"key": key, "status": "ok"})
+    client.post(f"/scan/{first}/review/", {"key": key, "status": "fp", "note": "n", "until": "2999-01-01"})
     for bad in ({"key": "0" * 64, "status": "ok"}, {"key": rows["CVE-2"], "status": "nope"}):
         assert client.post(f"/scan/{first}/review/", bad).status_code == 404
     assert client.get(f"/scan/{first}/review/").status_code == 405 and Review.objects.count() == 2
@@ -129,9 +129,9 @@ def test_reviews_hold_for_the_same_finding_only(dj, client, tmp_path):
     # next scan: CVE-1 unchanged, CVE-2 fixed, CVE-1 also in another version; the file's bytes changed
     dj("import_scans", str(write(d, 2000, gate=gate(vuln("CVE-1"), vuln("CVE-1", "3")), artifact={"components": [named("curl", "bb")]})))
     r = client.get(f"/scan/{scan_id()}/")
-    assert {(x["version"], x["review"] and x["review"].status, x["new"]) for x in r.context["page"]} == {("1", "ok", False), ("3", None, True)}
+    assert {(x["version"], x["open"], x["new"]) for x in r.context["page"]} == {("1", False, False), ("3", True, True)}
     assert (r.context["new"], r.context["gone"]) == (1, 1) and r.context["blocked"] == 2       # a review changes no verdict
-    assert client.get(f"/scan/{scan_id()}/", {"tab": "name"}).context["page"][0]["review"] is None
+    assert client.get(f"/scan/{scan_id()}/", {"tab": "name"}).context["page"][0]["reviews"] == []
     assert len(client.get("/").context["scans"]) == 1 and client.get("/").context["scans"][0]["count"] == 2
 
 
@@ -140,3 +140,39 @@ def test_reviews_need_a_csrf_token(dj, client):
     c = Client(enforce_csrf_checks=True)
     assert c.login(username="me", password="pw")
     assert c.post("/scan/1/review/", {"key": "x", "status": "ok"}).status_code == 403
+
+
+def test_closing_needs_a_reason_and_an_end_and_keeps_history(dj, client, tmp_path):
+    from datetime import date, timedelta
+    from scans.models import Review
+    dj("import_scans", str(write(tmp_path / "app", 1000, gate=gate(vuln("CVE-1")))))
+    url, key = f"/scan/{scan_id()}/", client.get(f"/scan/{scan_id()}/").context["page"][0]["key"]
+    yesterday = str(date.today() - timedelta(days=1))
+    for bad in ({"note": "", "until": "2999-01-01"}, {"note": "n", "until": ""}, {"note": "n", "until": yesterday}):
+        r = client.post(url + "review/", {"key": key, "status": "ok", **bad})
+        assert "need=" in r["Location"] and "저장하지 않았습니다" in client.get(r["Location"]).content.decode()
+    assert Review.objects.count() == 0
+    client.post(url + "review/", {"key": key, "status": "act"})                     # keeping it open needs neither
+    client.post(url + "review/", {"key": key, "status": "ok", "note": "why", "until": str(date.today())})
+    row = client.get(url).context["page"][0]
+    assert [(v.status, v.user.username) for v in row["reviews"]] == [("ok", "me"), ("act", "me")] and not row["open"]
+    Review.objects.filter(status="ok").update(until=yesterday)
+    assert client.get(url).context["page"][0]["open"] and "기한이" in client.get(url).content.decode()
+
+
+def test_scores_come_from_the_scanner_output(dj, client, tmp_path):
+    cvss = lambda version, score, kind="Secondary": {"version": version, "type": kind, "vector": "V", "metrics": {"baseScore": score}}   # noqa: E731,E501
+    match = lambda i, own, related=(), **kw: {                                       # noqa: E731
+        "vulnerability": {"id": i, "cvss": own, **kw}, "artifact": {"name": "glibc", "version": "1"},
+        "relatedVulnerabilities": [{"id": "CVE-9", "cvss": list(related), "epss": [{"epss": 0.5}], "description": EVIL}]}
+    grype = {"matches": [match("A", [cvss("4.0", 9), cvss("3.1", 7), cvss("3.1", 8, "Primary")], dataSource="javascript:alert(1)"),
+                         match("B", [], [cvss("3.1", 5)], knownExploited=[{}], dataSource="https://x.example/B"),
+                         match("C", [cvss("4.0", 2)], [cvss("3.1", 9)])]}
+    write(tmp_path / "app", 1000, gate=gate(vuln("A"), vuln("B"), vuln("C"), vuln("D")), grype=grype)
+    dj("import_scans", str(tmp_path / "app"))
+    r = client.get("/")
+    assert [(x["id"], (x.get("cvss") or {}).get("score")) for x in r.context["first"]] == [("B", 5), ("A", 8), ("C", 2), ("D", None)]
+    assert r.context["kev"] == 1 and dict(r.context["severities"])["High"] == 4
+    html = r.content.decode() + client.get(f"/scan/{scan_id()}/").content.decode()
+    assert "javascript:" not in html and 'href="https://x.example/B"' in html and "<script" not in html
+    assert "실제 악용됨" in html and "50.0%" in html

@@ -1,5 +1,7 @@
 # sbomManager
 
+[![tests](https://github.com/won6c/sbomManager/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/won6c/sbomManager/actions/workflows/tests.yml)
+
 A DevSecOps pipeline that checks **the artifact that ships**, not only its source, and says what a binary was built from when no
 package record exists.
 

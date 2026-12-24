@@ -1,0 +1,42 @@
+name: tests
+
+# Unit tests of this repository's own code: every push to main and every pull request. A pull request can change this
+# file and the tests, so a green mark on it is its own claim; the job has a read token, no secrets, and writes nothing.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  pytest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12"]      # the oldest version pyproject.toml allows, and the one the scan runs on
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e '.[test,dashboard]'
+      # A test that is skipped here checks nothing, so it fails the job.
+      - name: pytest, no skips
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m pytest -q -rs evaluations/benchmarks | tee "$RUNNER_TEMP/pytest.log"
+          ! grep "^SKIPPED" "$RUNNER_TEMP/pytest.log"

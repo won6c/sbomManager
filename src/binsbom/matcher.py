@@ -19,16 +19,31 @@ def executable_bytes(raw: bytes) -> bytes:
 KEY = 12  # every anchor is at least this long (fingerprint.MIN_ANCHOR)
 
 
+def _key_offset(anchor: bytes) -> int:
+    """Where in the anchor to take the key: the window with the most distinct byte values, the earliest of equals.
+    Its first bytes are a poor key: many anchors open with zeros (some with hundreds) or with the same function
+    prologue, and such a key makes every zero run and every function of a file a candidate."""
+    best, at = 0, 0
+    for k in range(len(anchor) - KEY + 1):
+        distinct = len(set(anchor[k:k + KEY]))
+        if distinct > best:
+            best, at = distinct, k
+            if best == KEY:
+                break
+    return at
+
+
 class Index:
-    """Multi-pattern index over anchor prefixes. Built once per DB and reused
+    """Multi-pattern index over one key per anchor. Built once per DB and reused
     for every file: Aho-Corasick finds all candidate positions in one pass in
     C; each candidate is then verified against the full masked pattern."""
 
     def __init__(self, entries: list[tuple[Pattern, dict]]):
         groups: dict[bytes, list] = {}
-        for pat, entry in entries:
+        for n, (pat, entry) in enumerate(entries):
             a_off, anchor = pat.anchor()
-            groups.setdefault(anchor[:KEY], []).append((pat, entry, a_off, anchor))
+            k = _key_offset(anchor)
+            groups.setdefault(anchor[k:k + KEY], []).append((n, pat, entry, a_off, anchor, k))
         self._groups = groups
         try:
             import ahocorasick
@@ -55,18 +70,23 @@ class Index:
                 if cands:
                     yield i, cands
 
-    def find(self, blob: bytes, max_per_pattern: int = 16):
-        """(pattern, entry, offset) for every occurrence of every pattern.
+    def find(self, blob: bytes, max_per_pattern: int = 16) -> list[tuple[Pattern, dict, int]]:
+        """(pattern, entry, offset) for every occurrence of every pattern (the first `max_per_pattern` of each), by
+        anchor position, then in entry order: callers break ties by order.
         Identical code can be linked more than once (e.g. two functions that
         compile to the same bytes), so every occurrence is reported."""
-        seen: dict[int, int] = {}
-        for i, cands in self._candidates(blob):
-            for pat, entry, a_off, anchor in cands:
-                if seen.get(id(pat), 0) >= max_per_pattern:
+        seen: dict[int, int] = {}    # entry number -> hits; one pattern's candidates arrive in position order
+        hits = []
+        for pos, cands in self._candidates(blob):
+            for n, pat, entry, a_off, anchor, k in cands:
+                i = pos - k
+                if i < 0 or seen.get(n, 0) >= max_per_pattern:
                     continue
                 if blob.startswith(anchor, i) and pat.matches_at(blob, i - a_off):
-                    seen[id(pat)] = seen.get(id(pat), 0) + 1
-                    yield pat, entry, i - a_off
+                    seen[n] = seen.get(n, 0) + 1
+                    hits.append((i, n, pat, entry, i - a_off))
+        hits.sort(key=lambda h: h[:2])
+        return [h[2:] for h in hits]
 
 
 _CACHE: dict[int, tuple] = {}
@@ -87,9 +107,9 @@ def scan(raw: bytes, entries: list[tuple[Pattern, dict]]):
     """Function patterns are searched in executable segments, data tables in
     the whole file (read-only data may sit in any segment)."""
     _, funcs, data = _indexes(entries)
-    return list(funcs.find(executable_bytes(raw))), list(data.find(raw))
+    return funcs.find(executable_bytes(raw)), data.find(raw)
 
 
 def find(blob: bytes, entries: list[tuple[Pattern, dict]]):
     """One-off search (no caching): (pattern, entry, offset)."""
-    yield from Index(entries).find(blob)
+    return Index(entries).find(blob)

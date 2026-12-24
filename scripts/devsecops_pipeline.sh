@@ -87,9 +87,7 @@ docker run --rm -v grype-db:/db -e GRYPE_DB_CACHE_DIR=/db "$(img grype)" db upda
 docker run --rm -v grype-db:/db -e GRYPE_DB_CACHE_DIR=/db "$(img grype)" db status -o json > "$OUT/grype-db-status.json"
 $PY -c "import json,sys,urllib.parse as u;p=sys.argv[1];d=json.load(open(p));q=u.parse_qs(u.urlparse(d.get('from','')).query);d['archive_checksum']=q.get('checksum',[None])[0];json.dump(d,open(p,'w'),indent=2);print('grype db',d.get('built'),d['archive_checksum'])" "$OUT/grype-db-status.json"
 docker run --rm --network none -v grype-db:/db -e GRYPE_DB_CACHE_DIR=/db -e GRYPE_DB_AUTO_UPDATE=false -e GRYPE_CHECK_FOR_APP_UPDATE=false -v "$OUT:/out" "$(img grype)" \
-  sbom:/out/artifact.grype.cdx.json -o json --file /out/grype.json 
-docker run --rm --network none -v grype-db:/db -e GRYPE_DB_CACHE_DIR=/db -e GRYPE_DB_AUTO_UPDATE=false -e GRYPE_CHECK_FOR_APP_UPDATE=false -v "$OUT:/out" "$(img grype)" \
-  sbom:/out/artifact.grype.cdx.json -o sarif --file /out/grype.sarif 
+  sbom:/out/artifact.grype.cdx.json -o json=/out/grype.json -o sarif=/out/grype.sarif
 
 if [ "${CROSSCHECK:-0}" = 1 ]; then
   # own implementations next to the pinned tools: reports only, never part of the gate, never fatal

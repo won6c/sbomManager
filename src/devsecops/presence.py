@@ -27,13 +27,18 @@ Two cases are not reported as components, only recorded:
 """
 from __future__ import annotations
 
+import gc
 import hashlib
 import json
+import multiprocessing
+import os
 import re
+from collections import deque
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from binsbom import db as dbmod
+from binsbom import db as dbmod, matcher
 from binsbom.identify import identify_bytes
 from binsbom.source import open_source
 
@@ -151,25 +156,63 @@ def package_owned(res) -> set[str]:
     return owned
 
 
-def scan(source: str, entries) -> dict:
-    """source: dir:PATH | tar:PATH | file:PATH."""
+MAX_JOBS = 4                 # each worker holds one file and its hits; the DB is shared
+_ENTRIES = None              # set before the workers are forked
+
+
+def _identify(entries, path: str, sha256: str, is_owned: bool, data: bytes) -> list[Finding]:
+    return [Finding(i.library, path, sha256, i.method, list(i.versions), sorted(i.matched)[:20], i.profile, is_owned,
+                    version_hint(data, i.library)) for i in identify_bytes(data, entries)]
+
+
+def _in_worker(*file) -> list[Finding]:
+    return _identify(_ENTRIES, *file)
+
+
+def _identify_all(files, entries, jobs: int):
+    """Findings per file, in file order. An error in a worker, or a worker that dies, ends the scan: no file is dropped."""
+    if jobs <= 1 or "fork" not in multiprocessing.get_all_start_methods():
+        for file in files:
+            yield _identify(entries, *file)
+        return
+    global _ENTRIES
+    _ENTRIES = entries
+    matcher._indexes(entries)                       # built once, then shared with the workers by fork
+    gc.freeze()                                     # collections in a worker would copy the shared pages
+    try:
+        with ProcessPoolExecutor(jobs, mp_context=multiprocessing.get_context("fork")) as pool:
+            waiting: deque = deque()                # bounded, so that few files are in memory at once
+            for file in files:
+                waiting.append(pool.submit(_in_worker, *file))
+                if len(waiting) >= 2 * jobs:
+                    yield waiting.popleft().result()
+            while waiting:
+                yield waiting.popleft().result()
+    finally:
+        gc.unfreeze()
+        _ENTRIES = None
+
+
+def scan(source: str, entries, jobs: int = 1) -> dict:
+    """source: dir:PATH | tar:PATH | file:PATH. The result does not depend on jobs."""
     with open_source(source) as res:
-        owned     = package_owned(res)
+        owned = package_owned(res)
         out = {"report": [], "covered_by_package": [], "suppressed": [], "elf_files_scanned": 0,
                "elf_files_package_owned": 0}
-        for f in res.elf_files():
-            path = f.location.path
-            is_owned = path in owned
-            out["elf_files_scanned"] += 1
-            out["elf_files_package_owned"] += is_owned
-            base = path.rsplit("/", 1)[-1]
-            data = f.read()
-            for i in identify_bytes(data, entries):
-                fd = Finding(i.library, path, f.sha256, i.method, list(i.versions),
-                             sorted(i.matched)[:20], i.profile, is_owned, version_hint(data, i.library))
-                if is_owned and base.startswith(OWN_FILES.get(i.library, ())):
+
+        def files():
+            for f in res.elf_files():
+                is_owned = f.location.path in owned
+                out["elf_files_scanned"] += 1
+                out["elf_files_package_owned"] += is_owned
+                yield f.location.path, f.sha256, is_owned, f.read()
+
+        for found in _identify_all(files(), entries, jobs):
+            for fd in found:
+                base = fd.path.rsplit("/", 1)[-1]
+                if fd.package_owned and base.startswith(OWN_FILES.get(fd.library, ())):
                     out["covered_by_package"].append(fd)
-                elif is_owned and i.method == "data":
+                elif fd.package_owned and fd.method == "data":
                     out["suppressed"].append(fd)
                 else:
                     out["report"].append(fd)
@@ -219,8 +262,9 @@ def main(argv=None) -> int:
     ap.add_argument("source")
     ap.add_argument("--db", required=True)
     ap.add_argument("-o", "--out", required=True, help="JSON: components + what was recorded but not reported")
+    ap.add_argument("--jobs", type=int, default=min(MAX_JOBS, os.cpu_count() or 1), help="worker processes (default: %(default)s)")
     a = ap.parse_args(argv)
-    r = scan(a.source, load_db(a.db))
+    r = scan(a.source, load_db(a.db), a.jobs)
     write_json(a.out, {"source": a.source, "elf_files_scanned": r["elf_files_scanned"],
                "elf_files_package_owned": r["elf_files_package_owned"],
                "components": [component(f) for f in r["report"]],

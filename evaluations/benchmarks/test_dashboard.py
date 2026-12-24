@@ -176,3 +176,11 @@ def test_scores_come_from_the_scanner_output(dj, client, tmp_path):
     html = r.content.decode() + client.get(f"/scan/{scan_id()}/").content.decode()
     assert "javascript:" not in html and 'href="https://x.example/B"' in html and "<script" not in html
     assert "실제 악용됨" in html and "50.0%" in html
+
+
+def test_the_overview_counts_a_vulnerability_once_per_target(dj, client, tmp_path):
+    same = [{**vuln("CVE-1"), "package": p} for p in ("a-bin", "a-data", "a-doc")]
+    dj("import_scans", str(write(tmp_path / "one", 1000, gate=gate(*same))), str(write(tmp_path / "two", 1000, gate=gate(vuln("CVE-1")))))
+    r = client.get("/")
+    assert dict(r.context["severities"])["High"] == 2 and sorted(x["others"] for x in r.context["first"]) == [0, 2]
+    assert "외 2개" in r.content.decode()

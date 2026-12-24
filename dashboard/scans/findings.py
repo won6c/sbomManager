@@ -42,6 +42,18 @@ def by_severity(rows: list[dict]) -> list[int]:
     return [got.count(s) for s in SEVERITIES] + [sum(g not in SEVERITIES for g in got)]
 
 
+def one_per_id(rows: list[dict]) -> list[dict]:
+    """A distribution splits one source into many packages, and each repeats the same vulnerability: one row per id, with
+    `others`, the number of further packages."""
+    out: dict[str, dict] = {}
+    for r in sorted(rows, key=lambda r: r["verdict"] != "block"):
+        if r["id"] in out:
+            out[r["id"]]["others"] += 1
+        else:
+            out[r["id"]] = {**r, "others": 0}
+    return list(out.values())
+
+
 def urgency(r: dict) -> tuple:
     """Sort key: known to be exploited, then severity, then how likely exploitation is (EPSS), then CVSS."""
     s = str(r["severity"]).lower()

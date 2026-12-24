@@ -2,11 +2,11 @@
 {% block main %}
 {% if scans %}
 {% if looked %}<h1>열린 취약점</h1>
-<p class="quiet">대상 {{ looked }}개의 최근 검사에서 아직 닫지 않은 취약점입니다.{% if not_looked %} 취약점을 조회하지 않은 대상 {{ not_looked }}개는 빠져 있습니다.{% endif %}</p>
+<p class="quiet">대상 {{ looked }}개의 최근 검사에서 아직 닫지 않은 취약점입니다. 한 대상의 여러 패키지에 걸린 같은 취약점은 한 번만 셉니다.{% if not_looked %} 취약점을 조회하지 않은 대상 {{ not_looked }}개는 빠져 있습니다.{% endif %}</p>
 <div class="tiles">{% for name, n in severities %}<div class="tile"><span>{{ name }}</span><b>{{ n }}</b></div>{% endfor %}<div class="tile"><span>실제 악용됨</span><b>{{ kev }}</b></div></div>
 {% if first %}<h2>먼저 볼 취약점</h2><p class="quiet">실제 악용 여부, 심각도, 악용 확률 순입니다.</p>
 <div class="scroll"><table><thead><tr><th>대상</th><th>판정</th><th>취약점</th><th>심각도</th><th class="num">CVSS</th><th class="num">악용 확률</th><th>패키지</th><th>수정된 버전</th></tr></thead>
-<tbody>{% for r in first %}<tr><td><a href="{% url 'scan' r.scan.pk %}?tab=vuln#{{ r.key }}">{{ r.scan.target }}</a></td><td>{% include "scans/verdict.html" %}</td><td>{% include "scans/vuln.html" %}</td><td>{{ r.severity|default:"–" }}</td>{% include "scans/scores.html" %}<td class="path">{{ r.package }}</td><td class="path">{{ r.fixed_in|default:"–" }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}{% endif %}
+<tbody>{% for r in first %}<tr><td><a href="{% url 'scan' r.scan.pk %}?tab=vuln#{{ r.key }}">{{ r.scan.target }}</a></td><td>{% include "scans/verdict.html" %}</td><td>{% include "scans/vuln.html" %}</td><td>{{ r.severity|default:"–" }}</td>{% include "scans/scores.html" %}<td class="path">{{ r.package }}{% if r.others %} <span class="quiet">외 {{ r.others }}개</span>{% endif %}</td><td class="path">{{ r.fixed_in|default:"–" }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}{% endif %}
 <h1 class="next">검사 대상</h1>
 <p class="quiet">대상마다 가장 최근 검사입니다. 숫자는 아직 닫지 않은 항목이며, 게이트에서 예외 처리한 것은 뺍니다.</p>
 <div class="scroll"><table>

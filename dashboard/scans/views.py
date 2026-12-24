@@ -56,7 +56,8 @@ def index(request):
     for target, history in latest.items():
         s, reviews = history[0], _reviews(target)
         found = {k: v and findings.annotate(v, reviews, None) for k, v in findings.rows(s.data).items()}
-        waiting += [{**r, "scan": s} for r in found["vuln"] or [] if r["open"] and r["verdict"] != "ignored"]
+        waiting += [{**r, "scan": s} for r in findings.one_per_id(
+            [r for r in found["vuln"] or [] if r["open"] and r["verdict"] != "ignored"])]
         scans.append({"scan": s, "count": len(history), "gate": s.data["gate"],
                       "blocked": sum(r["verdict"] == "block" for r in found["vuln"] or []),
                       "open": [_open(found[k]) for k in ("vuln", "name", "unknown", "drift")]})

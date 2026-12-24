@@ -22,6 +22,7 @@ Elsewhere only `built-from` is; `contains` is listed as `similar` (evaluations/p
 
 A file that an OS package installed and that still has the package's checksum is already in the SBOM under that package. A
 name found in it is listed under `packaged`, not as a component. If its bytes changed, the name stays a component.
+A `contains` name whose library the file also loads from outside says so in a property (devsecops.linked).
 
 Output components follow presence.py: `devsecops:origin = binsbom-presence` (kept away
 from version matching by merge.py), no version, `devsecops:match_method = open-world`.
@@ -51,12 +52,13 @@ from binsbom.openworld.gofile import GoBackground, UpstreamLiteralsGo
 from binsbom.openworld.pack import GO_FILE, Background, Pack
 from binsbom.openworld.propose2 import Settings, identify_bytes_v2
 from binsbom.openworld.propose3 import TIES3, Settings3, UpstreamLiterals3, identify_bytes_v3
-from binsbom.openworld.role import BUILT_FROM, role
+from binsbom.openworld.role import BUILT_FROM, CONTAINS, role
 from binsbom.source import open_source
 
 from . import labels as L
 from .catalog import unchanged_os_files
 from .jsonio import write_json
+from .linked import Linker
 
 # The setting presence2 selected on its dev split by the frozen rule and then measured once on the
 # test split (evaluations/presence2/RESULTS_presence2.md). Measured only under that condition.
@@ -180,6 +182,17 @@ def hints_outside_debian(r: dict) -> dict:
     return {**r, "components": kept, "similar": similar}
 
 
+def note_linked(r: dict) -> dict:
+    """Say on a `contains` name that the file also loads that project's library from outside (devsecops.linked)."""
+    with open_source(r["source"]) as res:
+        linker = Linker(res)
+        for c in r["components"]:
+            if any(x["name"] == P_ROLE and x["value"] == CONTAINS for x in c["properties"]):
+                lib = linker.provider(c["evidence"]["occurrences"][0]["location"], c["name"])
+                c["properties"] += [{"name": L.P_LOADS, "value": lib}] if lib else []
+    return r
+
+
 def set_aside_packaged(r: dict) -> dict:
     """Move names found in unchanged files of OS packages from `components` to `packaged`. Files without a name, and hints,
     say which package installed them, so that what is left is the files nothing explains."""
@@ -294,8 +307,8 @@ def main(argv=None) -> int:
                  go_literals_for=go, go_bg=GoBackground.load(a.go_background), index=pack.index)
         params = {"engine": 6, "D": a.D, "k": a.k, "theta": a.theta, "G": a.G, "N": a.N, "tie": a.tie, "veto": a.veto,
                   "pack": pack.meta, "fallback": "none" if not a.cache else "fetch" if a.fetch else "cache"}
-        write_json(a.out, set_aside_packaged({"source": a.source, "snapshot": pack.meta["snapshot"],
-                                              "suite": pack.meta["suite"], "params": params, **hints_outside_debian(r)}))
+        write_json(a.out, set_aside_packaged(note_linked({"source": a.source, "snapshot": pack.meta["snapshot"],
+                                              "suite": pack.meta["suite"], "params": params, **hints_outside_debian(r)})))
         return 0
     if a.engine == 4:
         print("openworld_presence: engine 4 (no --pack: fewer names, see README)", file=sys.stderr)

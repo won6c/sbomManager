@@ -184,3 +184,13 @@ def test_the_overview_counts_a_vulnerability_once_per_target(dj, client, tmp_pat
     r = client.get("/")
     assert dict(r.context["severities"])["High"] == 2 and sorted(x["others"] for x in r.context["first"]) == [0, 2]
     assert "외 2개" in r.content.decode()
+
+
+def test_a_name_says_that_the_file_also_loads_the_library(dj, client, tmp_path):
+    c = named("icu")
+    c["properties"] += [{"name": "devsecops:also_loads", "value": "libicuuc.so.72"}]
+    s = named("pcre2", "bb")
+    s["properties"] = [{"name": "devsecops:origin", "value": "binsbom-presence"}, {"name": "devsecops:match_method", "value": "string"}]
+    dj("import_scans", str(write(tmp_path / "app", 1000, artifact={"components": [c, s]})))
+    html = client.get(f"/scan/{scan_id()}/?tab=name").content.decode()
+    assert "외부의 libicuuc.so.72도 불러 씀" in html and "버전 문자열만 있음" in html and html.count("불러 씀") == 1

@@ -13,6 +13,7 @@ NS = "devsecops:"
 P_ORIGIN = NS + "origin"
 P_PROVENANCE = NS + "version_provenance"
 P_CORROBORATED_BY = NS + "corroborated_by"
+P_LOADS = NS + "also_loads"          # soname of an outside library of the named project (linked.py)
 
 # devsecops:origin values: who produced a component
 ORIGIN_PRESENCE = "binsbom-presence"       # static library found inside an ELF; no version

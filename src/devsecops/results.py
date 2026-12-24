@@ -38,9 +38,9 @@ def find(path: Path) -> list[Path]:
 def _name_row(c: dict) -> dict:
     """A component that has no package record: a name from strings, or a library known by its fingerprint."""
     get = lambda k: prop(c, L.NS + k)                                   # noqa: E731
-    how = "strings" if get("match_method") == "open-world" else "fingerprint"
+    how = {"open-world": "strings", "string": "version-string"}.get(get("match_method"), "fingerprint")
     return {"name": c.get("name"), "path": ", ".join(sorted(locations(c))), "sha256": get("file_sha256"), "how": how, "role": prop(c, P_ROLE),
-            "share": get("openworld_share"), "matched": get("openworld_matched"),
+            "loads": prop(c, L.P_LOADS), "share": get("openworld_share"), "matched": get("openworld_matched"),
             "evidence": (get("openworld_evidence_sample") or "").split(" | ")[:6] if how == "strings" else []}
 
 

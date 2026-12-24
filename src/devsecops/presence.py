@@ -44,6 +44,7 @@ from binsbom.source import open_source
 
 from . import labels as L
 from .jsonio import write_json
+from .linked import Linker
 from .labels import ORIGIN, ORIGIN_PROP  # noqa: F401  (re-exported)
 
 
@@ -58,6 +59,7 @@ class Finding:
     profile: str | None = None
     package_owned: bool = False
     hint: dict = field(default_factory=lambda: {"status": "no hint"})
+    loads: str | None = None   # string matches only: the outside library of this project the file loads (linked.py)
 
 
 VERSION_STRINGS = Path(__file__).with_name("version_strings.json")
@@ -197,6 +199,7 @@ def scan(source: str, entries, jobs: int = 1) -> dict:
     """source: dir:PATH | tar:PATH | file:PATH. The result does not depend on jobs."""
     with open_source(source) as res:
         owned = package_owned(res)
+        linker = Linker(res)
         out = {"report": [], "covered_by_package": [], "suppressed": [], "elf_files_scanned": 0,
                "elf_files_package_owned": 0}
 
@@ -215,6 +218,8 @@ def scan(source: str, entries, jobs: int = 1) -> dict:
                 elif fd.package_owned and fd.method == "data":
                     out["suppressed"].append(fd)
                 else:
+                    if fd.method == "string":
+                        fd.loads = linker.provider(fd.path, fd.library, OWN_FILES.get(fd.library, ()))
                     out["report"].append(fd)
     return out
 
@@ -246,6 +251,7 @@ def component(f: Finding) -> dict:
               if f.hint["status"] == "hint" else []),
             *([{"name": "devsecops:version_hint_conflicts", "value": ",".join(f.hint["versions"])}]
               if f.hint["status"] == "conflicting hints" else []),
+            *([{"name": L.P_LOADS, "value": f.loads}] if f.loads else []),
             # a hint for a human, never used for matching
             {"name": "devsecops:candidate_versions_unverified", "value": ",".join(f.candidates)},
         ],

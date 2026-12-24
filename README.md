@@ -91,6 +91,9 @@ OPENWORLD_PACK=openworld-pack.bin scripts/devsecops_pipeline.sh demo devsecops-d
   ([presence8](evaluations/presence8/RESULTS_presence8.md)).
 - A name found in a file that an OS package installed and that still matches the package's checksum is listed under `packaged` and stays out
   of the SBOM, because the package record already covers the file. If the file was changed after installation, the name stays in.
+- A `contains` name says so when the file also loads that project's library from outside (`devsecops:also_loads`): then the library's own
+  package may be what needs the update. The name stays. A rule that took such names out was tried on 1,000 Debian files that earlier rounds
+  had used: it met 3 names, 2 of them right, so it was dropped before any test.
 - Without a pack the command runs engine 4 and says so. `scripts/build_openworld_pack.py` rebuilds the file.
 
 ## Dashboard

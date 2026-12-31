@@ -121,6 +121,7 @@ package version or the file changes (a file without a name is tracked by path on
 - [The pipeline step by step](docs/PIPELINE.md), with this repository's own versions of what the standard tools do (cross-checks only)
 - [All measurements](docs/MEASUREMENTS.md), including the fingerprint scanner `binsbom` and related work
 - [`binsbom` architecture](src/binsbom/ARCHITECTURE.md) · [demo](demo/)
+- [Planned work](TODO.md): an inventory of the servers an artifact points to
 
 ## Repository layout
 
